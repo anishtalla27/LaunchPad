@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppState } from "@/context/AppStateContext";
 import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
@@ -204,6 +204,9 @@ function ReviewCard({ review }: { review: CustomerReview }) {
         <div>
           <p className="font-bold text-sm text-[#2B2B2B]">
             {review.name}, {review.age}
+            <span className="ml-2 align-middle text-[9px] font-extrabold uppercase tracking-wide text-[#9A5A12]">
+              Fictional
+            </span>
           </p>
           <Stars rating={review.rating} size="sm" color={positive ? "#28A66A" : "#E1603F"} />
         </div>
@@ -269,6 +272,97 @@ function ChatBubble({ msg }: { msg: ChatMessage }) {
         {msg.content}
       </div>
     </div>
+  );
+}
+
+// ─── before / after comparison (Improve journey only) ─────────────────────────
+
+function ComparisonRow({
+  label,
+  before,
+  after,
+  betterWhenHigher,
+}: {
+  label: string;
+  before: number;
+  after: number;
+  betterWhenHigher: boolean;
+}) {
+  const diff = after - before;
+  const improved = betterWhenHigher ? diff > 0 : diff < 0;
+  const worsened = betterWhenHigher ? diff < 0 : diff > 0;
+  const diffColor = improved ? "#28A66A" : worsened ? "#D84A40" : "#5C7F87";
+  return (
+    <div className="grid grid-cols-4 items-center gap-2 border-t border-[#E3F1F4] py-2.5 first:border-t-0">
+      <p className="text-xs font-bold text-[#4F747C]">{label}</p>
+      <p className="text-sm font-semibold text-[#71939B]">${fmt2(before)}</p>
+      <p className="text-sm font-extrabold text-[#2B2B2B]">${fmt2(after)}</p>
+      <p className="text-sm font-extrabold" style={{ color: diffColor }}>
+        {diff >= 0 ? "+" : "−"}${fmt2(Math.abs(diff))}
+      </p>
+    </div>
+  );
+}
+
+function BeforeAfterSection({
+  currentProblem,
+  proposedChange,
+  expectedBenefit,
+  beforePrice,
+  beforeCost,
+  afterPrice,
+  afterCost,
+}: {
+  currentProblem: string;
+  proposedChange: string;
+  expectedBenefit: string;
+  beforePrice: number;
+  beforeCost: number;
+  afterPrice: number;
+  afterCost: number;
+}) {
+  const beforeProfit = beforePrice - beforeCost;
+  const afterProfit = afterPrice - afterCost;
+  return (
+    <section className="rounded-3xl border border-[#CDEBF0] bg-white px-4 py-4 shadow-sm">
+      <div className="mb-3">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#71939B]">Before &amp; After</p>
+        <h2 className="text-base font-extrabold text-[#2B2B2B]">How this plan compares to what you have today</h2>
+      </div>
+
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {currentProblem && (
+          <div className="rounded-2xl bg-[#FFF0E7] px-3 py-3">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A5A12]">Problem today</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#6F3F2B]">{currentProblem}</p>
+          </div>
+        )}
+        {proposedChange && (
+          <div className="rounded-2xl bg-[#EAF7FB] px-3 py-3">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0E92A3]">What's changing</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#2B2B2B]">{proposedChange}</p>
+          </div>
+        )}
+        {expectedBenefit && (
+          <div className="rounded-2xl bg-[#F3F8F4] px-3 py-3">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#24784F]">Expected benefit</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#24784F]">{expectedBenefit}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-[#E3F1F4] bg-[#F8FBFC] px-3 py-1">
+        <div className="grid grid-cols-4 gap-2 py-2 text-[10px] font-extrabold uppercase tracking-wider text-[#71939B]">
+          <span></span>
+          <span>Before</span>
+          <span>After</span>
+          <span>Difference</span>
+        </div>
+        <ComparisonRow label="Price" before={beforePrice} after={afterPrice} betterWhenHigher />
+        <ComparisonRow label="Cost per item" before={beforeCost} after={afterCost} betterWhenHigher={false} />
+        <ComparisonRow label="Profit per item" before={beforeProfit} after={afterProfit} betterWhenHigher />
+      </div>
+    </section>
   );
 }
 
@@ -671,7 +765,7 @@ function writeCachedResults(cache: ResultsAnalysisCache) {
 export default function ResultsPage() {
   const navigate = useNavigate();
   const { state, setActiveSavedProductId } = useAppState();
-  const { productInfo, fixedCosts, variableCosts, pricing } = state;
+  const { productInfo, fixedCosts, variableCosts, pricing, improvementDraft } = state;
   const mode = state.journeyMode ?? "create";
   const productInfoComplete =
     productInfo.productName.trim() !== "" &&
@@ -713,6 +807,22 @@ export default function ResultsPage() {
 
   const hasRunRef = useRef(false);
 
+  // Names of every material/feature the user already entered — passed to every
+  // AI prompt below and used to explicitly forbid "recommending" something the
+  // user already has (e.g. suggesting a locking ring that's already a line item).
+  const existingMaterialNames = useMemo(
+    () => variableCosts.map((item) => item.name.trim()).filter(Boolean),
+    [variableCosts]
+  );
+  const existingFixedCostNames = useMemo(
+    () => fixedCosts.map((item) => item.name.trim()).filter(Boolean),
+    [fixedCosts]
+  );
+  const alreadyHaveList = useMemo(
+    () => [...existingMaterialNames, ...existingFixedCostNames],
+    [existingMaterialNames, existingFixedCostNames]
+  );
+
   const buildContext = useCallback(() => {
     return `
 Product: ${productInfo.productName || "Unnamed product"}
@@ -725,6 +835,8 @@ Current challenge: ${productInfo.currentChallenge || "Not applicable"}
 Improvement goal: ${productInfo.improvementGoal || "Not applicable"}
 Inspiration: ${productInfo.inspiration || "Not provided"}
 
+Materials/ingredients already included: ${existingMaterialNames.length > 0 ? existingMaterialNames.join(", ") : "None listed"}
+Fixed costs already included: ${existingFixedCostNames.length > 0 ? existingFixedCostNames.join(", ") : "None listed"}
 Fixed costs (monthly total): $${fmt2(totalMonthlyFixed)}
 Variable cost per unit: $${fmt2(totalVariablePerUnit)}
 Cost per unit (total): $${fmt2(costPerUnit)}
@@ -732,6 +844,11 @@ Selling price: $${fmt2(sellingPrice)}
 Profit per unit: $${fmt2(profitPerUnit)}
 Profit margin: ${marginPct.toFixed(1)}%
 Estimated units per month: ${unitsPerMonth}
+${mode === "improve" ? `
+Current (before) price: ${improvementDraft.currentPrice === "" ? "Not provided" : `$${fmt2(Number(improvementDraft.currentPrice))}`}
+Current (before) cost to make one: ${improvementDraft.currentCosts === "" ? "Not provided" : `$${fmt2(Number(improvementDraft.currentCosts))}`}
+Current problem: ${improvementDraft.currentProblem || "Not provided"}
+Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provided"}` : ""}
 `.trim();
   }, [
     productInfo,
@@ -743,6 +860,9 @@ Estimated units per month: ${unitsPerMonth}
     marginPct,
     unitsPerMonth,
     mode,
+    existingMaterialNames,
+    existingFixedCostNames,
+    improvementDraft,
   ]);
 
   useEffect(() => {
@@ -769,8 +889,11 @@ Estimated units per month: ${unitsPerMonth}
     setReviews([]);
     setNextSteps([]);
     const ctx = buildContext();
+    const alreadyHaveRule = alreadyHaveList.length > 0
+      ? `\n- The user ALREADY has these materials/costs: ${alreadyHaveList.join(", ")}. Do NOT recommend adding, buying, or including any of these — they are already part of the plan. Only suggest things not already on this list.`
+      : "";
 
-    const ratingPrompt = `You are a friendly business mentor for kids aged 8-12. A kid is ${mode === "improve" ? "improving an existing product" : "creating a new product"}. Evaluate the plan honestly but encouragingly. ${mode === "improve" ? "Judge whether the new numbers and plan address the stated challenge and improvement goal." : "Judge whether the new product plan is financially sensible."}
+    const ratingPrompt = `You are a friendly business mentor for kids aged 8-12. A kid is ${mode === "improve" ? "improving an existing product" : "creating a new product"}. Evaluate the plan honestly but encouragingly. ${mode === "improve" ? "Judge whether the new numbers and plan address the stated current problem and expected benefit." : "Judge whether the new product plan is financially sensible."}
 
 Business data:
 ${ctx}
@@ -789,10 +912,10 @@ Return ONLY valid JSON (no markdown) in this exact format:
 Rules:
 - praises: exactly 3 things that are genuinely working well. Reference actual details like the product name, special feature, target customer, price, or margin. Be specific and encouraging.
 - improvements: exactly 3 concrete, actionable suggestions to make the business stronger. Be specific — name the numbers, suggest actual changes (e.g. "raise your price by $2", "cut packaging costs", "target a new audience"). Kid-friendly language.
-- Do NOT invent facts not in the business data.
+- Do NOT invent facts not in the business data.${alreadyHaveRule}
 - Write for a kid aged 8-12. Keep each item to 1-2 sentences.`;
 
-    const reviewPrompt = `You are generating realistic customer reviews for a kid's business project.
+    const reviewPrompt = `You are generating FICTIONAL, hypothetical customer reviews for a kid's business project — a "what customers might say" simulation, not real feedback from real people.
 
 Business data:
 ${ctx}
@@ -800,10 +923,11 @@ ${ctx}
 Generate exactly 10 reviews. Mix positive (6-7) and constructive (3-4) feedback. Reviewers are a mix of kids (age 8-14) and parents/adults (age 28-45). Use varied, realistic names.
 
 Grounding rules (strict):
-- Base every review on facts in the Business data above. Do NOT invent extra features, materials, history, or experiences not provided.
+- Base every review on facts in the Business data above. Do NOT invent extra features, materials, history, or experiences not provided.${alreadyHaveRule}
 - "Love it ❤️" reviews: praise 1-2 SPECIFIC things they love — the special feature, the product description, the target audience fit, or the value for money at $${fmt2(sellingPrice)}. Sound genuine and personal.
 - "Needs work 🔧" reviews: suggest ONE concrete improvement they'd want (e.g. lower price, a specific missing feature based on the category, packaging, availability). Honest but polite.
 - Make each review sound like a real person — vary sentence structure, use natural speech, avoid corporate language.
+- Phrase every claim about the future or about untested outcomes as a hypothetical expectation ("I'd expect this to...", "This would probably...", "I think this could..."), never as a completed fact ("this has lasted a month", "I already tried this"). Nothing has actually been sold or tested yet — these are simulated, imagined reactions only.
 
 Return ONLY valid JSON (no markdown):
 {"reviews": [{"name": "string", "age": number, "rating": number (1-5 integer), "text": "2-3 sentences written naturally", "tag": "Love it ❤️" or "Needs work 🔧"}, ...]}
@@ -945,7 +1069,7 @@ Return ONLY valid JSON: {"steps": ["...", "...", "...", "..."]}`;
       setLoading(false);
       setLocalAIProgress(null);
     }
-  }, [buildContext, costPerUnit, marginPct, mode, productInfo, profitPerUnit, sellingPrice]);
+  }, [buildContext, costPerUnit, marginPct, mode, productInfo, profitPerUnit, sellingPrice, alreadyHaveList]);
 
   useEffect(() => {
     if (missingPricing || !productInfoComplete) return;
@@ -1256,6 +1380,19 @@ Return ONLY valid JSON: {"steps": ["...", "...", "...", "..."]}`;
                 </div>
               </section>
 
+              {/* ── Before & After (Improve journey only) ── */}
+              {mode === "improve" && (improvementDraft.currentPrice !== "" || improvementDraft.currentCosts !== "") && (
+                <BeforeAfterSection
+                  currentProblem={improvementDraft.currentProblem}
+                  proposedChange={improvementDraft.proposedChange}
+                  expectedBenefit={improvementDraft.expectedBenefit}
+                  beforePrice={improvementDraft.currentPrice === "" ? 0 : Number(improvementDraft.currentPrice)}
+                  beforeCost={improvementDraft.currentCosts === "" ? 0 : Number(improvementDraft.currentCosts)}
+                  afterPrice={sellingPrice}
+                  afterCost={costPerUnit}
+                />
+              )}
+
               {/* ── AI Feedback Summary ── */}
               {feedbackSummary && (
                 <section className="rounded-3xl border border-[#CDEBF0] bg-white px-4 py-4 shadow-sm">
@@ -1403,8 +1540,8 @@ Return ONLY valid JSON: {"steps": ["...", "...", "...", "..."]}`;
                     <h2 className="text-base font-extrabold text-[#2B2B2B]">
                       What people might say ({reviews.length})
                     </h2>
-                    <p className="text-[11px] text-[#5C7F87] mt-0.5">
-                      AI-generated reviews based on your product and pricing
+                    <p className="text-[11px] font-semibold text-[#9A5A12] mt-0.5">
+                      ⚠️ Fictional scenario — these are AI-imagined reactions, not real customer feedback. Nothing has actually been sold yet.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -172,7 +172,10 @@ export default function PricingStrategyPage() {
   const fixedMonthlyTotal = fixedCosts.reduce((sum, item) => sum + fixedMonthly(item), 0);
   const variableCost = variableCosts.reduce((sum, item) => sum + variableCPP(item), 0);
   const costPerProduct = variableCost + fixedMonthlyTotal / unitsPerMonth;
-  const [markupPct, setMarkupPct] = useState(() => readPricingStrategyDraft().markupPct ?? 50);
+  const [markupPct, setMarkupPct] = useState(() => {
+    const draft = readPricingStrategyDraft().markupPct ?? 50;
+    return Math.max(0, Math.min(500, Math.round(draft)));
+  });
   const desiredProfit = roundMoney(costPerProduct * markupPct / 100);
   const [lowPrice, setLowPrice] = useState<PriceInputValue>(() =>
     readPricingStrategyDraft().lowPrice ?? Math.max(1, roundMoney(currentPrice * 0.8 || costPerProduct + 1))
@@ -297,7 +300,7 @@ export default function PricingStrategyPage() {
                         max={500}
                         step={1}
                         value={markupPct}
-                        onChange={(e) => setMarkupPct(Math.max(0, Math.min(500, Number(e.target.value) || 0)))}
+                        onChange={(e) => setMarkupPct(Math.max(0, Math.min(500, Math.round(Number(e.target.value) || 0))))}
                         className="w-16 rounded-lg border border-[#9BD8E2] bg-white px-2 py-1 text-right text-sm font-bold text-[#2B2B2B] focus:outline-none focus:ring-2 focus:ring-[#0E92A3]"
                       />
                       <span className="text-sm font-bold text-[#4F747C]">%</span>
@@ -306,16 +309,16 @@ export default function PricingStrategyPage() {
                   <input
                     type="range"
                     min={0}
-                    max={200}
-                    step={5}
-                    value={Math.min(markupPct, 200)}
-                    onChange={(e) => setMarkupPct(Number(e.target.value))}
+                    max={500}
+                    step={1}
+                    value={markupPct}
+                    onChange={(e) => setMarkupPct(Math.round(Number(e.target.value)))}
                     className="w-full accent-[#0E92A3]"
                   />
                   <div className="flex justify-between text-xs text-[#78949B] mt-1">
                     <span>0%</span>
-                    <span>100%</span>
-                    <span>200%+</span>
+                    <span>250%</span>
+                    <span>500%</span>
                   </div>
                 </div>
                 <div className="mt-4 rounded-2xl bg-[#EAF7FB] px-4 py-4">

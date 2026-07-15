@@ -43,17 +43,12 @@ function niceMax(base: number, step: number): number {
   return Math.ceil(base / step) * step;
 }
 
-function priceStepFor(max: number): number {
-  return max <= 10 ? 0.10 : 0.25;
-}
-
-function unitsStepFor(amount: number): number {
-  if (amount >= 1000) return 50;
-  if (amount >= 500) return 25;
-  if (amount >= 150) return 10;
-  if (amount >= 60) return 5;
-  return 1;
-}
+// Sliders always mirror their paired number input's step exactly, so every
+// value the field can hold is reachable on the slider's grid — a coarser
+// tiered step is what caused the field/slider value mismatches from the QA
+// report (e.g. field showing 47, slider snapping to 46 or 51).
+const LAB_PRICE_STEP = 0.01;
+const EXPECTED_SALES_STEP = 1;
 
 const PRICING_LAB_DRAFT_KEY = "priceit_pricing_lab_draft_v1";
 
@@ -178,19 +173,21 @@ export default function PricingLabPage() {
     );
   }, [expectedSales, labPrice]);
 
-  // Stable slider bounds — never include the current slider value so there's no feedback loop
-  const [labPriceMax, labPriceStep] = useMemo(() => {
-    const base = Math.max(50, currentCostPerProduct * 5, variableCost * 5, currentPrice * 2);
-    const step = priceStepFor(base);
-    return [niceMax(base, step), step];
-  }, [currentCostPerProduct, variableCost, currentPrice]);
+  // Stable slider bounds — base computation never includes the current slider value so
+  // there's no feedback loop; the effective max (below, at the call site) is widened to
+  // always cover the current value so it's never silently clamped off the slider.
+  const labPriceMax = useMemo(
+    () => niceMax(Math.max(50, currentCostPerProduct * 5, variableCost * 5, currentPrice * 2), LAB_PRICE_STEP),
+    [currentCostPerProduct, variableCost, currentPrice]
+  );
 
-  const [expectedSalesMax, expectedSalesStep] = useMemo(() => {
+  const expectedSalesMax = useMemo(() => {
     const be = currentBreakEven ?? 0;
-    const base = Math.max(200, currentUnits * 3, be * 3);
-    const step = unitsStepFor(base);
-    return [niceMax(base, step), step];
+    return niceMax(Math.max(200, currentUnits * 3, be * 3), EXPECTED_SALES_STEP);
   }, [currentBreakEven, currentUnits]);
+
+  const labPriceSliderMax = Math.max(labPriceMax, labPrice);
+  const expectedSalesSliderMax = Math.max(expectedSalesMax, expectedSales);
 
   const revenue = labPrice * expectedSales;
   const costPerUnitAtSales = variableCost + (expectedSales > 0 ? fixedMonthlyTotal / expectedSales : 0);
@@ -354,11 +351,11 @@ export default function PricingLabPage() {
               <div className="grid gap-3">
                 <FieldCard label="Selling price" accentColor="#0E92A3">
                   <div className="grid gap-2">
-                    <input className="bauhaus-field-input" type="number" min="0" step={labPriceStep} value={labPrice} onChange={(event) => setLabPrice(Math.max(0, Number(event.target.value) || 0))} />
-                    <RangeInput value={labPrice} min={0} max={labPriceMax} step={labPriceStep} accent="#0E92A3" ariaLabel="Lab selling price" onChange={(value) => setLabPrice(roundMoney(value))} />
+                    <input className="bauhaus-field-input" type="number" min="0" step={LAB_PRICE_STEP} value={labPrice} onChange={(event) => setLabPrice(roundMoney(Math.max(0, Number(event.target.value) || 0)))} />
+                    <RangeInput value={labPrice} min={0} max={labPriceSliderMax} step={LAB_PRICE_STEP} accent="#0E92A3" ariaLabel="Lab selling price" onChange={(value) => setLabPrice(roundMoney(value))} />
                     <div className="flex items-center justify-between text-[11px] font-semibold text-[#5C7F87]">
                       <span>$0</span>
-                      <span>${fmt(labPriceMax)}</span>
+                      <span>${fmt(labPriceSliderMax)}</span>
                     </div>
                     {saveTestPriceWarning && (
                       <p className="rounded-xl border border-[#E1603F]/25 bg-[#FFF0E7] px-3 py-2 text-xs font-bold leading-relaxed text-[#E1603F]">
@@ -369,11 +366,11 @@ export default function PricingLabPage() {
                 </FieldCard>
                 <FieldCard label="Expected sales per month" accentColor="#E1603F">
                   <div className="grid gap-2">
-                    <input className="bauhaus-field-input" type="number" min="1" step={expectedSalesStep} value={expectedSales} onChange={(event) => setExpectedSales(Math.max(1, Math.round(Number(event.target.value) || 1)))} />
-                    <RangeInput value={expectedSales} min={1} max={expectedSalesMax} step={expectedSalesStep} accent="#E1603F" ariaLabel="Expected sales volume" onChange={(value) => setExpectedSales(Math.round(value))} />
+                    <input className="bauhaus-field-input" type="number" min="1" step={EXPECTED_SALES_STEP} value={expectedSales} onChange={(event) => setExpectedSales(Math.max(1, Math.round(Number(event.target.value) || 1)))} />
+                    <RangeInput value={expectedSales} min={1} max={expectedSalesSliderMax} step={EXPECTED_SALES_STEP} accent="#E1603F" ariaLabel="Expected sales volume" onChange={(value) => setExpectedSales(Math.round(value))} />
                     <div className="flex items-center justify-between text-[11px] font-semibold text-[#5C7F87]">
                       <span>1</span>
-                      <span>{expectedSalesMax.toLocaleString()} sales</span>
+                      <span>{expectedSalesSliderMax.toLocaleString()} sales</span>
                     </div>
                   </div>
                 </FieldCard>

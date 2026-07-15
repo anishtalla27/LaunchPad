@@ -27,6 +27,11 @@ function categoryEmoji(cat: FixedCostCategory) {
   return CATEGORY_OPTIONS.find((c) => c.value === cat)?.emoji ?? "✨";
 }
 
+// Fixed, stable upper bound for "months of use" (10 years) shared by the number
+// field and its slider — the slider's max must never move based on the current
+// value, or a typed value above the old max gets silently clamped by the slider.
+const MONTHS_OF_USE_MAX = 120;
+
 // ─── math ─────────────────────────────────────────────────────────────────────
 
 function monthlyPortion(item: FixedCostItem): number {
@@ -181,7 +186,7 @@ function EditCard({
     touched.monthsOfUse &&
     (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0);
   const monthsSliderMin = 1;
-  const monthsSliderMax = Math.min(120, Math.max(36, Number(item.monthsOfUse) || 0));
+  const monthsSliderMax = MONTHS_OF_USE_MAX;
   const monthsSliderValue =
     item.monthsOfUse === ""
       ? monthsSliderMin
@@ -327,7 +332,7 @@ function EditCard({
                 }
                 const parsed = Number(e.target.value);
                 if (!Number.isFinite(parsed)) return;
-                onUpdate({ monthsOfUse: Math.max(0, parsed) });
+                onUpdate({ monthsOfUse: Math.min(MONTHS_OF_USE_MAX, Math.max(0, Math.round(parsed))) });
               }}
               onBlur={() => {
                 setTouched((prev) => ({ ...prev, monthsOfUse: true }));
@@ -347,7 +352,7 @@ function EditCard({
               value={monthsSliderValue}
               onChange={(e) => {
                 setTouched((prev) => ({ ...prev, monthsOfUse: true }));
-                onUpdate({ monthsOfUse: Number(e.target.value) });
+                onUpdate({ monthsOfUse: Math.round(Number(e.target.value)) });
               }}
               aria-label="Months of use slider"
               style={{

@@ -40,7 +40,7 @@ interface SetupAnswers {
 
 export type SetupJourneyMode = "create" | "improve";
 
-function categoryFromDescription(description: string) {
+export function categoryFromDescription(description: string) {
   const value = description.toLowerCase();
   if (/food|drink|snack|cookie|cake|lemonade/.test(value)) return "Food & Beverage";
   if (/app|game|website|digital|download/.test(value)) return "Digital Product";

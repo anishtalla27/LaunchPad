@@ -1,6 +1,7 @@
 import type {
   AppState,
   FixedCostItem,
+  ImprovementDraft,
   JourneyMode,
   PricingInfo,
   ProductInfo,
@@ -49,6 +50,7 @@ export interface SavedProduct {
   pricingLab?: SavedProductPricingLabData;
   results?: SavedProductResults;
   summary: SavedProductSummary;
+  improvementDraft?: ImprovementDraft;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -215,6 +217,7 @@ export function saveCurrentProduct(
     pricingLab: collectPricingLabData(),
     results: options.results ?? existing?.results,
     summary: calculateSavedProductSummary(state),
+    improvementDraft: state.improvementDraft,
   };
 
   if (existingIndex >= 0) {

@@ -51,6 +51,18 @@ export interface PricingInfo {
   unitsPerMonth: number | "";
 }
 
+// Deterministic "existing product" state captured during the Improve journey's
+// intake wizard, kept separate from the "proposed" plan the user then builds
+// with the normal costs/pricing pages (fixedCosts/variableCosts/pricing above).
+// This is what powers the before/after comparison on the results page.
+export interface ImprovementDraft {
+  currentProblem: string;
+  currentPrice: number | "";
+  currentCosts: number | "";
+  proposedChange: string;
+  expectedBenefit: string;
+}
+
 export interface AppState {
   journeyMode: JourneyMode | null;
   activeSavedProductId: string | null;
@@ -58,6 +70,17 @@ export interface AppState {
   fixedCosts: FixedCostItem[];
   variableCosts: VariableCostItem[];
   pricing: PricingInfo;
+  improvementDraft: ImprovementDraft;
+}
+
+function makeDefaultImprovementDraft(): ImprovementDraft {
+  return {
+    currentProblem: "",
+    currentPrice: "",
+    currentCosts: "",
+    proposedChange: "",
+    expectedBenefit: "",
+  };
 }
 
 function makeDefaultProductInfo(): ProductInfo {
@@ -83,6 +106,7 @@ const defaultState: AppState = {
   fixedCosts: [],
   variableCosts: [],
   pricing: { sellingPrice: "", unitsPerMonth: "" },
+  improvementDraft: makeDefaultImprovementDraft(),
 };
 
 const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
@@ -101,6 +125,7 @@ function loadPersistedState(): AppState {
 
     const productInfo = isObject(parsed.productInfo) ? parsed.productInfo : {};
     const pricing = isObject(parsed.pricing) ? parsed.pricing : {};
+    const improvementDraft = isObject(parsed.improvementDraft) ? parsed.improvementDraft : {};
     return {
       journeyMode: parsed.journeyMode === "improve" ? "improve" : parsed.journeyMode === "create" ? "create" : null,
       activeSavedProductId: typeof parsed.activeSavedProductId === "string" ? parsed.activeSavedProductId : null,
@@ -115,6 +140,10 @@ function loadPersistedState(): AppState {
       pricing: {
         ...defaultState.pricing,
         ...pricing,
+      },
+      improvementDraft: {
+        ...makeDefaultImprovementDraft(),
+        ...improvementDraft,
       },
     };
   } catch {
@@ -156,6 +185,7 @@ interface AppStateContextValue {
   updateVariableCost: (id: string, updates: Partial<VariableCostItem>) => void;
   deleteVariableCost: (id: string) => void;
   updatePricing: (updates: Partial<PricingInfo>) => void;
+  updateImprovementDraft: (updates: Partial<ImprovementDraft>) => void;
   setActiveSavedProductId: (id: string | null) => void;
   loadSavedProduct: (product: SavedProduct) => void;
   loadTestProject: () => void;
@@ -180,6 +210,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       journeyMode: mode,
       activeSavedProductId: null,
       productInfo: makeDefaultProductInfo(),
+      improvementDraft: makeDefaultImprovementDraft(),
     });
   }, []);
 
@@ -241,6 +272,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const updateImprovementDraft = (updates: Partial<ImprovementDraft>) => {
+    setState((prev) => ({
+      ...prev,
+      improvementDraft: { ...prev.improvementDraft, ...updates },
+    }));
+  };
+
   const setActiveSavedProductId = useCallback((id: string | null) => {
     setState((prev) => ({ ...prev, activeSavedProductId: id }));
   }, []);
@@ -254,6 +292,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       fixedCosts: product.fixedCosts,
       variableCosts: product.variableCosts,
       pricing: product.pricing,
+      improvementDraft: { ...makeDefaultImprovementDraft(), ...product.improvementDraft },
     });
   }, []);
 
@@ -343,6 +382,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         sellingPrice: 6,
         unitsPerMonth: 45,
       },
+      improvementDraft: makeDefaultImprovementDraft(),
     });
   }, []);
 
@@ -360,6 +400,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         updateVariableCost,
         deleteVariableCost,
         updatePricing,
+        updateImprovementDraft,
         setActiveSavedProductId,
         loadSavedProduct,
         loadTestProject,

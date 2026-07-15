@@ -4,10 +4,16 @@ import { useAppState } from "@/context/AppStateContext";
 import { Hero1 } from "@/components/ui/hero-1";
 import { ProgressSteps } from "@/components/ui/progress-steps";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
-import { getSetupExamples, getSetupQuickOptions, setupConversationTemplate } from "@/lib/ai-templates";
+import { getSetupExamples, getSetupQuickOptions, setupConversationTemplate, categoryFromDescription } from "@/lib/ai-templates";
 import { generateAI, type AIProgress } from "@/lib/ai-provider";
 import { extractJsonObject } from "@/lib/safe-json";
 import { limitProductName, PRODUCT_NAME_MAX_LENGTH } from "@/lib/product-name";
+import { ImprovementWizard } from "@/components/ui/improvement-wizard";
+import {
+  intakeValuesFromAppState,
+  splitIntakeValues,
+  type ImprovementIntakeValues,
+} from "@/lib/improvement-intake";
 import { Bot } from "lucide-react";
 import logo from "../../logo.png";
 
@@ -86,8 +92,41 @@ function Bubble({ msg }: { msg: Message }) {
 export default function SetupPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { state: appState, updateProductInfo } = useAppState();
+  const { state: appState, updateProductInfo, updateImprovementDraft } = useAppState();
   const mode = appState.journeyMode ?? "create";
+  const hasExistingProductData =
+    Boolean(appState.activeSavedProductId) && appState.productInfo.productName.trim() !== "";
+
+  // Deterministic "Improve a Current Product" intake — see src/lib/improvement-intake.ts.
+  // Hydrated from AppState so an in-progress draft survives a refresh or a
+  // failed AI request elsewhere in the app.
+  const [intakeValues, setIntakeValues] = useState<ImprovementIntakeValues>(() =>
+    intakeValuesFromAppState(appState.productInfo, appState.improvementDraft)
+  );
+
+  const handleImprovementChange = useCallback(
+    (values: ImprovementIntakeValues) => {
+      setIntakeValues(values);
+      const { productInfoUpdates, draftUpdates } = splitIntakeValues(values);
+      updateProductInfo(productInfoUpdates);
+      updateImprovementDraft(draftUpdates);
+    },
+    [updateProductInfo, updateImprovementDraft]
+  );
+
+  const handleImprovementComplete = useCallback(
+    (values: ImprovementIntakeValues) => {
+      const { productInfoUpdates, draftUpdates } = splitIntakeValues(values);
+      updateProductInfo({
+        ...productInfoUpdates,
+        specialFeature: productInfoUpdates.improvementGoal,
+        category: categoryFromDescription(productInfoUpdates.productDescription),
+      });
+      updateImprovementDraft(draftUpdates);
+      navigate("/setup/costs");
+    },
+    [updateProductInfo, updateImprovementDraft, navigate]
+  );
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -202,12 +241,27 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
     }
   }, [mode, navigate, updateProductInfo]);
 
-  // Trigger opening AI greeting exactly once
+  // Trigger opening AI greeting exactly once, unless we're editing a saved
+  // product or running the deterministic "improve" wizard (which has no chat).
   useEffect(() => {
     if (calledOnce.current) return;
     calledOnce.current = true;
+
+    if (hasExistingProductData) {
+      setMessages([
+        {
+          role: "assistant",
+          content: `Welcome back! I've loaded **${appState.productInfo.productName}**'s saved details — costs, pricing, and sales estimates are all restored. Tap Continue to keep going, or use Back to return to My Products.`,
+        },
+      ]);
+      setIsComplete(true);
+      return;
+    }
+
+    if (mode === "improve") return;
+
     callAI([]);
-  }, [callAI]);
+  }, [callAI, hasExistingProductData, appState.productInfo.productName, mode]);
 
   const sendAnswer = (answer: string) => {
     const text = answer.trim();
@@ -222,6 +276,53 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
   const handleSend = () => sendAnswer(input);
   const quickOptions = getSetupQuickOptions(messages, mode);
   const exampleOptions = quickOptions.length === 0 ? getSetupExamples(messages, mode) : [];
+
+  if (mode === "improve" && !hasExistingProductData) {
+    return (
+      <div
+        className="min-h-screen flex flex-col priceit-fade-in"
+        style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 30%, #fff0e8 65%, #ffd6bc 100%)" }}
+      >
+        <header className="flex items-center justify-between px-6 py-3 border-b border-[#CDEBF0] bg-white sticky top-0 z-20">
+          <button
+            onClick={() => navigate("/")}
+            className="min-h-11 rounded-xl bg-[#0E92A3] px-4 text-white font-semibold text-sm hover:bg-[#E1603F] transition-colors"
+          >
+            Back
+          </button>
+          <div className="flex items-center gap-2">
+            <img src={logo} width={150} height={150} alt="LaunchPad logo" />
+            <div className="font-bold text-md">LaunchPad</div>
+          </div>
+          <div className="w-16" />
+        </header>
+
+        <main className="flex-1 px-4 py-4 sm:py-5">
+          <div className="mx-auto w-full max-w-4xl">
+            <ProgressSteps currentStep={1} mode={mode} />
+            <div className="mb-4 text-center">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#2B2B2B]">
+                Tell LaunchPad About Your Current Product
+              </h1>
+              <p className="mt-1 text-[#5C7F87] text-sm">
+                Answer in your own words — every question is asked once and your answers are saved as you go.
+              </p>
+            </div>
+            {flowNotice && (
+              <div className="mb-3 rounded-xl border border-[#9BD8E2] bg-white px-4 py-2 text-sm font-semibold text-[#2B2B2B]">
+                {flowNotice}
+              </div>
+            )}
+            <ImprovementWizard
+              initialValues={intakeValues}
+              onChange={handleImprovementChange}
+              onComplete={handleImprovementComplete}
+            />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <Hero1

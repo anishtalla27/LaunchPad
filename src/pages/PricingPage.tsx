@@ -37,9 +37,12 @@ function niceMax(base: number, step: number): number {
   return Math.ceil(base / step) * step;
 }
 
-function priceStepFor(max: number): number {
-  return max <= 10 ? 0.10 : 0.25;
-}
+// Sliders always mirror their paired number input's step exactly, so every
+// value the field can hold is reachable on the slider's grid (see
+// PRICE_STEP / UNITS_STEP below). Do not reintroduce coarser tiered steps —
+// that is what caused the field/slider value mismatches from the QA report.
+const PRICE_STEP = 0.01;
+const UNITS_STEP = 1;
 
 // ─── range slider ─────────────────────────────────────────────────────────────
 
@@ -128,13 +131,15 @@ export default function PricingPage() {
     n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // ── Stable slider bounds ──
-  // priceMax based only on variable costs (never on sellingPrice) — no feedback loop when sliding
-  const [priceMax, priceStep] = useMemo(() => {
-    const base = Math.max(50, totalVariablePerUnit * 5);
-    const step = priceStepFor(base);
-    return [niceMax(base, step), step];
-  }, [totalVariablePerUnit]);
-  const priceSliderValue = pricing.sellingPrice === "" ? 0 : clamp(sellingPrice, 0, priceMax);
+  // priceMax based only on variable costs (never on sellingPrice) — no feedback loop when sliding.
+  // The slider's actual max is widened to always cover the current value (below) so a
+  // large typed price is never silently clamped away from what the field shows.
+  const priceMax = useMemo(
+    () => niceMax(Math.max(50, totalVariablePerUnit * 5), PRICE_STEP),
+    [totalVariablePerUnit]
+  );
+  const priceSliderMax = Math.max(priceMax, sellingPrice);
+  const priceSliderValue = pricing.sellingPrice === "" ? 0 : clamp(sellingPrice, 0, priceSliderMax);
 
   // Contribution-margin break-even: uses variable cost only, NOT fixedPerUnit,
   // so it never depends on unitsPerMonth — units slider max won't shift as you drag it
@@ -142,12 +147,12 @@ export default function PricingPage() {
     sellingPrice > totalVariablePerUnit && totalMonthlyFixed > 0
       ? Math.ceil(totalMonthlyFixed / (sellingPrice - totalVariablePerUnit))
       : null;
-  const [unitsMax, unitsStep] = useMemo(() => {
-    const base = Math.max(200, (contribBreakEven ?? 0) * 3);
-    const step = base >= 2000 ? 50 : base >= 500 ? 10 : base >= 100 ? 5 : 1;
-    return [niceMax(base, step), step];
-  }, [contribBreakEven]);
-  const unitsSliderValue = pricing.unitsPerMonth === "" ? 1 : clamp(Math.round(unitsPerMonth), 1, unitsMax);
+  const unitsMax = useMemo(
+    () => niceMax(Math.max(200, (contribBreakEven ?? 0) * 3), UNITS_STEP),
+    [contribBreakEven]
+  );
+  const unitsSliderMax = Math.max(unitsMax, Math.round(unitsPerMonth) || 1);
+  const unitsSliderValue = pricing.unitsPerMonth === "" ? 1 : clamp(Math.round(unitsPerMonth), 1, unitsSliderMax);
 
   useEffect(() => {
     const handleStateChange = (event: Event) => {
@@ -222,7 +227,7 @@ export default function PricingPage() {
                       if (e.target.value === "") { updatePricing({ sellingPrice: "" }); return; }
                       const n = Number(e.target.value);
                       if (!Number.isFinite(n)) return;
-                      updatePricing({ sellingPrice: Math.max(0, n) });
+                      updatePricing({ sellingPrice: Math.round(Math.max(0, n) * 100) / 100 });
                     }}
                     onBlur={() => {
                       setTouched((p) => ({ ...p, sellingPrice: true }));
@@ -236,18 +241,18 @@ export default function PricingPage() {
                 <RangeInput
                   value={priceSliderValue}
                   min={0}
-                  max={priceMax}
-                  step={priceStep}
+                  max={priceSliderMax}
+                  step={PRICE_STEP}
                   accent="#0E92A3"
                   ariaLabel="Selling price slider"
                   onChange={(v) => {
                     setTouched((p) => ({ ...p, sellingPrice: true }));
-                    updatePricing({ sellingPrice: Number(v.toFixed(2)) });
+                    updatePricing({ sellingPrice: Math.round(v * 100) / 100 });
                   }}
                 />
                 <div className="flex items-center justify-between text-[11px] font-semibold text-[#5C7F87]">
                   <span>$0</span>
-                  <span>${fmt(priceMax)}</span>
+                  <span>${fmt(priceSliderMax)}</span>
                 </div>
                 {sellingPriceError ? (
                   <p className="text-xs font-semibold text-[#E1603F]">Enter a selling price above $0.00.</p>
@@ -278,7 +283,7 @@ export default function PricingPage() {
                     if (e.target.value === "") { updatePricing({ unitsPerMonth: "" }); return; }
                     const n = Number(e.target.value);
                     if (!Number.isFinite(n)) return;
-                    updatePricing({ unitsPerMonth: Math.max(0, n) });
+                    updatePricing({ unitsPerMonth: Math.max(0, Math.round(n)) });
                   }}
                   onBlur={() => {
                     setTouched((p) => ({ ...p, unitsPerMonth: true }));
@@ -291,8 +296,8 @@ export default function PricingPage() {
                 <RangeInput
                   value={unitsSliderValue}
                   min={1}
-                  max={unitsMax}
-                  step={unitsStep}
+                  max={unitsSliderMax}
+                  step={UNITS_STEP}
                   accent="#E1603F"
                   ariaLabel="Units sold per month slider"
                   onChange={(v) => {
@@ -302,7 +307,7 @@ export default function PricingPage() {
                 />
                 <div className="flex items-center justify-between text-[11px] font-semibold text-[#5C7F87]">
                   <span>1</span>
-                  <span>{unitsMax.toLocaleString()} items</span>
+                  <span>{unitsSliderMax.toLocaleString()} items</span>
                 </div>
                 {unitsError ? (
                   <p className="text-xs font-semibold text-[#E1603F]">Enter at least 1 item per month.</p>
