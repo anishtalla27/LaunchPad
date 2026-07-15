@@ -27,13 +27,15 @@ function FloatingPaths({
     }));
 
     return (
-        <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
             <svg
                 className={`h-full w-full ${colorClass}`}
                 viewBox="0 0 696 316"
                 fill="none"
+                aria-hidden="true"
+                focusable="false"
+                role="presentation"
             >
-                <title>Background Paths</title>
                 {paths.map((path) => (
                     <motion.path
                         key={path.id}

@@ -179,12 +179,23 @@ function EditCard({
     monthsOfUse: false,
   });
   const monthly = monthlyPortion(item);
+  const rowComplete = isRowComplete(item);
   const nameError = touched.name && item.name.trim() === "";
   const totalCostError = touched.totalCost && (item.totalCost === "" || Number(item.totalCost) <= 0);
   const monthsError =
     item.type === "one-time" &&
     touched.monthsOfUse &&
     (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0);
+
+  // Done only finalizes a complete row; if somehow invoked while invalid, reveal
+  // every field error instead of collapsing the card with bad data.
+  const handleDone = () => {
+    if (!rowComplete) {
+      setTouched({ name: true, totalCost: true, monthsOfUse: true });
+      return;
+    }
+    onDone();
+  };
   const monthsSliderMin = 1;
   const monthsSliderMax = MONTHS_OF_USE_MAX;
   const monthsSliderValue =
@@ -397,12 +408,18 @@ function EditCard({
         </span>
         <button
           type="button"
-          onClick={onDone}
-          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-[#0E92A3] text-white hover:bg-[#0A7685] transition-colors"
+          onClick={handleDone}
+          disabled={!rowComplete}
+          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-[#0E92A3] text-white hover:bg-[#0A7685] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#0E92A3]"
         >
           ✓ Done
         </button>
       </div>
+      {!rowComplete && (
+        <p className="mt-2 text-xs font-semibold text-[#E1603F]">
+          Fill in a name and a cost above $0{item.type === "one-time" ? " and how many months you'll use it" : ""} before finishing this cost.
+        </p>
+      )}
     </CardShell>
   );
 }

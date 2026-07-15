@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Copy, Edit3, Eye, PackagePlus, Plus, Trash2 } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
+import { unitsText } from "@/lib/format";
 import {
   deleteSavedProduct,
   duplicateSavedProduct,
@@ -12,6 +13,7 @@ import {
   type SavedProduct,
 } from "@/lib/saved-products";
 import logo from "../../logo.png";
+import { subscribeToSavedProductCache } from "@/lib/supabase/product-repository";
 
 function money(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -84,7 +86,7 @@ function ProductCard({
         <div className="rounded-xl bg-[#F8FBFC] px-3 py-3">
           <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#4F747C]">Break-even</p>
           <p className="mt-1 text-lg font-extrabold text-[#2B2B2B]">
-            {product.summary.breakEvenUnits === null ? "Not yet" : `${product.summary.breakEvenUnits} units`}
+            {product.summary.breakEvenUnits === null ? "Not yet" : unitsText(product.summary.breakEvenUnits)}
           </p>
         </div>
       </div>
@@ -139,6 +141,8 @@ export default function ProductsPage() {
   }, [products.length]);
 
   const refreshProducts = () => setProducts(readSavedProducts());
+
+  useEffect(() => subscribeToSavedProductCache(refreshProducts), []);
 
   const handleAddAnother = () => {
     const saved = saveCurrentProduct(state, { existingId: state.activeSavedProductId });

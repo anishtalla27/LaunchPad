@@ -92,6 +92,10 @@ describe("ResultsPage — Improve journey before/after comparison", () => {
     expect(within(section).getByText("Not enough sales at school fairs")).toBeInTheDocument();
     expect(within(section).getByText("Add a waterproof coating")).toBeInTheDocument();
     expect(within(section).getByText("More repeat customers and higher profit")).toBeInTheDocument();
+
+    // Delta table includes a profit-margin row (H8), rendered as percentages.
+    expect(within(section).getByText("Profit margin")).toBeInTheDocument();
+    expect(within(section).getAllByText(/%$/).length).toBeGreaterThanOrEqual(2);
   });
 
   it("labels AI-generated reviews as fictional, not real customer feedback", async () => {

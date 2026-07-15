@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
-import { useAppState } from "@/context/AppStateContext";
+import { useSyncExternalStore } from "react";
+import {
+  getPersistenceSnapshot,
+  subscribeToPersistence,
+} from "@/lib/supabase/sync-status";
 
 export function SaveStatus() {
-  const { lastSavedAt } = useAppState();
-  const [label, setLabel] = useState("Progress saved on this device");
-
-  useEffect(() => {
-    if (!lastSavedAt) return;
-    const showId = window.setTimeout(() => setLabel("Saved just now ✓"), 0);
-    const resetId = window.setTimeout(() => setLabel("Progress saved on this device"), 2500);
-    return () => {
-      window.clearTimeout(showId);
-      window.clearTimeout(resetId);
-    };
-  }, [lastSavedAt]);
+  const snapshot = useSyncExternalStore(
+    subscribeToPersistence,
+    getPersistenceSnapshot,
+    getPersistenceSnapshot
+  );
+  const label = snapshot.status === "saving"
+    ? "Saving…"
+    : snapshot.status === "saved"
+      ? "Saved ✓"
+      : "Saved on this device";
 
   return (
     <p className="text-center text-[11px] text-[#71939B] mt-2 select-none transition-all duration-300">

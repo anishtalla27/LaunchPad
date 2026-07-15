@@ -1,4 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { isValidExpenseAmount, isValidGoalTarget } from "@/lib/tracker-validation";
+import { localToday } from "@/lib/date-utils";
+import { useAuth } from "@/context/AuthContext";
+import { usePersistence } from "@/context/PersistenceContext";
+import { enqueueTrackerSync } from "@/lib/supabase/tracker-repository";
+import { markTrackerCachePending } from "@/lib/supabase/cache-meta";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -72,6 +78,11 @@ export interface GoalRecord {
   type: GoalType;
   target: number | "";
   deadline: string;
+  // Custom goals are tracked manually (not derived from sales): unitLabel names
+  // what the number counts ("followers", "flyers"), currentValue is the
+  // user-updated progress. Undefined for money/units goals.
+  unitLabel?: string;
+  currentValue?: number;
 }
 
 export interface FeedbackRecord {
@@ -82,6 +93,16 @@ export interface FeedbackRecord {
   category: FeedbackCategory;
 }
 
+export interface ProductionRecord {
+  id: string;
+  producedAt: string;
+  trackerProductId: string | null;
+  savedProductId?: string | null;
+  productName: string;
+  quantityMade: number;
+  suppliesUsed: SupplyUsage[];
+}
+
 export interface TrackerData {
   inventory: InventoryItem[];
   materials: MaterialInventoryItem[];
@@ -90,6 +111,7 @@ export interface TrackerData {
   events: EventRecord[];
   goals: GoalRecord[];
   feedback: FeedbackRecord[];
+  productionRecords: ProductionRecord[];
 }
 
 // ─── Context value ────────────────────────────────────────────────────────────
@@ -125,6 +147,7 @@ interface TrackerContextValue {
   // Feedback
   addFeedback: (feedback: Omit<FeedbackRecord, "id">) => void;
   deleteFeedback: (id: string) => void;
+  hydrateData: (data: TrackerData) => void;
 }
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
@@ -139,6 +162,7 @@ const defaultData: TrackerData = {
   events: [],
   goals: [],
   feedback: [],
+  productionRecords: [],
 };
 
 export interface SupplyUsage {
@@ -209,6 +233,7 @@ function loadData(): TrackerData {
       events: Array.isArray(parsed.events) ? parsed.events : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
+      productionRecords: Array.isArray(parsed.productionRecords) ? parsed.productionRecords : [],
     };
   } catch {
     return defaultData;
@@ -224,12 +249,21 @@ function uid(prefix: string): string {
 const TrackerContext = createContext<TrackerContextValue | null>(null);
 
 export function TrackerProvider({ children }: { children: React.ReactNode }) {
+  const { userId } = useAuth();
+  const { cloudReady } = usePersistence();
   const [data, setData] = useState<TrackerData>(() => loadData());
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    markTrackerCachePending();
   }, [data]);
+
+  useEffect(() => {
+    if (!userId || !cloudReady || typeof window === "undefined") return;
+    const timeoutId = window.setTimeout(() => enqueueTrackerSync(data), 900);
+    return () => window.clearTimeout(timeoutId);
+  }, [cloudReady, data, userId]);
 
   // ── Inventory ──
 
@@ -251,6 +285,10 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
     setData((prev) => ({
       ...prev,
       inventory: prev.inventory.filter((item) => item.id !== id),
+      sales: prev.sales.map((sale) => sale.inventoryItemId === id ? { ...sale, inventoryItemId: null } : sale),
+      productionRecords: prev.productionRecords.map((record) =>
+        record.trackerProductId === id ? { ...record, trackerProductId: null } : record
+      ),
     }));
   }, []);
 
@@ -270,6 +308,16 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   const makeProduct = useCallback((input: MakeProductInput) => {
     if (!input.productName.trim() || input.quantityMade <= 0) return;
     setData((prev) => {
+      // H5: never manufacture using more material than physically exists.
+      // Reject the whole transaction if any usage exceeds available stock,
+      // instead of silently clamping inventory to zero.
+      const hasMaterialShortage = (input.suppliesUsed ?? []).some((used) => {
+        if (used.quantityUsed <= 0) return false;
+        const material = prev.materials.find((m) => m.id === used.materialId);
+        return material ? used.quantityUsed > material.quantityAvailable : false;
+      });
+      if (hasMaterialShortage) return prev;
+
       const existingIndex = input.inventoryItemId
         ? prev.inventory.findIndex((item) => item.id === input.inventoryItemId)
         : input.savedProductId
@@ -277,8 +325,10 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
           : prev.inventory.findIndex((item) => item.name.toLowerCase() === input.productName.trim().toLowerCase());
 
       const nextInventory = [...prev.inventory];
+      let trackerProductId: string;
       if (existingIndex >= 0) {
         const existing = nextInventory[existingIndex];
+        trackerProductId = existing.id;
         nextInventory[existingIndex] = {
           ...existing,
           savedProductId: existing.savedProductId ?? input.savedProductId ?? null,
@@ -287,8 +337,9 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
           sellingPrice: existing.sellingPrice !== "" ? existing.sellingPrice : input.sellingPrice ?? "",
         };
       } else {
+        trackerProductId = uid("inv");
         nextInventory.push({
-          id: uid("inv"),
+          id: trackerProductId,
           savedProductId: input.savedProductId ?? null,
           name: input.productName.trim(),
           quantityMade: input.quantityMade,
@@ -308,7 +359,23 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      return { ...prev, inventory: nextInventory, materials: nextMaterials };
+      return {
+        ...prev,
+        inventory: nextInventory,
+        materials: nextMaterials,
+        productionRecords: [
+          ...prev.productionRecords,
+          {
+            id: uid("prod"),
+            producedAt: new Date().toISOString(),
+            trackerProductId,
+            savedProductId: input.savedProductId ?? null,
+            productName: input.productName.trim(),
+            quantityMade: input.quantityMade,
+            suppliesUsed: (input.suppliesUsed ?? []).filter((usage) => usage.quantityUsed > 0),
+          },
+        ],
+      };
     });
   }, []);
 
@@ -377,7 +444,7 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
           ...prev.expenses,
           {
             id: uid("exp"),
-            date: input.date || new Date().toISOString().slice(0, 10),
+            date: input.date || localToday(),
             name: `Bought ${materialName}`,
             amount: input.cost,
             category: "Materials",
@@ -391,6 +458,12 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   // ── Sales ──
 
   const addSale = useCallback((sale: Omit<SaleRecord, "id"> & { allowOversell?: boolean }) => {
+    // H6: a sale quantity must be a positive number, and for an
+    // inventory-backed product it must be a whole number of countable items
+    // (no 1.5 bracelets). Free-form sales with no linked inventory item are
+    // left unrestricted for possible weight/time/service use.
+    if (!Number.isFinite(sale.quantity) || sale.quantity <= 0) return;
+    if (sale.inventoryItemId && !Number.isInteger(sale.quantity)) return;
     const newSale: SaleRecord = { ...sale, id: uid("sale") };
     setData((prev) => {
       const selectedItem = sale.inventoryItemId ? prev.inventory.find((item) => item.id === sale.inventoryItemId) : null;
@@ -436,6 +509,10 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   // ── Expenses ──
 
   const addExpense = useCallback((expense: Omit<ExpenseRecord, "id">) => {
+    // Data-layer guard: an expense amount must be a real number greater than $0.
+    // Rejecting here (not just in the form) keeps totals financially correct even
+    // if a future caller forgets to validate — see isValidExpenseAmount.
+    if (!isValidExpenseAmount(expense.amount)) return;
     setData((prev) => ({
       ...prev,
       expenses: [...prev.expenses, { ...expense, id: uid("exp") }],
@@ -443,6 +520,8 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateExpense = useCallback((id: string, updates: Partial<ExpenseRecord>) => {
+    // Reject an edit that would set a non-positive/nonfinite amount.
+    if (updates.amount !== undefined && !isValidExpenseAmount(updates.amount)) return;
     setData((prev) => ({
       ...prev,
       expenses: prev.expenses.map((e) => (e.id === id ? { ...e, ...updates } : e)),
@@ -476,6 +555,8 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   // ── Goals ──
 
   const addGoal = useCallback((goal: Omit<GoalRecord, "id">) => {
+    // M7: reject a non-positive numeric target (a "" target means "not set yet").
+    if (!isValidGoalTarget(goal.target)) return;
     setData((prev) => ({
       ...prev,
       goals: [...prev.goals, { ...goal, id: uid("goal") }],
@@ -483,6 +564,7 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateGoal = useCallback((id: string, updates: Partial<GoalRecord>) => {
+    if (updates.target !== undefined && !isValidGoalTarget(updates.target)) return;
     setData((prev) => ({
       ...prev,
       goals: prev.goals.map((g) => (g.id === id ? { ...g, ...updates } : g)),
@@ -504,6 +586,10 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
 
   const deleteFeedback = useCallback((id: string) => {
     setData((prev) => ({ ...prev, feedback: prev.feedback.filter((f) => f.id !== id) }));
+  }, []);
+
+  const hydrateData = useCallback((nextData: TrackerData) => {
+    setData(nextData);
   }, []);
 
   return (
@@ -532,6 +618,7 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
         deleteGoal,
         addFeedback,
         deleteFeedback,
+        hydrateData,
       }}
     >
       {children}

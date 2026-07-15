@@ -164,7 +164,7 @@ const Hero1 = ({
                       disabled={inputDisabled || !value.trim()}
                       className="min-h-10 rounded-xl bg-[#0E92A3] px-3 text-sm font-extrabold text-white hover:bg-[#0A7685] disabled:opacity-40 disabled:cursor-not-allowed transition-all flex-shrink-0 inline-flex items-center gap-1.5"
                       type="submit"
-                      aria-label="Send message"
+                      aria-label="Send answer to setup chat"
                     >
                       <Send className="w-4 h-4" />
                       <span>Send</span>

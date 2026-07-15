@@ -5,10 +5,12 @@ import { BadgeDollarSign, ClipboardCheck, TrendingUp } from "lucide-react";
 import { ChronicleButton } from "@/components/ui/chronicle-button";
 import { FieldCard } from "@/components/ui/field-card";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { writeDraftCache } from "@/lib/supabase/draft-cache";
 import { ProgressSteps } from "@/components/ui/progress-steps";
 import { SaveStatus } from "@/components/ui/save-status";
 import { useAppState } from "@/context/AppStateContext";
 import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
+import { unitsText } from "@/lib/format";
 import logo from "../../logo.png";
 
 function fixedMonthly(item: FixedCostItem): number {
@@ -167,9 +169,9 @@ export default function PricingLabPage() {
   });
 
   useEffect(() => {
-    window.localStorage.setItem(
+    writeDraftCache(
       PRICING_LAB_DRAFT_KEY,
-      JSON.stringify({ labPrice, expectedSales })
+      { labPrice, expectedSales }
     );
   }, [expectedSales, labPrice]);
 
@@ -314,7 +316,7 @@ export default function PricingLabPage() {
                   <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                     <span className="text-[#4F747C]">Break-even</span>
                     <strong className="text-[#2B2B2B]">
-                      {currentBreakEven === null ? "Not yet" : `${currentBreakEven} units`}
+                      {currentBreakEven === null ? "Not yet" : unitsText(currentBreakEven)}
                     </strong>
                   </div>
                   <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
@@ -380,7 +382,7 @@ export default function PricingLabPage() {
                 <MetricCard label="Monthly revenue" value={`$${fmt(revenue)}`} helper={`${expectedSales.toLocaleString()} sales x $${fmt(labPrice)}`} accent="#0E92A3" term="Monthly revenue" />
                 <MetricCard label="Monthly profit" value={`${monthlyProfit >= 0 ? "+" : ""}$${fmt(monthlyProfit)}`} helper="Revenue minus monthly costs." accent={monthlyProfit >= 0 ? "#28A66A" : "#E1603F"} term="Monthly profit" />
                 <MetricCard label="Profit per sale" value={`${profitPerSale >= 0 ? "+" : ""}$${fmt(profitPerSale)}`} helper="Average money kept per sale." accent={profitPerSale >= 0 ? "#28A66A" : "#E1603F"} />
-                <MetricCard label="Break-even" value={breakEven === null ? "Not yet" : `${breakEven} units`} helper="Sales needed before profit starts." accent="#F0A92E" term="Break-even point" />
+                <MetricCard label="Break-even" value={breakEven === null ? "Not yet" : unitsText(breakEven)} helper="Sales needed before profit starts." accent="#F0A92E" term="Break-even point" />
               </div>
             </div>
           </section>

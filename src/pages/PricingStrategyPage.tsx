@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Calculator, CheckCircle2, Sparkles, Store } from "lucide-react";
 import { ChronicleButton } from "@/components/ui/chronicle-button";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { writeDraftCache } from "@/lib/supabase/draft-cache";
 import { SaveStatus } from "@/components/ui/save-status";
 import { useAppState } from "@/context/AppStateContext";
 import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
@@ -193,11 +194,14 @@ export default function PricingStrategyPage() {
     solvesProblem: false,
     giftable: false,
   });
+  // M5: let the user pick which point in the value range to apply, instead of
+  // silently using the low end.
+  const [valueChoice, setValueChoice] = useState<"low" | "mid" | "high">("mid");
 
   useEffect(() => {
-    window.localStorage.setItem(
+    writeDraftCache(
       PRICING_STRATEGY_DRAFT_KEY,
-      JSON.stringify({ markupPct, lowPrice, averagePrice, highPrice, valueAnswers })
+      { markupPct, lowPrice, averagePrice, highPrice, valueAnswers }
     );
   }, [averagePrice, highPrice, lowPrice, markupPct, valueAnswers]);
 
@@ -205,6 +209,8 @@ export default function PricingStrategyPage() {
   const valueScore = Object.values(valueAnswers).filter(Boolean).length;
   const valueLow = roundMoney(costPerProduct + Math.max(1, desiredProfit) + valueScore * 0.75);
   const valueHigh = roundMoney(valueLow + Math.max(1.5, valueScore * 1.2));
+  const valueMid = roundMoney((valueLow + valueHigh) / 2);
+  const valueChosenPrice = valueChoice === "low" ? valueLow : valueChoice === "high" ? valueHigh : valueMid;
   const priceStep = priceStepFor(Math.max(costPerProduct, currentPrice, priceNumber(highPrice), desiredProfit));
   const marketWarning = (price: PriceInputValue) => {
     if (price === "") return "Add a competitor price to compare it with your costs.";
@@ -212,8 +218,18 @@ export default function PricingStrategyPage() {
       ? `Below your $${fmt(costPerProduct)} cost. This would lose money unless your costs change.`
       : null;
   };
+  // M4: warn when competitor prices are not ordered low <= average <= high.
+  const marketPricesOrdered =
+    lowPrice !== "" && averagePrice !== "" && highPrice !== "" &&
+    !(priceNumber(lowPrice) <= priceNumber(averagePrice) && priceNumber(averagePrice) <= priceNumber(highPrice));
+  function sortMarketPrices() {
+    const sorted = [priceNumber(lowPrice), priceNumber(averagePrice), priceNumber(highPrice)].sort((a, b) => a - b);
+    setLowPrice(sorted[0]);
+    setAveragePrice(sorted[1]);
+    setHighPrice(sorted[2]);
+  }
   const selectedStrategyPrice =
-    strategy === "cost-plus" ? costPlusPrice : strategy === "market" ? priceNumber(averagePrice) : valueLow;
+    strategy === "cost-plus" ? costPlusPrice : strategy === "market" ? priceNumber(averagePrice) : valueChosenPrice;
   const canUseStrategyPrice =
     (strategy !== "market" || averagePrice !== "") &&
     selectedStrategyPrice > 0 &&
@@ -301,6 +317,7 @@ export default function PricingStrategyPage() {
                         step={1}
                         value={markupPct}
                         onChange={(e) => setMarkupPct(Math.max(0, Math.min(500, Math.round(Number(e.target.value) || 0))))}
+                        aria-label="Desired profit percentage"
                         className="w-16 rounded-lg border border-[#9BD8E2] bg-white px-2 py-1 text-right text-sm font-bold text-[#2B2B2B] focus:outline-none focus:ring-2 focus:ring-[#0E92A3]"
                       />
                       <span className="text-sm font-bold text-[#4F747C]">%</span>
@@ -313,6 +330,7 @@ export default function PricingStrategyPage() {
                     step={1}
                     value={markupPct}
                     onChange={(e) => setMarkupPct(Math.round(Number(e.target.value)))}
+                    aria-label="Desired profit percentage slider"
                     className="w-full accent-[#0E92A3]"
                   />
                   <div className="flex justify-between text-xs text-[#78949B] mt-1">
@@ -372,6 +390,7 @@ export default function PricingStrategyPage() {
                           step={priceStep}
                           value={value}
                           placeholder="0.00"
+                          aria-label={`${label} competitor price`}
                           onChange={(e) => {
                             if (e.target.value === "") {
                               setter("");
@@ -392,6 +411,20 @@ export default function PricingStrategyPage() {
                     </div>
                   ))}
                 </div>
+                {marketPricesOrdered && (
+                  <div className="mt-3 rounded-2xl border border-[#E1603F]/25 bg-[#FFF0E7] px-3 py-2.5">
+                    <p className="text-xs font-bold text-[#E1603F]">
+                      These are out of order — Low should be the cheapest and High the most expensive.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={sortMarketPrices}
+                      className="mt-2 rounded-lg bg-[#0E92A3] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0A7685]"
+                    >
+                      Sort them low → high
+                    </button>
+                  </div>
+                )}
               </LessonBox>
               <LessonBox>
                 <h2 className="text-xl font-extrabold text-[#2B2B2B]">Choose your position</h2>
@@ -453,6 +486,29 @@ export default function PricingStrategyPage() {
                   <p className="text-sm font-bold text-[#4F747C]">{valueScore} value signals selected</p>
                   <p className="mt-1 text-3xl font-extrabold text-[#0E92A3]">${fmt(valueLow)} - ${fmt(valueHigh)}</p>
                 </div>
+                <p className="mt-3 text-sm font-bold text-[#4F747C]">Which price do you want to use?</p>
+                <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Choose your value price">
+                  {([
+                    { key: "low", label: "Lower", price: valueLow },
+                    { key: "mid", label: "Middle", price: valueMid },
+                    { key: "high", label: "Higher", price: valueHigh },
+                  ] as const).map(({ key, label, price }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={valueChoice === key}
+                      onClick={() => setValueChoice(key)}
+                      className={`rounded-xl border px-3 py-2 text-center transition ${
+                        valueChoice === key
+                          ? "border-[#0E92A3] bg-[#0E92A3] text-white"
+                          : "border-[#CDEBF0] bg-white text-[#2B2B2B] hover:border-[#0E92A3]"
+                      }`}
+                    >
+                      <span className="block text-[10px] font-bold uppercase tracking-wider opacity-80">{label}</span>
+                      <span className="block text-sm font-extrabold">${fmt(price)}</span>
+                    </button>
+                  ))}
+                </div>
                 <p className="mt-3 text-sm text-[#4F747C]">This is not a magic answer. It is a test range. Customers need to understand the extra value before they pay more.</p>
                 <p className="mt-3 rounded-2xl bg-[#F8FBFC] px-3 py-2 text-sm text-[#2B2B2B]">
                   Try saying: “This price works because {valueReason}.”
@@ -473,7 +529,7 @@ export default function PricingStrategyPage() {
               borderRadius="10px"
             />
             <ChronicleButton
-              text="Use This Price"
+              text={canUseStrategyPrice ? `Use $${fmt(selectedStrategyPrice)}` : "Use This Price"}
               onClick={() => {
                 if (!canUseStrategyPrice) return;
                 updatePricing({ sellingPrice: roundMoney(selectedStrategyPrice) });

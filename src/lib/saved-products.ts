@@ -7,6 +7,12 @@ import type {
   ProductInfo,
   VariableCostItem,
 } from "@/context/AppStateContext";
+import {
+  enqueueProductDelete,
+  enqueueProductSave,
+  replaceSavedProductsCache,
+} from "@/lib/supabase/product-repository";
+import { removeDraftCache, writeDraftCache } from "@/lib/supabase/draft-cache";
 
 export const SAVED_PRODUCTS_STORAGE_KEY = "launchpad_saved_products_v1";
 
@@ -36,6 +42,12 @@ export interface SavedProductResults {
 export interface SavedProductPricingLabData {
   labDraft?: unknown;
   strategyDraft?: unknown;
+}
+
+export interface ActiveProductSidecars {
+  lab?: unknown;
+  strategy?: unknown;
+  results?: unknown;
 }
 
 export interface SavedProduct {
@@ -87,12 +99,12 @@ function readJson(key: string): unknown {
 
 function writeJson(key: string, value: unknown) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(key, JSON.stringify(value));
+  writeDraftCache(key, value);
 }
 
 function removeKey(key: string) {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(key);
+  removeDraftCache(key);
 }
 
 export function calculateSavedProductSummary(state: Pick<AppState, "fixedCosts" | "variableCosts" | "pricing">): SavedProductSummary {
@@ -150,7 +162,7 @@ export function readSavedProducts(): SavedProduct[] {
 }
 
 export function writeSavedProducts(products: SavedProduct[]) {
-  writeJson(SAVED_PRODUCTS_STORAGE_KEY, products);
+  replaceSavedProductsCache(products);
 }
 
 export function collectPricingLabData(): SavedProductPricingLabData | undefined {
@@ -164,6 +176,16 @@ export function collectPricingLabData(): SavedProductPricingLabData | undefined 
     data.strategyDraft = strategyDraft;
   }
   return data.labDraft || data.strategyDraft ? data : undefined;
+}
+
+export function collectActiveProductSidecars(): ActiveProductSidecars {
+  const pricingLab = collectPricingLabData();
+  const results = readJson(RESULTS_CACHE_STORAGE_KEY);
+  return {
+    lab: pricingLab?.labDraft,
+    strategy: pricingLab?.strategyDraft,
+    results: results === null ? undefined : results,
+  };
 }
 
 export function clearActiveProductSidecarData() {
@@ -190,6 +212,15 @@ export function restoreProductSidecarData(product: SavedProduct) {
   } else {
     removeKey(RESULTS_CACHE_STORAGE_KEY);
   }
+}
+
+export function restoreActiveProductSidecars(sidecars: ActiveProductSidecars) {
+  if (sidecars.lab !== undefined) writeJson(PRICING_LAB_DRAFT_KEY, sidecars.lab);
+  else removeKey(PRICING_LAB_DRAFT_KEY);
+  if (sidecars.strategy !== undefined) writeJson(PRICING_STRATEGY_DRAFT_KEY, sidecars.strategy);
+  else removeKey(PRICING_STRATEGY_DRAFT_KEY);
+  if (sidecars.results !== undefined) writeJson(RESULTS_CACHE_STORAGE_KEY, sidecars.results);
+  else removeKey(RESULTS_CACHE_STORAGE_KEY);
 }
 
 export function saveCurrentProduct(
@@ -227,6 +258,7 @@ export function saveCurrentProduct(
   }
 
   writeSavedProducts(products);
+  enqueueProductSave(saved);
   return saved;
 }
 
@@ -246,11 +278,13 @@ export function duplicateSavedProduct(productId: string): SavedProduct | null {
     },
   };
   writeSavedProducts([duplicate, ...products]);
+  enqueueProductSave(duplicate);
   return duplicate;
 }
 
 export function deleteSavedProduct(productId: string): SavedProduct[] {
   const nextProducts = readSavedProducts().filter((product) => product.id !== productId);
   writeSavedProducts(nextProducts);
+  enqueueProductDelete(productId);
   return nextProducts;
 }

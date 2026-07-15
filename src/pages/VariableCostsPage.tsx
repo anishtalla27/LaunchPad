@@ -364,12 +364,23 @@ function EditCard({
     unitsPerProduct: false,
   });
   const cpp = costPerProduct(item);
+  const rowComplete = isRowComplete(item);
   const nameError = touched.name && item.name.trim() === "";
   const priceError = touched.pricePerPack && (item.pricePerPack === "" || Number(item.pricePerPack) <= 0);
   const perPackError = touched.unitsPerPack && (item.unitsPerPack === "" || Number(item.unitsPerPack) <= 0);
   const unitsPerProductError =
     touched.unitsPerProduct &&
     (item.unitsPerProduct === "" || Number(item.unitsPerProduct) <= 0);
+
+  // Done only finalizes a complete row; if somehow invoked while invalid, reveal
+  // every field error instead of collapsing the card with bad data.
+  const handleDone = () => {
+    if (!rowComplete) {
+      setTouched({ name: true, pricePerPack: true, unitsPerPack: true, unitsPerProduct: true });
+      return;
+    }
+    onDone();
+  };
 
   return (
     <CardShell accentColor={cpp > 0 ? "#E1603F" : "#0E92A3"}>
@@ -536,12 +547,18 @@ function EditCard({
         </span>
         <button
           type="button"
-          onClick={onDone}
-          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-[#0E92A3] text-white hover:bg-[#0A7685] transition-colors"
+          onClick={handleDone}
+          disabled={!rowComplete}
+          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-[#0E92A3] text-white hover:bg-[#0A7685] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#0E92A3]"
         >
           ✓ Done
         </button>
       </div>
+      {!rowComplete && (
+        <p className="mt-2 text-xs font-semibold text-[#E1603F]">
+          Add a name and fill all three pack-math fields with numbers above 0 before finishing this input.
+        </p>
+      )}
     </CardShell>
   );
 }

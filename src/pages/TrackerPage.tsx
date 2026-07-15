@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { useTracker } from "@/context/TrackerContext";
+import { isValidExpenseAmount, isValidCountableQuantity } from "@/lib/tracker-validation";
+import { localDateString, localToday } from "@/lib/date-utils";
 import type {
   InventoryItem,
   MaterialInventoryItem,
@@ -34,7 +36,7 @@ import logo from "../../logo.png";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localToday();
 }
 
 function fmt$(n: number): string {
@@ -64,12 +66,14 @@ function Btn({
   variant = "primary",
   disabled = false,
   size = "sm",
+  ariaLabel,
 }: {
   onClick: () => void;
   children: React.ReactNode;
   variant?: "primary" | "ghost" | "danger" | "outline";
   disabled?: boolean;
   size?: "sm" | "md";
+  ariaLabel?: string;
 }) {
   const base = "font-semibold rounded-xl transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
   const sizes = { sm: "text-xs px-3 py-1.5", md: "text-sm px-4 py-2.5" };
@@ -84,6 +88,7 @@ function Btn({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-label={ariaLabel}
       className={`${base} ${sizes[size]} ${styles[variant]}`}
     >
       {children}
@@ -96,11 +101,13 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  // Wrapping the control in a real <label> gives implicit label association, so
+  // screen readers announce the field name for the input/select inside (H9).
   return (
-    <div>
-      <Label>{label}</Label>
+    <label className="block">
+      <span className="block text-xs font-semibold text-[#3C6872] mb-1">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }
 
@@ -437,6 +444,14 @@ function InventoryTab() {
   const totalMaterials = data.materials.reduce((s, i) => s + Math.max(0, i.quantityAvailable), 0);
   const savedProductsNotInInventory = savedProducts.filter((product) => !data.inventory.some((item) => item.savedProductId === product.id));
 
+  // H5: block a Make Product transaction that would use more material than exists.
+  const makeSelectedMaterial = makeForm.supplyId ? data.materials.find((m) => m.id === makeForm.supplyId) : null;
+  const makeSupplyQty = parseFloat(makeForm.supplyQty) || 0;
+  const makeMaterialShortage =
+    makeSelectedMaterial && makeSupplyQty > makeSelectedMaterial.quantityAvailable
+      ? `You only have ${makeSelectedMaterial.quantityAvailable} ${makeSelectedMaterial.unitType} of ${makeSelectedMaterial.name}. Buy more before using ${makeSupplyQty}.`
+      : "";
+
   function handleAdd() {
     if (!form.name.trim()) return;
     addInventoryItem({
@@ -498,6 +513,7 @@ function InventoryTab() {
   function handleMakeProduct() {
     const qty = parseInt(makeForm.quantityMade) || 0;
     if (qty <= 0) return;
+    if (makeMaterialShortage) return;
     const selectedInventory = makeForm.productChoice.startsWith("inv:")
       ? data.inventory.find((item) => item.id === makeForm.productChoice.slice(4))
       : null;
@@ -722,8 +738,11 @@ function InventoryTab() {
           </Field>
         </div>
       )}
+      {makeMaterialShortage && (
+        <p className="text-xs font-semibold text-[#E1603F]">{makeMaterialShortage}</p>
+      )}
       <div className="flex gap-2">
-        <Btn onClick={handleMakeProduct} variant="primary" disabled={!makeForm.productChoice || parseInt(makeForm.quantityMade) <= 0 || (makeForm.productChoice === "custom" && !makeForm.customProductName.trim())}>Add Made Products</Btn>
+        <Btn onClick={handleMakeProduct} variant="primary" disabled={!makeForm.productChoice || parseInt(makeForm.quantityMade) <= 0 || (makeForm.productChoice === "custom" && !makeForm.customProductName.trim()) || Boolean(makeMaterialShortage)}>Add Made Products</Btn>
         <Btn onClick={() => { setShowAdd(null); setMakeForm(emptyMakeProductForm()); }} variant="ghost">Cancel</Btn>
       </div>
     </div>
@@ -821,7 +840,7 @@ function InventoryTab() {
                       {confirmDeleteId === item.id ? (
                         <DeleteConfirm id={item.id} onConfirm={(id) => { deleteInventoryItem(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                       ) : (
-                        <Btn variant="danger" onClick={() => setConfirmDeleteId(item.id)}><X className="h-4 w-4" /></Btn>
+                        <Btn variant="danger" ariaLabel={`Delete ${item.name || "product"}`} onClick={() => setConfirmDeleteId(item.id)}><X className="h-4 w-4" /></Btn>
                       )}
                     </div>
                   </div>
@@ -905,7 +924,7 @@ function InventoryTab() {
                         {confirmMaterialDeleteId === item.id ? (
                           <DeleteConfirm id={item.id} onConfirm={(id) => { deleteMaterialItem(id); setConfirmMaterialDeleteId(null); }} onCancel={() => setConfirmMaterialDeleteId(null)} />
                         ) : (
-                          <Btn variant="danger" onClick={() => setConfirmMaterialDeleteId(item.id)}><X className="h-4 w-4" /></Btn>
+                          <Btn variant="danger" ariaLabel={`Delete ${item.name || "material"}`} onClick={() => setConfirmMaterialDeleteId(item.id)}><X className="h-4 w-4" /></Btn>
                         )}
                       </div>
                     </div>
@@ -965,6 +984,11 @@ function SalesTab() {
   const oversellWarning = selectedItem && qty > 0 && remaining !== null && qty > remaining
     ? `You only have ${Math.max(0, remaining)} ${selectedItem.name} left.`
     : "";
+  // H6: inventory-backed products are countable — reject fractional quantities.
+  const quantityError =
+    selectedItem && form.quantity.trim() !== "" && !isValidCountableQuantity(qty)
+      ? `Enter a whole number of ${selectedItem.name} (like 1 or 2), not a fraction.`
+      : "";
   const savedProductsNotInInventory = savedProducts.filter((product) => !data.inventory.some((item) => item.savedProductId === product.id));
 
   function handleItemSelect(choice: string) {
@@ -988,6 +1012,7 @@ function SalesTab() {
       ? form.customProductName.trim()
       : selectedItem?.name ?? selectedSavedProduct?.productInfo.productName ?? "";
     if (!productName || qty <= 0 || price <= 0) return;
+    if (quantityError) return;
     if (oversellWarning && !form.allowOversell) return;
     addSale({
       date: form.date || today(),
@@ -1043,7 +1068,8 @@ function SalesTab() {
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Quantity sold">
-                <input type="number" min="1" className={inputCls} placeholder="1" value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} />
+                <input type="number" min="1" step={selectedItem ? "1" : "any"} className={inputCls} placeholder="1" value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} />
+                {quantityError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{quantityError}</p>}
               </Field>
               <Field label="Price per item">
                 <MoneyInput value={form.pricePerUnit} onChange={(v) => setForm((f) => ({ ...f, pricePerUnit: v }))} />
@@ -1075,7 +1101,7 @@ function SalesTab() {
               <input className={inputCls} placeholder="e.g. Sold at the school fair" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
             </Field>
             <div className="flex gap-2">
-              <Btn onClick={handleAdd} variant="primary" disabled={!form.productChoice || (isOther && !form.customProductName.trim()) || qty <= 0 || price <= 0 || Boolean(oversellWarning && !form.allowOversell)}>Save Sale</Btn>
+              <Btn onClick={handleAdd} variant="primary" disabled={!form.productChoice || (isOther && !form.customProductName.trim()) || qty <= 0 || price <= 0 || Boolean(quantityError) || Boolean(oversellWarning && !form.allowOversell)}>Save Sale</Btn>
               <Btn onClick={() => setShowForm(false)} variant="ghost">Cancel</Btn>
             </div>
           </div>
@@ -1101,7 +1127,7 @@ function SalesTab() {
                   {confirmDeleteId === s.id ? (
                     <DeleteConfirm id={s.id} onConfirm={(id) => { deleteSale(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                   ) : (
-                    <Btn variant="danger" onClick={() => setConfirmDeleteId(s.id)}><X className="h-4 w-4" /></Btn>
+                    <Btn variant="danger" ariaLabel={`Delete sale of ${s.productName}`} onClick={() => setConfirmDeleteId(s.id)}><X className="h-4 w-4" /></Btn>
                   )}
                 </div>
               ))}
@@ -1128,9 +1154,14 @@ function ExpensesTab() {
   const totalExpenses = data.expenses.reduce((s, e) => s + e.amount, 0);
   const sortedExpenses = [...data.expenses].sort((a, b) => b.date.localeCompare(a.date));
 
+  const amountValue = parseFloat(form.amount);
+  const amountEntered = form.amount.trim() !== "";
+  const amountValid = isValidExpenseAmount(amountValue);
+  const canSave = form.name.trim() !== "" && amountValid;
+
   function handleAdd() {
-    if (!form.name.trim() || !form.amount) return;
-    addExpense({ date: form.date || today(), name: form.name.trim(), amount: parseFloat(form.amount), category: form.category, note: form.note.trim() });
+    if (!canSave) return;
+    addExpense({ date: form.date || today(), name: form.name.trim(), amount: amountValue, category: form.category, note: form.note.trim() });
     setForm({ date: today(), name: "", amount: "", category: "Materials", note: "" });
     setShowForm(false);
   }
@@ -1163,6 +1194,9 @@ function ExpensesTab() {
             <div className="grid grid-cols-2 gap-3">
               <Field label="Amount spent">
                 <MoneyInput value={form.amount} onChange={(v) => setForm((f) => ({ ...f, amount: v }))} />
+                {amountEntered && !amountValid && (
+                  <p className="mt-1 text-xs font-semibold text-red-600">Enter an amount greater than $0.00.</p>
+                )}
               </Field>
               <Field label="Category">
                 <select className={selectCls} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as ExpenseCategory }))}>
@@ -1174,7 +1208,7 @@ function ExpensesTab() {
               <input className={inputCls} placeholder="Any extra details" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
             </Field>
             <div className="flex gap-2">
-              <Btn onClick={handleAdd} variant="primary" disabled={!form.name.trim() || !form.amount}>Save Expense</Btn>
+              <Btn onClick={handleAdd} variant="primary" disabled={!canSave}>Save Expense</Btn>
               <Btn onClick={() => setShowForm(false)} variant="ghost">Cancel</Btn>
             </div>
           </div>
@@ -1198,7 +1232,7 @@ function ExpensesTab() {
                   {confirmDeleteId === e.id ? (
                     <DeleteConfirm id={e.id} onConfirm={(id) => { deleteExpense(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                   ) : (
-                    <Btn variant="danger" onClick={() => setConfirmDeleteId(e.id)}><X className="h-4 w-4" /></Btn>
+                    <Btn variant="danger" ariaLabel={`Delete expense ${e.name}`} onClick={() => setConfirmDeleteId(e.id)}><X className="h-4 w-4" /></Btn>
                   )}
                 </div>
               ))}
@@ -1219,14 +1253,24 @@ function EventsTab() {
   const { data, addEvent, updateEvent, deleteEvent } = useTracker();
   const [showAddForm, setShowAddForm] = useState(false);
   const [form, setForm] = useState<EventFormState>({ name: "", date: "", location: "", boothFee: "", eventGoal: "" });
+  const [showErrors, setShowErrors] = useState(false);
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [completeForm, setCompleteForm] = useState<CompleteFormState>({ unitsSold: "", revenueActual: "", expensesActual: "", whatWentWell: "", improvements: "" });
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // H7: surface the exact field blocking submission instead of leaving the
+  // Add Event button silently disabled for input that looks complete.
+  const nameError = showErrors && !form.name.trim() ? "Add an event name." : "";
+  const dateError = showErrors && !form.date ? "Pick a date for this event." : "";
+
   function handleAdd() {
-    if (!form.name.trim() || !form.date) return;
+    if (!form.name.trim() || !form.date) {
+      setShowErrors(true);
+      return;
+    }
     addEvent({ name: form.name.trim(), date: form.date, location: form.location.trim(), expectedCustomers: "", boothFee: form.boothFee !== "" ? parseFloat(form.boothFee) : "", eventGoal: form.eventGoal.trim(), completed: false, unitsSold: "", revenueActual: "", expensesActual: "", whatWentWell: "", improvements: "" });
     setForm({ name: "", date: "", location: "", boothFee: "", eventGoal: "" });
+    setShowErrors(false);
     setShowAddForm(false);
   }
 
@@ -1256,10 +1300,24 @@ function EventsTab() {
             <p className="text-sm font-bold text-[#2B2B2B]">Plan an Event</p>
             <Field label="Event name *">
               <input className={inputCls} placeholder="e.g. School Market, Neighborhood Sale" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+              {nameError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{nameError}</p>}
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Date *">
-                <input type="date" className={inputCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={form.date}
+                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                  onBlur={(e) => {
+                    // Defensive sync: if a change event was missed (e.g. keyboard
+                    // entry that only committed on blur), pull the field's value
+                    // into state so a visibly-filled date can't block submission.
+                    const v = e.currentTarget.value;
+                    if (v && v !== form.date) setForm((f) => ({ ...f, date: v }));
+                  }}
+                />
+                {dateError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{dateError}</p>}
               </Field>
               <Field label="Location">
                 <input className={inputCls} placeholder="e.g. School gym" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} />
@@ -1274,8 +1332,8 @@ function EventsTab() {
               </Field>
             </div>
             <div className="flex gap-2">
-              <Btn onClick={handleAdd} variant="primary" disabled={!form.name.trim() || !form.date}>Add Event</Btn>
-              <Btn onClick={() => setShowAddForm(false)} variant="ghost">Cancel</Btn>
+              <Btn onClick={handleAdd} variant="primary">Add Event</Btn>
+              <Btn onClick={() => { setShowAddForm(false); setShowErrors(false); }} variant="ghost">Cancel</Btn>
             </div>
           </div>
         )}
@@ -1305,7 +1363,7 @@ function EventsTab() {
                     {confirmDeleteId === evt.id ? (
                       <DeleteConfirm id={evt.id} onConfirm={(id) => { deleteEvent(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                     ) : (
-                      <Btn variant="danger" onClick={() => setConfirmDeleteId(evt.id)}><X className="h-4 w-4" /></Btn>
+                      <Btn variant="danger" ariaLabel={`Delete event ${evt.name}`} onClick={() => setConfirmDeleteId(evt.id)}><X className="h-4 w-4" /></Btn>
                     )}
                   </div>
 
@@ -1367,7 +1425,7 @@ function EventsTab() {
                     {confirmDeleteId === evt.id ? (
                       <DeleteConfirm id={evt.id} onConfirm={(id) => { deleteEvent(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                     ) : (
-                      <Btn variant="danger" onClick={() => setConfirmDeleteId(evt.id)}><X className="h-4 w-4" /></Btn>
+                      <Btn variant="danger" ariaLabel={`Delete event ${evt.name}`} onClick={() => setConfirmDeleteId(evt.id)}><X className="h-4 w-4" /></Btn>
                     )}
                   </div>
                   {(rev > 0 || exp > 0) && (
@@ -1392,28 +1450,89 @@ function EventsTab() {
 
 // ─── GOALS TAB ────────────────────────────────────────────────────────────────
 
-interface GoalFormState { name: string; type: GoalType; target: string; deadline: string; }
+interface GoalFormState { name: string; type: GoalType; target: string; unitLabel: string; deadline: string; }
+
+// M6: manual progress control for custom goals (which aren't auto-tracked from
+// sales). Lets the child set their current count and bump it by one.
+function CustomGoalUpdater({ goal, onUpdate }: { goal: GoalRecord; onUpdate: (currentValue: number) => void }) {
+  const [value, setValue] = useState(String(goal.currentValue ?? 0));
+  const unit = goal.unitLabel || "progress";
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-[#EDF7F9] pt-3">
+      <div className="flex-1 min-w-[120px]">
+        <Label>{`Current ${unit}`}</Label>
+        <input
+          type="number"
+          min="0"
+          className={inputCls}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={`Current ${unit} for ${goal.name}`}
+        />
+      </div>
+      <Btn
+        variant="primary"
+        onClick={() => {
+          const n = Math.max(0, parseFloat(value) || 0);
+          onUpdate(n);
+          setValue(String(n));
+        }}
+      >
+        Update
+      </Btn>
+      <Btn
+        variant="outline"
+        onClick={() => {
+          const n = Math.max(0, (parseFloat(value) || 0) + 1);
+          onUpdate(n);
+          setValue(String(n));
+        }}
+      >
+        +1
+      </Btn>
+    </div>
+  );
+}
 
 function GoalsTab() {
-  const { data, addGoal, deleteGoal } = useTracker();
+  const { data, addGoal, updateGoal, deleteGoal } = useTracker();
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<GoalFormState>({ name: "", type: "money", target: "", deadline: "" });
+  const [form, setForm] = useState<GoalFormState>({ name: "", type: "money", target: "", unitLabel: "", deadline: "" });
+  const [showErrors, setShowErrors] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const totalRevenue = data.sales.reduce((s, sale) => s + sale.quantity * sale.pricePerUnit, 0);
   const totalUnits = data.sales.reduce((s, sale) => s + sale.quantity, 0);
 
+  // M7: a target must be a number greater than zero (every goal type needs one).
+  const targetNum = parseFloat(form.target);
+  const targetValid = form.target.trim() !== "" && Number.isFinite(targetNum) && targetNum > 0;
+  const targetError = showErrors && !targetValid ? "Enter a target greater than 0." : "";
+
   function handleAdd() {
-    if (!form.name.trim()) return;
-    addGoal({ name: form.name.trim(), type: form.type, target: form.target !== "" ? parseFloat(form.target) : "", deadline: form.deadline });
-    setForm({ name: "", type: "money", target: "", deadline: "" });
+    if (!form.name.trim() || !targetValid) {
+      setShowErrors(true);
+      return;
+    }
+    addGoal({
+      name: form.name.trim(),
+      type: form.type,
+      target: targetNum,
+      deadline: form.deadline,
+      ...(form.type === "custom"
+        ? { unitLabel: form.unitLabel.trim() || "progress", currentValue: 0 }
+        : {}),
+    });
+    setForm({ name: "", type: "money", target: "", unitLabel: "", deadline: "" });
+    setShowErrors(false);
     setShowForm(false);
   }
 
   function getProgress(g: GoalRecord): { pct: number; current: number | string } {
     const target = Number(g.target) || 0;
     if (target <= 0) return { pct: 0, current: 0 };
-    const current = g.type === "money" ? totalRevenue : g.type === "units" ? totalUnits : 0;
+    // M6: custom goals track progress manually via currentValue.
+    const current = g.type === "money" ? totalRevenue : g.type === "units" ? totalUnits : (g.currentValue ?? 0);
     return { pct: Math.min(100, Math.round((current / target) * 100)), current };
   }
 
@@ -1456,21 +1575,25 @@ function GoalsTab() {
                 <option value="custom">Custom — track manually</option>
               </select>
             </Field>
-            {form.type !== "custom" && (
-              <Field label={form.type === "money" ? "Target amount ($)" : "Target number of units"}>
-                {form.type === "money" ? (
-                  <MoneyInput value={form.target} onChange={(v) => setForm((f) => ({ ...f, target: v }))} placeholder="100.00" />
-                ) : (
-                  <input type="number" min="0" className={inputCls} placeholder="e.g. 50" value={form.target} onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))} />
-                )}
+            {form.type === "custom" && (
+              <Field label="What are you counting? (unit name)">
+                <input className={inputCls} placeholder="e.g. followers, flyers, sign-ups" value={form.unitLabel} onChange={(e) => setForm((f) => ({ ...f, unitLabel: e.target.value }))} />
               </Field>
             )}
+            <Field label={form.type === "money" ? "Target amount ($) *" : form.type === "units" ? "Target number of units *" : "Target number *"}>
+              {form.type === "money" ? (
+                <MoneyInput value={form.target} onChange={(v) => setForm((f) => ({ ...f, target: v }))} placeholder="100.00" />
+              ) : (
+                <input type="number" min="1" className={inputCls} placeholder="e.g. 50" value={form.target} onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))} />
+              )}
+              {targetError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{targetError}</p>}
+            </Field>
             <Field label="Target date (optional)">
               <input type="date" className={inputCls} value={form.deadline} onChange={(e) => setForm((f) => ({ ...f, deadline: e.target.value }))} />
             </Field>
             <div className="flex gap-2">
-              <Btn onClick={handleAdd} variant="primary" disabled={!form.name.trim()}>Save Goal</Btn>
-              <Btn onClick={() => setShowForm(false)} variant="ghost">Cancel</Btn>
+              <Btn onClick={handleAdd} variant="primary">Save Goal</Btn>
+              <Btn onClick={() => { setShowForm(false); setShowErrors(false); }} variant="ghost">Cancel</Btn>
             </div>
           </div>
         )}
@@ -1498,8 +1621,8 @@ function GoalsTab() {
                           {g.type === "money"
                             ? `${fmt$(current as number)} of ${fmt$(target)}`
                             : g.type === "units"
-                            ? `${current} of ${target} units`
-                            : ""}
+                            ? `${current} of ${target} unit${target === 1 ? "" : "s"}`
+                            : `${current} of ${target} ${g.unitLabel || "progress"}`}
                           {g.deadline ? ` · By ${fmtDate(g.deadline)}` : ""}
                         </p>
                       )}
@@ -1507,7 +1630,7 @@ function GoalsTab() {
                     {confirmDeleteId === g.id ? (
                       <DeleteConfirm id={g.id} onConfirm={(id) => { deleteGoal(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                     ) : (
-                      <Btn variant="danger" onClick={() => setConfirmDeleteId(g.id)}><X className="h-4 w-4" /></Btn>
+                      <Btn variant="danger" ariaLabel={`Delete goal ${g.name}`} onClick={() => setConfirmDeleteId(g.id)}><X className="h-4 w-4" /></Btn>
                     )}
                   </div>
 
@@ -1523,6 +1646,10 @@ function GoalsTab() {
                       />
                     </div>
                   </div>
+
+                  {g.type === "custom" && (
+                    <CustomGoalUpdater goal={g} onUpdate={(currentValue) => updateGoal(g.id, { currentValue })} />
+                  )}
                 </Card>
               );
             })}
@@ -1565,7 +1692,7 @@ function InsightsTab() {
   const outOfStock = data.inventory.filter((i) => i.quantityMade - i.quantitySold <= 0);
   const lowStock = data.inventory.filter((i) => { const rem = i.quantityMade - i.quantitySold; return rem > 0 && (rem <= 3 || (i.quantityMade > 0 && rem / i.quantityMade <= 0.2)); });
   const halfwayGoals = data.goals.filter((g) => { if (g.type !== "money") return false; const t = Number(g.target) || 0; return t > 0 && totalRevenue / t >= 0.5; });
-  const sevenStr = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().slice(0, 10); })();
+  const sevenStr = (() => { const d = new Date(); d.setDate(d.getDate() + 7); return localDateString(d); })();
   const soonEvent = data.events.find((e) => !e.completed && e.date >= today() && e.date <= sevenStr);
   const fbCatCount: Record<string, number> = {};
   data.feedback.forEach((f) => { fbCatCount[f.category] = (fbCatCount[f.category] ?? 0) + 1; });
@@ -1680,7 +1807,7 @@ function InsightsTab() {
                   {confirmDeleteId === f.id ? (
                     <DeleteConfirm id={f.id} onConfirm={(id) => { deleteFeedback(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
                   ) : (
-                    <Btn variant="danger" onClick={() => setConfirmDeleteId(f.id)}><X className="h-4 w-4" /></Btn>
+                    <Btn variant="danger" ariaLabel={`Delete feedback from ${f.source || "customer"}`} onClick={() => setConfirmDeleteId(f.id)}><X className="h-4 w-4" /></Btn>
                   )}
                 </div>
               </Card>

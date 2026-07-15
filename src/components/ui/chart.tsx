@@ -31,6 +31,49 @@ function useChart() {
   return context;
 }
 
+// Renders the recharts ResponsiveContainer only once its box has a real,
+// measured size, passing explicit numeric dimensions. This avoids recharts
+// logging "width(-1) and height(-1) of chart should be greater than 0" and the
+// empty chart region flashing on first paint (QA report low-priority).
+function ResponsiveChart({
+  children,
+}: {
+  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
+
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setSize((prev) =>
+          prev && prev.width === rect.width && prev.height === rect.height
+            ? prev
+            : { width: rect.width, height: rect.height },
+        );
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className="h-full w-full">
+      {size && (
+        <RechartsPrimitive.ResponsiveContainer width={size.width} height={size.height}>
+          {children}
+        </RechartsPrimitive.ResponsiveContainer>
+      )}
+    </div>
+  );
+}
+
 type ChartContainerProps = React.ComponentProps<"div"> & {
   config: ChartConfig;
   children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
@@ -53,7 +96,7 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
           {...props}
         >
           <ChartStyle id={chartId} config={config} />
-          <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
+          <ResponsiveChart>{children}</ResponsiveChart>
         </div>
       </ChartContext.Provider>
     );

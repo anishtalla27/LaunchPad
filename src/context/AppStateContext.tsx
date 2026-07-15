@@ -1,6 +1,15 @@
 import React, { createContext, useCallback, useContext, useState } from "react";
 import type { SavedProduct } from "@/lib/saved-products";
-import { clearActiveProductSidecarData, restoreProductSidecarData } from "@/lib/saved-products";
+import {
+  clearActiveProductSidecarData,
+  collectActiveProductSidecars,
+  restoreProductSidecarData,
+} from "@/lib/saved-products";
+import { useAuth } from "@/context/AuthContext";
+import { enqueueDraftSave } from "@/lib/supabase/product-repository";
+import { usePersistence } from "@/context/PersistenceContext";
+import { markDraftCachePending } from "@/lib/supabase/cache-meta";
+import { DRAFT_CACHE_CHANGED_EVENT } from "@/lib/supabase/draft-cache";
 
 export interface ProductInfo {
   id: string;
@@ -188,20 +197,39 @@ interface AppStateContextValue {
   updateImprovementDraft: (updates: Partial<ImprovementDraft>) => void;
   setActiveSavedProductId: (id: string | null) => void;
   loadSavedProduct: (product: SavedProduct) => void;
+  hydrateState: (state: AppState) => void;
   loadTestProject: () => void;
 }
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const { userId } = useAuth();
+  const { cloudReady } = usePersistence();
   const [state, setState] = useState<AppState>(() => loadPersistedState());
   const [lastSavedAt, setLastSavedAt] = useState<number>(0);
+  const [sidecarRevision, setSidecarRevision] = useState(0);
+
+  React.useEffect(() => {
+    const handleSidecarChange = () => setSidecarRevision((value) => value + 1);
+    window.addEventListener(DRAFT_CACHE_CHANGED_EVENT, handleSidecarChange);
+    return () => window.removeEventListener(DRAFT_CACHE_CHANGED_EVENT, handleSidecarChange);
+  }, []);
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     window.localStorage.setItem(APP_STATE_STORAGE_KEY, JSON.stringify(state));
+    markDraftCachePending();
     setLastSavedAt(Date.now());
   }, [state]);
+
+  React.useEffect(() => {
+    if (!userId || !cloudReady || typeof window === "undefined") return;
+    const timeoutId = window.setTimeout(() => {
+      enqueueDraftSave(userId, state, collectActiveProductSidecars());
+    }, 700);
+    return () => window.clearTimeout(timeoutId);
+  }, [cloudReady, sidecarRevision, state, userId]);
 
   const beginJourney = useCallback((mode: JourneyMode) => {
     clearActiveProductSidecarData();
@@ -294,6 +322,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       pricing: product.pricing,
       improvementDraft: { ...makeDefaultImprovementDraft(), ...product.improvementDraft },
     });
+  }, []);
+
+  const hydrateState = useCallback((nextState: AppState) => {
+    setState(nextState);
   }, []);
 
   const loadTestProject = useCallback(() => {
@@ -403,6 +435,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         updateImprovementDraft,
         setActiveSavedProductId,
         loadSavedProduct,
+        hydrateState,
         loadTestProject,
       }}
     >

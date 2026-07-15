@@ -877,7 +877,7 @@ User request: ${userInput}`;
                 type="submit"
                 disabled={isResponding || inputValue.trim().length === 0}
                 className="h-11 w-11 rounded-full bg-[#0E92A3] text-white hover:bg-[#0A7685] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
-                aria-label="Send message"
+                aria-label="Send message to helper"
               >
                 <Send className="h-3.5 w-3.5" />
               </button>

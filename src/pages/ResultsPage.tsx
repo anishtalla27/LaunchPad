@@ -20,6 +20,7 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, XAxis } f
 import { Bot, ThumbsUp, Lightbulb, Send, ChevronDown, ChevronUp, Printer, ClipboardList, PackagePlus, Save } from "lucide-react";
 import logo from "../../logo.png";
 import { saveCurrentProduct, type SavedProductResults } from "@/lib/saved-products";
+import { writeDraftCache } from "@/lib/supabase/draft-cache";
 
 // ─── cost math (mirrors PricingPage) ─────────────────────────────────────────
 
@@ -282,23 +283,27 @@ function ComparisonRow({
   before,
   after,
   betterWhenHigher,
+  format = "money",
 }: {
   label: string;
   before: number;
   after: number;
   betterWhenHigher: boolean;
+  format?: "money" | "percent";
 }) {
   const diff = after - before;
   const improved = betterWhenHigher ? diff > 0 : diff < 0;
   const worsened = betterWhenHigher ? diff < 0 : diff > 0;
   const diffColor = improved ? "#28A66A" : worsened ? "#D84A40" : "#5C7F87";
+  const show = (n: number) => (format === "percent" ? `${n.toFixed(1)}%` : `$${fmt2(n)}`);
+  const showDiff = (n: number) => (format === "percent" ? `${n.toFixed(1)} pts` : `$${fmt2(n)}`);
   return (
     <div className="grid grid-cols-4 items-center gap-2 border-t border-[#E3F1F4] py-2.5 first:border-t-0">
       <p className="text-xs font-bold text-[#4F747C]">{label}</p>
-      <p className="text-sm font-semibold text-[#71939B]">${fmt2(before)}</p>
-      <p className="text-sm font-extrabold text-[#2B2B2B]">${fmt2(after)}</p>
+      <p className="text-sm font-semibold text-[#71939B]">{show(before)}</p>
+      <p className="text-sm font-extrabold text-[#2B2B2B]">{show(after)}</p>
       <p className="text-sm font-extrabold" style={{ color: diffColor }}>
-        {diff >= 0 ? "+" : "−"}${fmt2(Math.abs(diff))}
+        {diff >= 0 ? "+" : "−"}{showDiff(Math.abs(diff))}
       </p>
     </div>
   );
@@ -323,6 +328,8 @@ function BeforeAfterSection({
 }) {
   const beforeProfit = beforePrice - beforeCost;
   const afterProfit = afterPrice - afterCost;
+  const beforeMargin = beforePrice > 0 ? (beforeProfit / beforePrice) * 100 : 0;
+  const afterMargin = afterPrice > 0 ? (afterProfit / afterPrice) * 100 : 0;
   return (
     <section className="rounded-3xl border border-[#CDEBF0] bg-white px-4 py-4 shadow-sm">
       <div className="mb-3">
@@ -361,6 +368,7 @@ function BeforeAfterSection({
         <ComparisonRow label="Price" before={beforePrice} after={afterPrice} betterWhenHigher />
         <ComparisonRow label="Cost per item" before={beforeCost} after={afterCost} betterWhenHigher={false} />
         <ComparisonRow label="Profit per item" before={beforeProfit} after={afterProfit} betterWhenHigher />
+        <ComparisonRow label="Profit margin" before={beforeMargin} after={afterMargin} betterWhenHigher format="percent" />
       </div>
     </section>
   );
@@ -422,12 +430,16 @@ function CostPieChart({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-[#CDEBF0] px-4 py-4 flex flex-col gap-2 h-full">
+    <div
+      className="bg-white rounded-2xl border border-[#CDEBF0] px-4 py-4 flex flex-col gap-2 h-full"
+      role="img"
+      aria-label={`Cost breakdown pie chart: fixed costs $${fmt2(monthlyFixed)} per month, variable costs $${fmt2(monthlyVariable)} per month.`}
+    >
       <div>
         <h2 className="text-sm font-extrabold text-[#2B2B2B]">Where Your Money Goes</h2>
         <p className="text-[11px] text-[#5C7F87]">Fixed vs variable monthly costs</p>
       </div>
-      <ChartContainer config={costBreakdownChartConfig} className="h-[230px] sm:h-[250px] w-full">
+      <ChartContainer aria-hidden="true" config={costBreakdownChartConfig} className="h-[230px] sm:h-[250px] w-full">
         <PieChart margin={{ top: 4, right: 20, bottom: 4, left: 20 }}>
           <ChartTooltip content={<ChartTooltipContent />} />
           <ChartLegend content={<ChartLegendContent />} />
@@ -473,7 +485,11 @@ function MonthlyBarChart({
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-[#CDEBF0] px-4 py-4 flex flex-col gap-2 h-full">
+    <div
+      className="bg-white rounded-2xl border border-[#CDEBF0] px-4 py-4 flex flex-col gap-2 h-full"
+      role="img"
+      aria-label={`Monthly breakdown bar chart: revenue $${fmt2(revenue)}, cost $${fmt2(cost)}, profit $${fmt2(profit)}.`}
+    >
       <div>
         <h2 className="text-sm font-extrabold text-[#2B2B2B]">Your Monthly Breakdown</h2>
         <p className="text-[11px] text-[#5C7F87]">Revenue, costs, and profit side-by-side</p>
@@ -490,7 +506,7 @@ function MonthlyBarChart({
           )}
         </p>
       )}
-      <ChartContainer config={monthlyBreakdownChartConfig} className="h-[230px] sm:h-[250px] w-full">
+      <ChartContainer aria-hidden="true" config={monthlyBreakdownChartConfig} className="h-[230px] sm:h-[250px] w-full">
         <BarChart data={monthlyData} margin={{ top: 20, right: 16, bottom: 0, left: 16 }}>
           <CartesianGrid vertical={false} stroke="#CDEBF0" strokeDasharray="2 2" />
           <XAxis
@@ -757,7 +773,7 @@ function readCachedResults(contextKey: string): ResultsAnalysisCache | null {
 
 function writeCachedResults(cache: ResultsAnalysisCache) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(RESULTS_CACHE_STORAGE_KEY, JSON.stringify(cache));
+  writeDraftCache(RESULTS_CACHE_STORAGE_KEY, cache);
 }
 
 // ─── page ─────────────────────────────────────────────────────────────────────
@@ -1098,26 +1114,19 @@ Return ONLY valid JSON: {"steps": ["...", "...", "...", "..."]}`;
   }, [chatMessages, chatTyping, chatOpen]);
 
   // Open chat and send welcome message
-  const openChat = useCallback(async () => {
+  const openChat = useCallback(() => {
     setChatOpen(true);
     if (chatMessages.length > 0) return;
-    setChatTyping(true);
-    const ctx = buildContext();
-    const welcomePrompt = `You are a friendly business mentor for kids aged 8-12 named "Biz Bot". A kid has just finished setting up their business plan. Here is their business data:\n\n${ctx}\n\nGreet them warmly, briefly compliment one specific thing about their product (use details from the data above), and ask what question they have about their business. Keep it short — 2-3 sentences max. No lists. Kid-friendly language.`;
-    try {
-      const result = await generateAI({
-        messages: [{ role: "user", content: welcomePrompt }],
-        template: () => `Hi! Great job setting up your business plan for **${productInfo.productName}**! I'm here to help you think through any questions. What would you like to know?`,
-        maxTokens: 150,
-        temperature: 0.4,
-      });
-      setChatMessages([{ role: "assistant", content: result.text }]);
-    } catch {
-      setChatMessages([{ role: "assistant", content: `Hi! Great job setting up your business plan for **${productInfo.productName}**! I'm here to help you think through any questions. What would you like to know?` }]);
-    } finally {
-      setChatTyping(false);
-    }
-  }, [chatMessages.length, buildContext, productInfo.productName]);
+    // M1: show the greeting instantly (deterministic) instead of leaving the
+    // input disabled for several seconds waiting on an AI-written welcome. The
+    // real AI still answers the child's actual questions in sendChatMessage.
+    setChatMessages([
+      {
+        role: "assistant",
+        content: `Hi! Great job setting up your business plan for **${productInfo.productName || "your product"}**! I'm here to help you think through any questions. What would you like to know?`,
+      },
+    ]);
+  }, [chatMessages.length, productInfo.productName]);
 
   const sendChatMessage = useCallback(async () => {
     const text = chatInput.trim();
@@ -1496,7 +1505,7 @@ Return ONLY valid JSON: {"steps": ["...", "...", "...", "..."]}`;
                             onClick={sendChatMessage}
                             disabled={!chatInput.trim() || chatTyping}
                             className="h-9 w-9 rounded-xl bg-[#0E92A3] flex items-center justify-center hover:bg-[#E1603F] transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
-                            aria-label="Send message"
+                            aria-label="Send message to AI mentor"
                           >
                             <Send className="h-4 w-4 text-white" />
                           </button>

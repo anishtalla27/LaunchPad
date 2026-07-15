@@ -15,6 +15,9 @@ import { AppStateProvider, useAppState } from "@/context/AppStateContext";
 import { TrackerProvider } from "@/context/TrackerContext";
 import type { JourneyMode } from "@/context/AppStateContext";
 import { SetupFlowAssistant } from "@/components/ui/setup-flow-assistant";
+import { AuthProvider } from "@/context/AuthContext";
+import { PersistenceProvider } from "@/context/PersistenceContext";
+import { PersistenceBridge } from "@/components/PersistenceBridge";
 
 function JourneyEntry({ mode }: { mode: JourneyMode }) {
   const navigate = useNavigate();
@@ -30,33 +33,38 @@ function JourneyEntry({ mode }: { mode: JourneyMode }) {
 
 function App() {
   return (
-    <AppStateProvider>
-      <TrackerProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<DemoBackgroundPaths />} />
-            <Route path="/create" element={<JourneyEntry mode="create" />} />
-            <Route path="/improve" element={<JourneyEntry mode="improve" />} />
-            <Route path="/setup" element={<SetupPage />} />
-            <Route path="/setup/costs" element={<FixedCostsPage />} />
-            <Route path="/setup/variable-costs" element={<VariableCostsPage />} />
-            <Route path="/setup/pricing" element={<PricingPage />} />
-            <Route path="/pricing" element={<PricingPage />} />
-            <Route path="/setup/pricing-lab" element={<PricingLabPage />} />
-            <Route path="/pricing-lab" element={<PricingLabPage />} />
-            <Route path="/setup/pricing-lab/strategies" element={<PricingStrategiesPage />} />
-            <Route path="/pricing-lab/strategies" element={<PricingStrategiesPage />} />
-            <Route path="/setup/pricing-lab/:strategy" element={<PricingStrategyPage />} />
-            <Route path="/pricing-lab/:strategy" element={<PricingStrategyPage />} />
-            <Route path="/results" element={<ResultsPage />} />
-            <Route path="/tracker" element={<TrackerPage />} />
-            <Route path="/products" element={<ProductsPage />} />
-            <Route path="/my-products" element={<ProductsPage />} />
-          </Routes>
-          <SetupFlowAssistant />
-        </BrowserRouter>
-      </TrackerProvider>
-    </AppStateProvider>
+    <AuthProvider>
+      <PersistenceProvider>
+        <AppStateProvider>
+          <TrackerProvider>
+            <PersistenceBridge />
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<DemoBackgroundPaths />} />
+                <Route path="/create" element={<JourneyEntry mode="create" />} />
+                <Route path="/improve" element={<JourneyEntry mode="improve" />} />
+                <Route path="/setup" element={<SetupPage />} />
+                <Route path="/setup/costs" element={<FixedCostsPage />} />
+                <Route path="/setup/variable-costs" element={<VariableCostsPage />} />
+                <Route path="/setup/pricing" element={<PricingPage />} />
+                <Route path="/pricing" element={<PricingPage />} />
+                <Route path="/setup/pricing-lab" element={<PricingLabPage />} />
+                <Route path="/pricing-lab" element={<PricingLabPage />} />
+                <Route path="/setup/pricing-lab/strategies" element={<PricingStrategiesPage />} />
+                <Route path="/pricing-lab/strategies" element={<PricingStrategiesPage />} />
+                <Route path="/setup/pricing-lab/:strategy" element={<PricingStrategyPage />} />
+                <Route path="/pricing-lab/:strategy" element={<PricingStrategyPage />} />
+                <Route path="/results" element={<ResultsPage />} />
+                <Route path="/tracker" element={<TrackerPage />} />
+                <Route path="/products" element={<ProductsPage />} />
+                <Route path="/my-products" element={<ProductsPage />} />
+              </Routes>
+              <SetupFlowAssistant />
+            </BrowserRouter>
+          </TrackerProvider>
+        </AppStateProvider>
+      </PersistenceProvider>
+    </AuthProvider>
   );
 }
 
