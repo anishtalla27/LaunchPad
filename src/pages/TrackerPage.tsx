@@ -32,6 +32,7 @@ import type {
 } from "@/context/TrackerContext";
 import { readSavedProducts, type SavedProduct } from "@/lib/saved-products";
 import logo from "../../logo.png";
+import { TrackerAssistant } from "@/components/ui/tracker-assistant";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1915,6 +1916,8 @@ export default function TrackerPage() {
           {activeTab === "insights"  && <InsightsTab />}
         </div>
       </main>
+
+      <TrackerAssistant />
 
       <style>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
