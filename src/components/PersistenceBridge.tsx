@@ -30,9 +30,15 @@ import {
   readSavedProducts,
   restoreActiveProductSidecars,
 } from "@/lib/saved-products";
+import {
+  buildGuestImport,
+  finishPendingGuestImport,
+  guestImportAlreadyFinished,
+  readPendingGuestImport,
+} from "@/lib/guest-import";
 
 export function PersistenceBridge() {
-  const { availability, userId } = useAuth();
+  const { availability, userId, isPermanent } = useAuth();
   const { state, hydrateState } = useAppState();
   const { data, hydrateData } = useTracker();
   const { setCloudReady } = usePersistence();
@@ -75,7 +81,28 @@ export function PersistenceBridge() {
         loadDraftRemote(userId, supabase),
         loadTrackerRemote(supabase),
       ]);
-      const mergedProducts = mergeRemoteAndCachedProducts(remoteProducts);
+      let finalRemoteProducts = remoteProducts;
+      let finalRemoteDraft = remoteDraft;
+      let finalRemoteTracker = remoteTracker;
+      const pendingImport = isPermanent ? readPendingGuestImport() : null;
+      if (pendingImport && !guestImportAlreadyFinished(userId, pendingImport.importId)) {
+        const imported = buildGuestImport(pendingImport, userId, remoteProducts, remoteTracker, Boolean(remoteDraft));
+        if (imported.imported) {
+          finalRemoteProducts = imported.products;
+          finalRemoteTracker = imported.tracker;
+          for (const product of imported.products.filter((item) => item.id.startsWith(`import-${pendingImport.importId.slice(0, 8)}-`))) {
+            await saveProductRemote(product, supabase);
+          }
+          await saveTrackerRemote(finalRemoteTracker, supabase);
+          if (imported.draft) {
+            await saveDraftRemote(userId, imported.draft, pendingImport.sidecars, supabase);
+            finalRemoteDraft = { state: imported.draft, sidecars: pendingImport.sidecars };
+          }
+        }
+        finishPendingGuestImport(userId, pendingImport.importId);
+      }
+
+      const mergedProducts = mergeRemoteAndCachedProducts(finalRemoteProducts);
       const remoteById = new Map(remoteProducts.map((product) => [product.id, product]));
       const localById = new Map(readSavedProducts().map((product) => [product.id, product]));
       for (const product of mergedProducts) {
@@ -88,11 +115,11 @@ export function PersistenceBridge() {
 
       if (!active) return;
       replaceSavedProductsCache(mergedProducts);
-      if (remoteDraft) {
-        restoreActiveProductSidecars(remoteDraft.sidecars);
-        hydrateState(remoteDraft.state);
+      if (finalRemoteDraft) {
+        restoreActiveProductSidecars(finalRemoteDraft.sidecars);
+        hydrateState(finalRemoteDraft.state);
       }
-      hydrateData(remoteTracker);
+      hydrateData(finalRemoteTracker);
       setCloudReady(true);
       markPersistenceSaved();
     })().catch(() => {
@@ -106,7 +133,7 @@ export function PersistenceBridge() {
       active = false;
       if (retryId !== undefined) window.clearTimeout(retryId);
     };
-  }, [availability, hydrateData, hydrateState, retry, setCloudReady, userId]);
+  }, [availability, hydrateData, hydrateState, isPermanent, retry, setCloudReady, userId]);
 
   return null;
 }

@@ -52,7 +52,7 @@ function isRowComplete(item: FixedCostItem): boolean {
 // ─── shared card container with bauhaus gradient border + mouse tracking ──────
 
 function CardShell({
-  accentColor = "#0E92A3",
+  accentColor = "#E4551F",
   compact = false,
   children,
 }: {
@@ -108,22 +108,22 @@ function CompactCard({
   const monthly = monthlyPortion(item);
 
   return (
-    <CardShell accentColor="#0E92A3" compact>
+    <CardShell accentColor="#E4551F" compact>
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 sm:gap-3 items-center">
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xl select-none leading-none">{categoryEmoji(item.category)}</span>
-            <p className={`font-bold text-sm leading-tight truncate ${item.name ? "text-[#2B2B2B]" : "text-[#8CA5AB]"}`}>
+            <p className={`font-bold text-sm leading-tight truncate ${item.name ? "text-ink" : "text-muted-soft"}`}>
               {item.name || "Unnamed item"}
             </p>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-            <span className="px-2 py-0.5 rounded-full bg-[#0E92A3] text-white">{item.category}</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#F0A92E] text-white">
+            <span className="px-2 py-0.5 rounded-full bg-coral-dark text-white">{item.category}</span>
+            <span className="px-2 py-0.5 rounded-full bg-sky text-white">
               {item.type === "monthly" ? "Monthly" : "One-Time"}
             </span>
             {item.type === "one-time" && item.monthsOfUse && (
-              <span className="px-2 py-0.5 rounded-full bg-[#E1603F] text-white">
+              <span className="px-2 py-0.5 rounded-full bg-coral text-white">
                 {item.monthsOfUse} mo
               </span>
             )}
@@ -131,17 +131,17 @@ function CompactCard({
         </div>
 
         <div className="shrink-0 text-left sm:text-right">
-          <p className="font-extrabold text-[#0E92A3] text-base leading-tight">
+          <p className="font-extrabold text-sky-deep text-base leading-tight">
             {monthly > 0 ? `$${monthly.toFixed(2)}` : "—"}
           </p>
-          <p className="text-[10px] text-[#71939B] font-semibold">monthly portion</p>
+          <p className="text-[10px] text-muted-soft font-semibold">monthly portion</p>
         </div>
 
         <div className="shrink-0 flex items-center gap-2">
         <button
           type="button"
           onClick={onEdit}
-          className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold bg-[#0E92A3] text-white hover:bg-[#E1603F] transition-colors"
+          className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold bg-coral-dark text-white hover:bg-coral transition-colors"
         >
           Edit
         </button>
@@ -149,7 +149,7 @@ function CompactCard({
         <button
           type="button"
           onClick={onDelete}
-          className="min-h-10 flex items-center justify-center rounded-lg bg-[#E1603F] text-white hover:bg-[#C94E32] transition-colors text-xs font-bold px-3"
+          className="min-h-10 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
           aria-label="Delete"
         >
           Delete
@@ -204,7 +204,7 @@ function EditCard({
       : Math.min(monthsSliderMax, Math.max(monthsSliderMin, Math.round(Number(item.monthsOfUse))));
 
   return (
-    <CardShell accentColor="#0E92A3">
+    <CardShell accentColor="#E4551F">
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_11rem_auto] gap-2 items-end mb-2.5">
         <div className="min-w-0">
           <label className="bauhaus-field-label">Cost item name</label>
@@ -216,10 +216,10 @@ function EditCard({
             onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
             placeholder="e.g. Sewing Machine"
             autoFocus
-            style={nameError ? { borderColor: "#E1603F", background: "#FFF0E7" } : undefined}
+            style={nameError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
           />
           {nameError && (
-            <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+            <p className="mt-1 text-xs font-semibold text-coral-dark">
               Add a name so we know what this cost is.
             </p>
           )}
@@ -248,7 +248,7 @@ function EditCard({
         <button
           type="button"
           onClick={onDelete}
-          className="sm:mb-[1px] min-h-10 shrink-0 flex items-center justify-center rounded-lg bg-[#E1603F] text-white hover:bg-[#C94E32] transition-colors text-xs font-bold px-3"
+          className="sm:mb-[1px] min-h-10 shrink-0 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
           aria-label="Delete cost item"
         >
           Delete
@@ -259,7 +259,7 @@ function EditCard({
         <div className="flex-1">
           <label className="bauhaus-field-label">Total cost</label>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5C7F87] font-semibold select-none pointer-events-none">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted font-semibold select-none pointer-events-none">
               $
             </span>
             <input
@@ -286,12 +286,12 @@ function EditCard({
               placeholder="0.00"
               style={{
                 paddingLeft: "1.75rem",
-                ...(totalCostError ? { borderColor: "#E1603F", background: "#FFF0E7" } : {}),
+                ...(totalCostError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : {}),
               }}
             />
           </div>
           {totalCostError && (
-            <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+            <p className="mt-1 text-xs font-semibold text-coral-dark">
               Enter a cost bigger than $0.00.
             </p>
           )}
@@ -299,14 +299,14 @@ function EditCard({
 
         <div className="w-full">
           <label className="bauhaus-field-label">Type</label>
-          <div className="flex rounded-xl overflow-hidden border-2 border-[#CDEBF0] min-h-10">
+          <div className="flex rounded-xl overflow-hidden border-2 border-sky-soft min-h-10">
             <button
               type="button"
               onClick={() => onUpdate({ type: "one-time" })}
               className={`flex-1 min-h-10 text-xs font-bold transition-colors ${
                 item.type === "one-time"
-                  ? "bg-[#0E92A3] text-white"
-                  : "bg-[#E1603F] text-white hover:bg-[#C94E32]"
+                  ? "bg-coral-dark text-white"
+                  : "bg-coral text-white hover:bg-coral-deeper"
               }`}
             >
               One-Time
@@ -316,8 +316,8 @@ function EditCard({
               onClick={() => onUpdate({ type: "monthly" })}
               className={`flex-1 min-h-10 text-xs font-bold transition-colors ${
                 item.type === "monthly"
-                  ? "bg-[#0E92A3] text-white"
-                  : "bg-[#E1603F] text-white hover:bg-[#C94E32]"
+                  ? "bg-coral-dark text-white"
+                  : "bg-coral text-white hover:bg-coral-deeper"
               }`}
             >
               Monthly
@@ -352,7 +352,7 @@ function EditCard({
                 }
               }}
               placeholder="12"
-              style={monthsError ? { borderColor: "#E1603F", background: "#FFF0E7" } : undefined}
+              style={monthsError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
             />
             <input
               type="range"
@@ -367,34 +367,34 @@ function EditCard({
               }}
               aria-label="Months of use slider"
               style={{
-                "--range-accent": "#E1603F",
+                "--range-accent": "#F46C3E",
               } as React.CSSProperties}
             />
-            <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-[#71939B]">
+            <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-muted-soft">
               <span>{monthsSliderMin} mo</span>
               <span>{monthsSliderMax} mo</span>
             </div>
             {monthsError && (
-              <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+              <p className="mt-1 text-xs font-semibold text-coral-dark">
                 Enter at least 1 month.
               </p>
             )}
             {!monthsError && (
-              <p className="mt-1 text-[11px] text-[#5C7F87] leading-relaxed">
+              <p className="mt-1 text-[11px] text-muted leading-relaxed">
                 How long will you use this item? The cost gets spread across those months.{" "}
-                <span className="font-semibold text-[#E1603F]">
+                <span className="font-semibold text-coral-dark">
                   Example: a $24 tool used for 12 months = $2/month.
                 </span>
               </p>
             )}
           </div>
           {monthly > 0 && (
-            <div className="rounded-xl bg-[#FFEDE3] border border-[#E1603F]/20 px-3 py-2">
-              <p className="text-xs font-bold text-[#E1603F] leading-snug">
+            <div className="rounded-xl bg-coral-soft border border-coral/20 px-3 py-2">
+              <p className="text-xs font-bold text-coral-dark leading-snug">
                 ${Number(item.totalCost).toFixed(2)} over {item.monthsOfUse}{" "}
                 month{Number(item.monthsOfUse) !== 1 ? "s" : ""}
               </p>
-              <p className="text-sm sm:text-base font-extrabold text-[#E1603F]">
+              <p className="text-sm sm:text-base font-extrabold text-coral-dark">
                 = ${monthly.toFixed(2)}/month
               </p>
             </div>
@@ -402,21 +402,21 @@ function EditCard({
         </div>
       )}
 
-      <div className="mt-1 pt-2 border-t border-[#CDEBF0] flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#71939B]">
+      <div className="mt-1 pt-2 border-t border-sky-soft flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-muted-soft">
           {monthly > 0 ? `Monthly portion: $${monthly.toFixed(2)}/mo` : "Monthly portion: —"}
         </span>
         <button
           type="button"
           onClick={handleDone}
           disabled={!rowComplete}
-          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-[#0E92A3] text-white hover:bg-[#0A7685] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#0E92A3]"
+          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-coral-dark text-white hover:bg-coral-deeper transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-coral-dark"
         >
           ✓ Done
         </button>
       </div>
       {!rowComplete && (
-        <p className="mt-2 text-xs font-semibold text-[#E1603F]">
+        <p className="mt-2 text-xs font-semibold text-coral-dark">
           Fill in a name and a cost above $0{item.type === "one-time" ? " and how many months you'll use it" : ""} before finishing this cost.
         </p>
       )}
@@ -488,12 +488,12 @@ export default function FixedCostsPage() {
   const canProceed = fixedCosts.every(isRowComplete);
 
   return (
-    <div className="priceit-cost-page min-h-screen flex flex-col priceit-fade-in" style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 30%, #fff0e8 65%, #ffd6bc 100%)" }}>
+    <div className="priceit-cost-page min-h-screen flex flex-col priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-[#CDEBF0] bg-white sticky top-0 z-20">
+      <header className="flex items-center justify-between px-6 py-4 border-b border-sky-soft bg-white sticky top-0 z-20">
         <button
           onClick={() => navigate("/setup")}
-          className="min-h-11 rounded-xl bg-[#0E92A3] px-4 flex items-center gap-2 text-white font-semibold text-sm hover:bg-[#E1603F] transition-colors"
+          className="min-h-11 rounded-xl bg-coral-dark px-4 flex items-center gap-2 text-white font-semibold text-sm hover:bg-coral transition-colors"
         >
           Back
         </button>
@@ -501,17 +501,17 @@ export default function FixedCostsPage() {
         <div className="w-16" />
       </header>
 
-      <main className="flex-1 flex flex-col items-center px-4 py-4 sm:py-5">
+      <main id="main-content" className="flex-1 flex flex-col items-center px-4 py-4 sm:py-5">
         <div className="priceit-cost-inner w-full max-w-lg">
           <ProgressSteps currentStep={2} mode={mode} />
 
           {/* Page title */}
           <div className="mb-4 text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#2B2B2B]">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
               {mode === "improve" ? "Review your current fixed costs" : "What are your fixed costs?"}
               <HelpTooltip term="Fixed costs" />
             </h1>
-            <p className="mt-1 text-[#5C7F87] text-sm">
+            <p className="mt-1 text-muted text-sm">
               {mode === "improve"
                 ? "Use what you pay today so the improvement plan starts from real numbers."
                 : "These are costs you pay no matter how many you sell — like rent, equipment, or subscriptions. Service businesses with no overhead can skip this step."}
@@ -521,18 +521,18 @@ export default function FixedCostsPage() {
           {/* Cost item cards */}
           <div className={`flex flex-col gap-2.5 rounded-2xl ${assistantHighlight ? "priceit-agent-highlight p-1" : ""}`}>
             {fixedCosts.length === 0 && (
-              <div className="rounded-2xl border-2 border-dashed border-[#AEDBE3] bg-white py-8 px-5 text-center flex flex-col items-center gap-3">
+              <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-white py-8 px-5 text-center flex flex-col items-center gap-3">
                 <p className="text-3xl">🏷️</p>
                 <div>
-                  <p className="text-[#5C7F87] font-semibold text-sm">No fixed costs added yet.</p>
-                  <p className="text-[#8CA5AB] text-xs mt-0.5">
+                  <p className="text-muted font-semibold text-sm">No fixed costs added yet.</p>
+                  <p className="text-muted-soft text-xs mt-0.5">
                     Add things like rent, equipment, or supplies — or skip if your business has none.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate("/setup/variable-costs")}
-                  className="mt-1 rounded-xl bg-[#0E92A3] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E1603F] transition-colors"
+                  className="mt-1 rounded-xl bg-coral-dark px-5 py-2.5 text-sm font-bold text-white hover:bg-coral transition-colors"
                 >
                   I have no fixed costs — skip this step →
                 </button>
@@ -563,8 +563,8 @@ export default function FixedCostsPage() {
               <ChronicleButton
                 text="+ Add Fixed Cost"
                 onClick={handleAdd}
-                hoverColor="#E1603F"
-                customBackground="#0E92A3"
+                hoverColor="#F46C3E"
+                customBackground="#E4551F"
                 customForeground="#ffffff"
                 hoverForeground="#ffffff"
                 width="100%"
@@ -575,18 +575,18 @@ export default function FixedCostsPage() {
 
           {/* Running total */}
           {fixedCosts.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-white border border-[#CDEBF0] px-4 py-3 flex items-center justify-between shadow-sm">
+            <div className="mt-3 rounded-2xl bg-white border border-sky-soft px-4 py-3 flex items-center justify-between shadow-sm">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#5C7F87]">
+                <p className="text-xs font-bold uppercase tracking-widest text-muted">
                   Total Monthly Fixed Costs
                 </p>
-                <p className="text-xs text-[#8CA5AB] mt-0.5">
+                <p className="text-xs text-muted-soft mt-0.5">
                   Sum of all monthly portions above
                 </p>
               </div>
-              <p className="text-2xl font-extrabold text-[#0E92A3]">
+              <p className="text-2xl font-extrabold text-sky-deep">
                 ${total.toFixed(2)}
-                <span className="text-sm font-bold text-[#71939B]">/mo</span>
+                <span className="text-sm font-bold text-muted-soft">/mo</span>
               </p>
             </div>
           )}
@@ -596,8 +596,8 @@ export default function FixedCostsPage() {
             <ChronicleButton
               text="Back"
               onClick={() => navigate("/setup")}
-              hoverColor="#0E92A3"
-              customBackground="#0E92A3"
+              hoverColor="#E4551F"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="140px"
@@ -606,8 +606,8 @@ export default function FixedCostsPage() {
             <ChronicleButton
               text="Next"
               onClick={() => { if (canProceed) navigate("/setup/variable-costs"); }}
-              hoverColor="#E1603F"
-              customBackground="#0E92A3"
+              hoverColor="#F46C3E"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="160px"

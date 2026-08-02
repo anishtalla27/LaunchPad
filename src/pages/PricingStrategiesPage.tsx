@@ -43,7 +43,7 @@ export default function PricingStrategiesPage() {
       subtitle: "Start with your costs.",
       text: "Best when you want a clear, safe starting price. You choose how much profit to add on top of what each product costs.",
       example: `$${fmt(costPerProduct)} cost + your profit goal = your price`,
-      accent: "#0E92A3",
+      accent: "#E4551F",
     },
     {
       path: "market",
@@ -52,7 +52,7 @@ export default function PricingStrategiesPage() {
       subtitle: "Compare similar products.",
       text: "Best when customers can compare your product to other options. You decide if you want to be budget, average, or premium.",
       example: `Your current price is $${fmt(currentPrice)}. Compare it with similar products.`,
-      accent: "#F0A92E",
+      accent: "#5AC8DB",
     },
     {
       path: "value",
@@ -63,28 +63,28 @@ export default function PricingStrategiesPage() {
       example: productInfo.specialFeature
         ? `Your special feature: ${productInfo.specialFeature}`
         : "Special features can support a higher price.",
-      accent: "#E1603F",
+      accent: "#F46C3E",
     },
   ];
 
   return (
-    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 30%, #fff0e8 65%, #ffd6bc 100%)" }}>
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#CDEBF0] bg-white px-6 py-4">
-        <button onClick={() => navigate("/setup/pricing-lab")} className="min-h-11 rounded-xl bg-[#0E92A3] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#E1603F]">
+    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-6 py-4">
+        <button onClick={() => navigate("/setup/pricing-lab")} className="min-h-11 rounded-xl bg-coral-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-coral">
           Lab
         </button>
         <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
         <div className="w-16" />
       </header>
 
-      <main className="px-4 py-5">
+      <main id="main-content" className="px-4 py-5">
         <div className="mx-auto w-full max-w-5xl">
           <div className="mb-5">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#0E92A3]">Pricing Lab: methods</p>
-            <h1 className="mt-1 text-3xl font-extrabold leading-tight text-[#2B2B2B] sm:text-[2.35rem]">
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-deep">Pricing Lab: methods</p>
+            <h1 className="mt-1 text-3xl font-extrabold leading-tight text-ink sm:text-[2.35rem]">
               Pick one way to think about your price.
             </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#4F747C]">
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
               These are three common pricing models. Each one teaches a different way to decide what {productInfo.productName || "your product"} should cost.
             </p>
           </div>
@@ -97,15 +97,15 @@ export default function PricingStrategiesPage() {
                 onClick={() => navigate(`/setup/pricing-lab/${strategy.path}`)}
                 className="priceit-feature-cta flex min-h-[290px] flex-col rounded-3xl bg-white px-4 py-4 text-left transition-all"
               >
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[#9BD8E2] bg-white shadow-sm" style={{ color: strategy.accent }}>
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border-2 border-sky-soft bg-white shadow-sm" style={{ color: strategy.accent }}>
                   {strategy.icon}
                 </div>
                 <p className="text-xs font-extrabold uppercase tracking-[0.16em]" style={{ color: strategy.accent }}>
                   {strategy.subtitle}
                 </p>
-                <h2 className="mt-1 text-xl font-extrabold text-[#2B2B2B]">{strategy.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#4F747C]">{strategy.text}</p>
-                <p className="mt-3 rounded-2xl bg-[#F8FBFC] px-3 py-2 text-sm font-bold text-[#2B2B2B]">
+                <h2 className="mt-1 text-xl font-extrabold text-ink">{strategy.title}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{strategy.text}</p>
+                <p className="mt-3 rounded-2xl bg-aqua-faint px-3 py-2 text-sm font-bold text-ink">
                   {strategy.example}
                 </p>
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
@@ -120,8 +120,8 @@ export default function PricingStrategiesPage() {
             <ChronicleButton
               text="Back to Lab"
               onClick={() => navigate("/setup/pricing-lab")}
-              hoverColor="#0E92A3"
-              customBackground="#0E92A3"
+              hoverColor="#E4551F"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="150px"
@@ -130,8 +130,8 @@ export default function PricingStrategiesPage() {
             <ChronicleButton
               text="See Results"
               onClick={() => navigate("/results")}
-              hoverColor="#E1603F"
-              customBackground="#0E92A3"
+              hoverColor="#F46C3E"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="160px"

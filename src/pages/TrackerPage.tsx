@@ -16,6 +16,7 @@ import {
   Star,
   Target,
   TrendingUp,
+  Settings,
   X,
 } from "lucide-react";
 import { useTracker } from "@/context/TrackerContext";
@@ -33,6 +34,7 @@ import type {
 import { readSavedProducts, type SavedProduct } from "@/lib/saved-products";
 import logo from "../../logo.png";
 import { TrackerAssistant } from "@/components/ui/tracker-assistant";
+import { SaveStatus } from "@/components/ui/save-status";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -55,7 +57,7 @@ function fmtDate(d: string): string {
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl border border-[#D0EAF0] bg-white px-5 py-5 shadow-[0_14px_34px_rgba(50,50,93,0.08)] ${className}`}>
+    <div className={`rounded-2xl border border-sky-soft bg-white px-5 py-5 shadow-[0_14px_34px_rgba(50,50,93,0.08)] ${className}`}>
       {children}
     </div>
   );
@@ -79,10 +81,10 @@ function Btn({
   const base = "font-semibold rounded-xl transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
   const sizes = { sm: "text-xs px-3 py-1.5", md: "text-sm px-4 py-2.5" };
   const styles = {
-    primary: "bg-[#0E92A3] text-white hover:bg-[#0A7685] active:scale-95",
-    outline: "bg-[#E1603F] text-white hover:bg-[#C94E32] active:scale-95",
-    ghost: "bg-[#0E92A3] text-white hover:bg-[#0A7685] active:scale-95",
-    danger: "bg-[#D84A40] text-white hover:bg-red-600 active:scale-95",
+    primary: "bg-coral-dark text-white hover:bg-coral-deeper active:scale-95 shadow-coral",
+    outline: "bg-white text-coral-dark border-2 border-coral/40 hover:border-coral hover:bg-coral-softer active:scale-95",
+    ghost: "bg-aqua text-ink hover:bg-sky-soft active:scale-95",
+    danger: "bg-danger text-white hover:brightness-95 active:scale-95",
   };
   return (
     <button
@@ -98,7 +100,7 @@ function Btn({
 }
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-semibold text-[#3C6872] mb-1">{children}</p>;
+  return <p className="text-xs font-semibold text-muted mb-1">{children}</p>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -106,19 +108,19 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   // screen readers announce the field name for the input/select inside (H9).
   return (
     <label className="block">
-      <span className="block text-xs font-semibold text-[#3C6872] mb-1">{label}</span>
+      <span className="block text-xs font-semibold text-muted mb-1">{label}</span>
       {children}
     </label>
   );
 }
 
-const inputCls = "w-full rounded-xl border border-[#DDE3E5] px-3 py-2.5 text-sm text-[#2B2B2B] placeholder:text-[#98B2BA] focus:outline-none focus:border-[#0E92A3] focus:ring-2 focus:ring-[#0E92A3]/15 transition bg-white";
+const inputCls = "w-full rounded-xl border border-muted-line px-3 py-2.5 text-sm text-ink placeholder:text-muted-soft focus:outline-none focus:border-coral focus:ring-2 focus:ring-coral/15 transition bg-white";
 const selectCls = `${inputCls} cursor-pointer`;
 
 function MoneyInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <div className="relative">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-[#4F747C]">$</span>
+      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-muted">$</span>
       <input
         type="number"
         min="0"
@@ -134,12 +136,12 @@ function MoneyInput({ value, onChange, placeholder }: { value: string; onChange:
 
 function Badge({ label, color }: { label: string; color: "green" | "amber" | "gray" | "blue" | "teal" | "red" }) {
   const styles = {
-    green: "bg-green-50 text-green-700 border border-green-200",
-    amber: "bg-amber-50 text-amber-700 border border-amber-200",
-    gray: "bg-gray-100 text-gray-500 border border-gray-200",
-    blue: "bg-blue-50 text-blue-700 border border-blue-200",
-    teal: "bg-[#EAF8FA] text-[#0E92A3] border border-[#B2E0E7]",
-    red: "bg-red-50 text-red-600 border border-red-200",
+    green: "bg-success-soft text-success border border-success/25",
+    amber: "bg-coral-softer text-coral-dark border border-coral/25",
+    gray: "bg-aqua text-muted border border-muted-line",
+    blue: "bg-sky-soft text-sky-deep border border-sky/40",
+    teal: "bg-aqua text-sky-deep border border-sky-soft",
+    red: "bg-danger-soft text-danger border border-danger/25",
   };
   return (
     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${styles[color]}`}>{label}</span>
@@ -160,13 +162,13 @@ function EmptyState({
   onCta?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-[#CFE8EE] bg-white px-5 py-12 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#B2E0E7] bg-[#EAF7FB] text-[#0E92A3]">
+    <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-sky-soft bg-white px-5 py-12 text-center">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-soft bg-aqua text-sky-deep">
         {icon}
       </div>
       <div>
-        <p className="text-lg font-extrabold text-[#2B2B2B]">{title}</p>
-        <p className="mt-1 max-w-sm text-sm leading-relaxed text-[#4F747C]">{description}</p>
+        <p className="text-lg font-extrabold text-ink">{title}</p>
+        <p className="mt-1 max-w-sm text-sm leading-relaxed text-muted">{description}</p>
       </div>
       {cta && onCta && (
         <Btn onClick={onCta} variant="outline" size="md">{cta}</Btn>
@@ -177,34 +179,36 @@ function EmptyState({
 
 function TabHero({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
   return (
-    <div className="mb-5 rounded-3xl border border-[#D0EAF0] bg-white px-5 py-5 shadow-[0_14px_34px_rgba(50,50,93,0.08)]">
-      <div className="mb-2 flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF7FB] text-[#0E92A3]">
+    <div className="relative mb-5 overflow-hidden rounded-4xl bg-navy px-5 py-5 shadow-lift">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sky/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-coral/15 blur-3xl" />
+      <div className="relative mb-2 flex items-center gap-3">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-sky ring-1 ring-white/15">
           {icon}
         </span>
-        <h1 className="text-2xl font-extrabold text-[#2B2B2B]">{title}</h1>
+        <h1 className="text-2xl font-extrabold text-white">{title}</h1>
       </div>
-      <p className="text-base leading-relaxed text-[#4F747C]">{description}</p>
+      <p className="relative text-base leading-relaxed text-white/75">{description}</p>
     </div>
   );
 }
 
 function StatRow({ stats }: { stats: Array<{ label: string; value: string; sub?: string; accent?: "green" | "red" | "teal" | "default" }> }) {
   const accentMap = {
-    green: { border: "border-l-green-400", value: "text-green-600" },
-    red: { border: "border-l-red-400", value: "text-red-500" },
-    teal: { border: "border-l-[#0E92A3]", value: "text-[#0E92A3]" },
-    default: { border: "border-l-[#DDE3E5]", value: "text-[#2B2B2B]" },
+    green: { border: "border-l-success", value: "text-success" },
+    red: { border: "border-l-danger", value: "text-danger" },
+    teal: { border: "border-l-coral", value: "text-coral-dark" },
+    default: { border: "border-l-muted-line", value: "text-ink" },
   };
   return (
     <div className={`grid gap-3 ${stats.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {stats.map((s, i) => {
         const a = accentMap[s.accent ?? "default"];
         return (
-          <div key={i} className={`rounded-2xl border border-[#D0EAF0] border-l-4 bg-white px-4 py-4 shadow-sm ${a.border}`}>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#5C7F87]">{s.label}</p>
-            <p className={`mt-0.5 text-2xl font-extrabold ${a.value}`}>{s.value}</p>
-            {s.sub && <p className="text-[10px] text-[#71939B] mt-0.5">{s.sub}</p>}
+          <div key={i} className={`rounded-2xl border border-sky-soft border-l-4 bg-white px-4 py-4 shadow-soft transition hover:-translate-y-0.5 hover:shadow-card ${a.border}`}>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{s.label}</p>
+            <p className={`mt-0.5 text-2xl font-extrabold tabular-nums ${a.value}`}>{s.value}</p>
+            {s.sub && <p className="text-[10px] text-muted-soft mt-0.5">{s.sub}</p>}
           </div>
         );
       })}
@@ -241,12 +245,12 @@ function OverviewTab() {
     return (
       <div>
         <TabHero icon={<BarChart3 className="h-6 w-6" />} title="Overview" description="Your business dashboard. Once you add activity, this page shows revenue, profit, inventory, and the most important updates." />
-        <div className="rounded-2xl border-2 border-dashed border-[#CFE8EE] bg-[#F3FBFC] px-6 py-10 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-[#0E92A3] shadow-sm">
+        <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-aqua-faint px-6 py-10 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-sky-deep shadow-sm">
             <ClipboardList className="h-8 w-8" />
           </div>
-          <p className="font-bold text-[#2B2B2B] text-lg mb-2">Your business tracker is set up!</p>
-          <p className="text-sm text-[#4F747C] max-w-sm mx-auto leading-relaxed mb-6">
+          <p className="font-bold text-ink text-lg mb-2">Your business tracker is set up!</p>
+          <p className="text-sm text-muted max-w-sm mx-auto leading-relaxed mb-6">
             Start by adding products to inventory, then record a sale. Your dashboard updates as you log real business activity.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
@@ -287,17 +291,17 @@ function OverviewTab() {
       {(bestSeller || nextEvent) && (
         <div className="grid sm:grid-cols-2 gap-3">
           {bestSeller && (
-            <div className="rounded-2xl bg-[#E8F8FA] border border-[#B2E0E7] px-4 py-4">
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0E92A3]"><Star className="h-3.5 w-3.5" /> Best Seller</p>
-              <p className="font-bold text-[#2B2B2B]">{bestSeller[0]}</p>
-              <p className="text-xs text-[#4F747C] mt-0.5">{bestSeller[1]} unit{bestSeller[1] !== 1 ? "s" : ""} sold</p>
+            <div className="rounded-2xl bg-aqua border border-sky-soft px-4 py-4">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-deep"><Star className="h-3.5 w-3.5" /> Best Seller</p>
+              <p className="font-bold text-ink">{bestSeller[0]}</p>
+              <p className="text-xs text-muted mt-0.5">{bestSeller[1]} unit{bestSeller[1] !== 1 ? "s" : ""} sold</p>
             </div>
           )}
           {nextEvent && (
-            <div className="rounded-2xl bg-[#FFF0E7] border border-[#F0C36F] px-4 py-4">
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#E1603F]"><CalendarDays className="h-3.5 w-3.5" /> Next Event</p>
-              <p className="font-bold text-[#2B2B2B]">{nextEvent.name}</p>
-              <p className="text-xs text-[#4F747C] mt-0.5">{fmtDate(nextEvent.date)}{nextEvent.location ? ` · ${nextEvent.location}` : ""}</p>
+            <div className="rounded-2xl bg-coral-softer border border-[#5AC8DB] px-4 py-4">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-coral-dark"><CalendarDays className="h-3.5 w-3.5" /> Next Event</p>
+              <p className="font-bold text-ink">{nextEvent.name}</p>
+              <p className="text-xs text-muted mt-0.5">{fmtDate(nextEvent.date)}{nextEvent.location ? ` · ${nextEvent.location}` : ""}</p>
             </div>
           )}
         </div>
@@ -305,15 +309,15 @@ function OverviewTab() {
 
       {recentSales.length > 0 && (
         <Card>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#5C7F87] mb-3">Recent Sales</p>
-          <div className="flex flex-col divide-y divide-[#EDF7F9]">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted mb-3">Recent Sales</p>
+          <div className="flex flex-col divide-y divide-[#E4F5F6]">
             {recentSales.map((s) => (
               <div key={s.id} className="py-3 flex items-center justify-between gap-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[#2B2B2B] truncate">{s.productName}</p>
-                  <p className="text-xs text-[#4F747C]">{s.quantity} × {fmt$(s.pricePerUnit)} · {fmtDate(s.date)}</p>
+                  <p className="text-sm font-semibold text-ink truncate">{s.productName}</p>
+                  <p className="text-xs text-muted">{s.quantity} × {fmt$(s.pricePerUnit)} · {fmtDate(s.date)}</p>
                 </div>
-                <p className="text-sm font-bold text-[#2B2B2B] flex-shrink-0">{fmt$(s.quantity * s.pricePerUnit)}</p>
+                <p className="text-sm font-bold text-ink flex-shrink-0">{fmt$(s.quantity * s.pricePerUnit)}</p>
               </div>
             ))}
           </div>
@@ -322,7 +326,7 @@ function OverviewTab() {
 
       {activeGoals.length > 0 && (
         <Card>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#5C7F87] mb-4">Your Goals</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-muted mb-4">Your Goals</p>
           <div className="flex flex-col gap-4">
             {activeGoals.map((g) => {
               const current = g.type === "money" ? totalRevenue : g.type === "units" ? totalUnitsSold : 0;
@@ -331,11 +335,11 @@ function OverviewTab() {
               return (
                 <div key={g.id}>
                   <div className="flex items-center justify-between mb-1.5">
-                    <p className="text-sm font-semibold text-[#2B2B2B]">{g.name}</p>
-                    <span className="text-xs font-bold text-[#0E92A3]">{pct}%</span>
+                    <p className="text-sm font-semibold text-ink">{g.name}</p>
+                    <span className="text-xs font-bold text-sky-deep">{pct}%</span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-[#EAF8FA] overflow-hidden">
-                    <div className="h-full rounded-full bg-[#0E92A3] transition-all duration-500" style={{ width: `${pct}%` }} />
+                  <div className="h-2.5 rounded-full bg-aqua overflow-hidden">
+                    <div className="h-full rounded-full bg-coral-dark transition-all duration-500" style={{ width: `${pct}%` }} />
                   </div>
                   {pct >= 100 && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-green-600"><CheckCircle2 className="h-3.5 w-3.5" /> Goal reached</p>}
                 </div>
@@ -610,8 +614,8 @@ function InventoryTab() {
   }
 
   const AddForm = (
-    <div className="rounded-2xl bg-[#F3FBFC] border border-[#B2E0E7] px-4 py-4 flex flex-col gap-3 mb-4">
-      <p className="text-sm font-bold text-[#2B2B2B]">Add a Product You Sell</p>
+    <div className="rounded-2xl bg-aqua-faint border border-sky-soft px-4 py-4 flex flex-col gap-3 mb-4">
+      <p className="text-sm font-bold text-ink">Add a Product You Sell</p>
       {savedProducts.length > 0 && (
         <Field label="Start from a saved product">
           <select className={selectCls} value={form.savedProductId} onChange={(e) => handleSavedProductSelect(e.target.value)}>
@@ -647,9 +651,9 @@ function InventoryTab() {
   );
 
   const BuySuppliesForm = (
-    <div className="rounded-2xl bg-[#FFF5E8] border border-[#F0C36F] px-4 py-4 flex flex-col gap-3 mb-4">
-      <p className="text-sm font-bold text-[#2B2B2B]">Buy Supplies</p>
-      <p className="text-xs text-[#4F747C]">This adds to Materials I Use and creates an expense automatically.</p>
+    <div className="rounded-2xl bg-coral-softer border border-[#5AC8DB] px-4 py-4 flex flex-col gap-3 mb-4">
+      <p className="text-sm font-bold text-ink">Buy Supplies</p>
+      <p className="text-xs text-muted">This adds to Materials I Use and creates an expense automatically.</p>
       {data.materials.length > 0 && (
         <Field label="Add to existing material">
           <select className={selectCls} value={supplyForm.materialId} onChange={(e) => {
@@ -707,9 +711,9 @@ function InventoryTab() {
   );
 
   const MakeProductForm = (
-    <div className="rounded-2xl bg-[#F2FAE8] border border-[#A9DDB9] px-4 py-4 flex flex-col gap-3 mb-4">
-      <p className="text-sm font-bold text-[#2B2B2B]">Make Product</p>
-      <p className="text-xs text-[#4F747C]">Add finished products that are ready to sell. You can subtract one material if you want.</p>
+    <div className="rounded-2xl bg-aqua border border-[#A9DDB9] px-4 py-4 flex flex-col gap-3 mb-4">
+      <p className="text-sm font-bold text-ink">Make Product</p>
+      <p className="text-xs text-muted">Add finished products that are ready to sell. You can subtract one material if you want.</p>
       <Field label="Which product did you make?">
         <select className={selectCls} value={makeForm.productChoice} onChange={(e) => setMakeForm((f) => ({ ...f, productChoice: e.target.value }))}>
           <option value="">Choose product</option>
@@ -740,7 +744,7 @@ function InventoryTab() {
         </div>
       )}
       {makeMaterialShortage && (
-        <p className="text-xs font-semibold text-[#E1603F]">{makeMaterialShortage}</p>
+        <p className="text-xs font-semibold text-coral-dark">{makeMaterialShortage}</p>
       )}
       <div className="flex gap-2">
         <Btn onClick={handleMakeProduct} variant="primary" disabled={!makeForm.productChoice || parseInt(makeForm.quantityMade) <= 0 || (makeForm.productChoice === "custom" && !makeForm.customProductName.trim()) || Boolean(makeMaterialShortage)}>Add Made Products</Btn>
@@ -776,8 +780,8 @@ function InventoryTab() {
 
         <div className="mb-6">
           <div className="mb-2">
-            <p className="text-sm font-bold text-[#2B2B2B]">Products I Sell</p>
-            <p className="text-xs text-[#4F747C]">Finished products that are ready to sell.</p>
+            <p className="text-sm font-bold text-ink">Products I Sell</p>
+            <p className="text-xs text-muted">Finished products that are ready to sell.</p>
           </div>
           {data.inventory.length === 0 && !showAdd ? (
             <EmptyState icon={<Package className="h-7 w-7" />} title="No products added yet" description="Add saved products or products you made. Inventory makes sales tracking easier and helps you know when to restock." cta="Add your first product" onCta={() => setShowAdd("product")} />
@@ -790,8 +794,8 @@ function InventoryTab() {
 
               if (editId === item.id) {
                 return (
-                  <Card key={item.id} className="border-[#0E92A3]">
-                    <p className="text-sm font-bold text-[#2B2B2B] mb-3">Edit Product</p>
+                  <Card key={item.id} className="border-sky">
+                    <p className="text-sm font-bold text-ink mb-3">Edit Product</p>
                     <div className="flex flex-col gap-3">
                       <Field label="Product name">
                         <input className={inputCls} value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))} />
@@ -824,16 +828,16 @@ function InventoryTab() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <p className="text-sm font-bold text-[#2B2B2B]">{item.name}</p>
+                        <p className="text-sm font-bold text-ink">{item.name}</p>
                         <Badge label={status.label} color={status.color} />
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-0.5">
-                        <p className="text-xs text-[#4F747C]">Made: <strong className="text-[#2B2B2B]">{item.quantityMade}</strong></p>
-                        <p className="text-xs text-[#4F747C]">Sold: <strong className="text-[#2B2B2B]">{item.quantitySold}</strong></p>
-                        <p className="text-xs text-[#4F747C]">Left: <strong className={remaining <= 0 ? "text-red-500" : remaining <= 3 ? "text-amber-600" : "text-green-600"}>{Math.max(0, remaining)}</strong></p>
-                        {item.costPerItem !== "" && <p className="text-xs text-[#4F747C]">Cost: <strong>{fmt$(Number(item.costPerItem))}</strong></p>}
-                        {item.sellingPrice !== "" && <p className="text-xs text-[#4F747C]">Price: <strong>{fmt$(Number(item.sellingPrice))}</strong></p>}
-                        <p className="text-xs text-[#4F747C]">Value: <strong>{fmt$(value)}</strong></p>
+                        <p className="text-xs text-muted">Made: <strong className="text-ink">{item.quantityMade}</strong></p>
+                        <p className="text-xs text-muted">Sold: <strong className="text-ink">{item.quantitySold}</strong></p>
+                        <p className="text-xs text-muted">Left: <strong className={remaining <= 0 ? "text-red-500" : remaining <= 3 ? "text-amber-600" : "text-green-600"}>{Math.max(0, remaining)}</strong></p>
+                        {item.costPerItem !== "" && <p className="text-xs text-muted">Cost: <strong>{fmt$(Number(item.costPerItem))}</strong></p>}
+                        {item.sellingPrice !== "" && <p className="text-xs text-muted">Price: <strong>{fmt$(Number(item.sellingPrice))}</strong></p>}
+                        <p className="text-xs text-muted">Value: <strong>{fmt$(value)}</strong></p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
@@ -854,8 +858,8 @@ function InventoryTab() {
 
         <div>
           <div className="mb-2">
-            <p className="text-sm font-bold text-[#2B2B2B]">Materials I Use</p>
-            <p className="text-xs text-[#4F747C]">Supplies and materials you use to make products.</p>
+            <p className="text-sm font-bold text-ink">Materials I Use</p>
+            <p className="text-xs text-muted">Supplies and materials you use to make products.</p>
           </div>
           {data.materials.length === 0 && !showAdd ? (
             <EmptyState icon={<Receipt className="h-7 w-7" />} title="No materials yet" description="Buy supplies like beads, bags, ingredients, or paper. The tracker will add them here and record the expense." cta="Buy supplies" onCta={() => setShowAdd("supplies")} />
@@ -865,8 +869,8 @@ function InventoryTab() {
                 const status = materialStatus(item);
                 if (editMaterialId === item.id) {
                   return (
-                    <Card key={item.id} className="border-[#0E92A3]">
-                      <p className="text-sm font-bold text-[#2B2B2B] mb-3">Edit Material</p>
+                    <Card key={item.id} className="border-sky">
+                      <p className="text-sm font-bold text-ink mb-3">Edit Material</p>
                       <div className="flex flex-col gap-3">
                         <Field label="Material name">
                           <input className={inputCls} value={editMaterialForm.name} onChange={(e) => setEditMaterialForm((f) => ({ ...f, name: e.target.value }))} />
@@ -910,14 +914,14 @@ function InventoryTab() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <p className="text-sm font-bold text-[#2B2B2B]">{item.name}</p>
+                          <p className="text-sm font-bold text-ink">{item.name}</p>
                           <Badge label={status.label} color={status.color} />
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-0.5">
-                          <p className="text-xs text-[#4F747C]">Available: <strong className={item.quantityAvailable <= (Number(item.lowStockAt) || 3) ? "text-amber-600" : "text-[#2B2B2B]"}>{item.quantityAvailable} {item.unitType}</strong></p>
-                          {item.cost !== "" && <p className="text-xs text-[#4F747C]">Cost: <strong>{fmt$(Number(item.cost))}</strong></p>}
-                          {item.supplier && <p className="text-xs text-[#4F747C]">Store: <strong>{item.supplier}</strong></p>}
-                          {item.usedForProductName && <p className="text-xs text-[#4F747C]">For: <strong>{item.usedForProductName}</strong></p>}
+                          <p className="text-xs text-muted">Available: <strong className={item.quantityAvailable <= (Number(item.lowStockAt) || 3) ? "text-amber-600" : "text-ink"}>{item.quantityAvailable} {item.unitType}</strong></p>
+                          {item.cost !== "" && <p className="text-xs text-muted">Cost: <strong>{fmt$(Number(item.cost))}</strong></p>}
+                          {item.supplier && <p className="text-xs text-muted">Store: <strong>{item.supplier}</strong></p>}
+                          {item.usedForProductName && <p className="text-xs text-muted">For: <strong>{item.usedForProductName}</strong></p>}
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
@@ -1049,8 +1053,8 @@ function SalesTab() {
         )}
 
         {showForm && (
-          <div className="rounded-2xl bg-[#F2FAE8] border border-[#A9DDB9] px-4 py-4 flex flex-col gap-3 mb-4">
-            <p className="text-sm font-bold text-[#2B2B2B]">Record a Sale</p>
+          <div className="rounded-2xl bg-aqua border border-[#A9DDB9] px-4 py-4 flex flex-col gap-3 mb-4">
+            <p className="text-sm font-bold text-ink">Record a Sale</p>
             <Field label="Date of sale">
               <input type="date" className={inputCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
             </Field>
@@ -1070,7 +1074,7 @@ function SalesTab() {
             <div className="grid grid-cols-2 gap-3">
               <Field label="Quantity sold">
                 <input type="number" min="1" step={selectedItem ? "1" : "any"} className={inputCls} placeholder="1" value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} />
-                {quantityError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{quantityError}</p>}
+                {quantityError && <p className="mt-1 text-xs font-semibold text-coral-dark">{quantityError}</p>}
               </Field>
               <Field label="Price per item">
                 <MoneyInput value={form.pricePerUnit} onChange={(v) => setForm((f) => ({ ...f, pricePerUnit: v }))} />
@@ -1112,18 +1116,18 @@ function SalesTab() {
           <EmptyState icon={<DollarSign className="h-7 w-7" />} title="No sales yet" description="When you sell something, record it here. Revenue, units sold, and insights will update automatically." cta="Record your first sale" onCta={() => setShowForm(true)} />
         ) : (
           <Card>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#5C7F87] mb-3">Sale History</p>
-            <div className="flex flex-col divide-y divide-[#EDF7F9]">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted mb-3">Sale History</p>
+            <div className="flex flex-col divide-y divide-[#E4F5F6]">
               {sortedSales.map((s) => (
                 <div key={s.id} className="py-3 flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-semibold text-[#2B2B2B]">{s.productName}</p>
+                      <p className="text-sm font-semibold text-ink">{s.productName}</p>
                       <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full">{fmt$(s.quantity * s.pricePerUnit)}</span>
                     </div>
-                    <p className="text-xs text-[#4F747C] mt-0.5">{fmtDate(s.date)} · {s.quantity} × {fmt$(s.pricePerUnit)}</p>
-                    {s.buyer && <p className="text-xs text-[#4F747C] mt-0.5">Buyer: {s.buyer}</p>}
-                    {s.note && <p className="text-xs text-[#71939B] mt-0.5 italic">"{s.note}"</p>}
+                    <p className="text-xs text-muted mt-0.5">{fmtDate(s.date)} · {s.quantity} × {fmt$(s.pricePerUnit)}</p>
+                    {s.buyer && <p className="text-xs text-muted mt-0.5">Buyer: {s.buyer}</p>}
+                    {s.note && <p className="text-xs text-muted-soft mt-0.5 italic">"{s.note}"</p>}
                   </div>
                   {confirmDeleteId === s.id ? (
                     <DeleteConfirm id={s.id} onConfirm={(id) => { deleteSale(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
@@ -1184,8 +1188,8 @@ function ExpensesTab() {
         )}
 
         {showForm && (
-          <div className="rounded-2xl bg-[#FFF5E8] border border-[#F0C36F] px-4 py-4 flex flex-col gap-3 mb-4">
-            <p className="text-sm font-bold text-[#2B2B2B]">Add an Expense</p>
+          <div className="rounded-2xl bg-coral-softer border border-[#5AC8DB] px-4 py-4 flex flex-col gap-3 mb-4">
+            <p className="text-sm font-bold text-ink">Add an Expense</p>
             <Field label="Date">
               <input type="date" className={inputCls} value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
             </Field>
@@ -1219,16 +1223,16 @@ function ExpensesTab() {
           <EmptyState icon={<Receipt className="h-7 w-7" />} title="No expenses logged" description="Add business purchases like materials, packaging, booth fees, or tools. Expenses help calculate real profit." cta="Add your first expense" onCta={() => setShowForm(true)} />
         ) : (
           <Card>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#5C7F87] mb-3">Expense Log</p>
-            <div className="flex flex-col divide-y divide-[#EDF7F9]">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted mb-3">Expense Log</p>
+            <div className="flex flex-col divide-y divide-[#E4F5F6]">
               {sortedExpenses.map((e) => (
                 <div key={e.id} className="py-3 flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-semibold text-[#2B2B2B]">{e.name}</p>
+                      <p className="text-sm font-semibold text-ink">{e.name}</p>
                       <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">{fmt$(e.amount)}</span>
                     </div>
-                    <p className="text-xs text-[#4F747C] mt-0.5">{fmtDate(e.date)} · {e.category}{e.note ? ` · ${e.note}` : ""}</p>
+                    <p className="text-xs text-muted mt-0.5">{fmtDate(e.date)} · {e.category}{e.note ? ` · ${e.note}` : ""}</p>
                   </div>
                   {confirmDeleteId === e.id ? (
                     <DeleteConfirm id={e.id} onConfirm={(id) => { deleteExpense(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
@@ -1290,18 +1294,18 @@ function EventsTab() {
 
       <div>
         <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-bold text-[#2B2B2B]">Upcoming Events</p>
+          <p className="text-sm font-bold text-ink">Upcoming Events</p>
           <Btn onClick={() => setShowAddForm((v) => !v)} variant={showAddForm ? "ghost" : "primary"} size="md">
             {showAddForm ? "Cancel" : "New Event"}
           </Btn>
         </div>
 
         {showAddForm && (
-          <div className="rounded-2xl bg-[#F3FBFC] border border-[#B2E0E7] px-4 py-4 flex flex-col gap-3 mb-4">
-            <p className="text-sm font-bold text-[#2B2B2B]">Plan an Event</p>
+          <div className="rounded-2xl bg-aqua-faint border border-sky-soft px-4 py-4 flex flex-col gap-3 mb-4">
+            <p className="text-sm font-bold text-ink">Plan an Event</p>
             <Field label="Event name *">
               <input className={inputCls} placeholder="e.g. School Market, Neighborhood Sale" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-              {nameError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{nameError}</p>}
+              {nameError && <p className="mt-1 text-xs font-semibold text-coral-dark">{nameError}</p>}
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Date *">
@@ -1318,7 +1322,7 @@ function EventsTab() {
                     if (v && v !== form.date) setForm((f) => ({ ...f, date: v }));
                   }}
                 />
-                {dateError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{dateError}</p>}
+                {dateError && <p className="mt-1 text-xs font-semibold text-coral-dark">{dateError}</p>}
               </Field>
               <Field label="Location">
                 <input className={inputCls} placeholder="e.g. School gym" value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} />
@@ -1349,8 +1353,8 @@ function EventsTab() {
                 <Card key={evt.id}>
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex-1">
-                      <p className="text-base font-bold text-[#2B2B2B]">{evt.name}</p>
-                      <p className="text-sm text-[#4F747C]">
+                      <p className="text-base font-bold text-ink">{evt.name}</p>
+                      <p className="text-sm text-muted">
                         {fmtDate(evt.date)}{evt.location ? ` · ${evt.location}` : ""}
                       </p>
                       {daysUntil >= 0 && daysUntil <= 7 && (
@@ -1358,8 +1362,8 @@ function EventsTab() {
                           {daysUntil === 0 ? "Today" : daysUntil === 1 ? "Tomorrow" : `${daysUntil} days away`}
                         </span>
                       )}
-                      {evt.eventGoal && <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[#0E92A3]"><Target className="h-3.5 w-3.5" /> Goal: {evt.eventGoal}</p>}
-                      {evt.boothFee !== "" && <p className="text-xs text-[#4F747C]">Booth fee: {fmt$(Number(evt.boothFee))}</p>}
+                      {evt.eventGoal && <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-sky-deep"><Target className="h-3.5 w-3.5" /> Goal: {evt.eventGoal}</p>}
+                      {evt.boothFee !== "" && <p className="text-xs text-muted">Booth fee: {fmt$(Number(evt.boothFee))}</p>}
                     </div>
                     {confirmDeleteId === evt.id ? (
                       <DeleteConfirm id={evt.id} onConfirm={(id) => { deleteEvent(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
@@ -1370,7 +1374,7 @@ function EventsTab() {
 
                   {completingId === evt.id ? (
                     <div className="rounded-xl bg-green-50 border border-green-200 px-4 py-4 flex flex-col gap-3">
-                      <p className="text-sm font-bold text-[#2B2B2B]">Event results</p>
+                      <p className="text-sm font-bold text-ink">Event results</p>
                       <div className="grid grid-cols-3 gap-2">
                         <Field label="Units sold">
                           <input type="number" min="0" className={inputCls} placeholder="0" value={completeForm.unitsSold} onChange={(e) => setCompleteForm((f) => ({ ...f, unitsSold: e.target.value }))} />
@@ -1407,7 +1411,7 @@ function EventsTab() {
 
       {past.length > 0 && (
         <div>
-          <p className="text-sm font-bold text-[#2B2B2B] mb-3">Past Events</p>
+          <p className="text-sm font-bold text-ink mb-3">Past Events</p>
           <div className="flex flex-col gap-3">
             {past.map((evt) => {
               const rev = Number(evt.revenueActual) || 0;
@@ -1418,10 +1422,10 @@ function EventsTab() {
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-bold text-[#2B2B2B]">{evt.name}</p>
+                        <p className="text-sm font-bold text-ink">{evt.name}</p>
                         <Badge label="Completed" color="green" />
                       </div>
-                      <p className="text-xs text-[#4F747C]">{fmtDate(evt.date)}{evt.location ? ` · ${evt.location}` : ""}</p>
+                      <p className="text-xs text-muted">{fmtDate(evt.date)}{evt.location ? ` · ${evt.location}` : ""}</p>
                     </div>
                     {confirmDeleteId === evt.id ? (
                       <DeleteConfirm id={evt.id} onConfirm={(id) => { deleteEvent(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
@@ -1430,15 +1434,15 @@ function EventsTab() {
                     )}
                   </div>
                   {(rev > 0 || exp > 0) && (
-                    <div className="flex flex-wrap gap-3 mt-2 rounded-xl bg-[#F9FCFD] border border-[#E3EEF2] px-3 py-2">
-                      <p className="text-xs text-[#4F747C]">Revenue: <strong className="text-[#2B2B2B]">{fmt$(rev)}</strong></p>
-                      <p className="text-xs text-[#4F747C]">Expenses: <strong className="text-[#2B2B2B]">{fmt$(exp)}</strong></p>
-                      <p className="text-xs text-[#4F747C]">Profit: <strong className={profit >= 0 ? "text-green-600" : "text-red-500"}>{fmt$(profit)}</strong></p>
-                      {evt.unitsSold !== "" && <p className="text-xs text-[#4F747C]">Sold: <strong className="text-[#2B2B2B]">{evt.unitsSold} units</strong></p>}
+                    <div className="flex flex-wrap gap-3 mt-2 rounded-xl bg-aqua-faint border border-muted-line px-3 py-2">
+                      <p className="text-xs text-muted">Revenue: <strong className="text-ink">{fmt$(rev)}</strong></p>
+                      <p className="text-xs text-muted">Expenses: <strong className="text-ink">{fmt$(exp)}</strong></p>
+                      <p className="text-xs text-muted">Profit: <strong className={profit >= 0 ? "text-green-600" : "text-red-500"}>{fmt$(profit)}</strong></p>
+                      {evt.unitsSold !== "" && <p className="text-xs text-muted">Sold: <strong className="text-ink">{evt.unitsSold} units</strong></p>}
                     </div>
                   )}
-                  {evt.whatWentWell && <p className="mt-2 flex gap-1.5 text-xs text-[#2B2B2B]"><CheckCircle2 className="h-3.5 w-3.5 flex-none text-green-600" /> {evt.whatWentWell}</p>}
-                  {evt.improvements && <p className="mt-0.5 flex gap-1.5 text-xs text-[#4F747C]"><Lightbulb className="h-3.5 w-3.5 flex-none text-[#E1603F]" /> Next time: {evt.improvements}</p>}
+                  {evt.whatWentWell && <p className="mt-2 flex gap-1.5 text-xs text-ink"><CheckCircle2 className="h-3.5 w-3.5 flex-none text-green-600" /> {evt.whatWentWell}</p>}
+                  {evt.improvements && <p className="mt-0.5 flex gap-1.5 text-xs text-muted"><Lightbulb className="h-3.5 w-3.5 flex-none text-coral-dark" /> Next time: {evt.improvements}</p>}
                 </Card>
               );
             })}
@@ -1459,7 +1463,7 @@ function CustomGoalUpdater({ goal, onUpdate }: { goal: GoalRecord; onUpdate: (cu
   const [value, setValue] = useState(String(goal.currentValue ?? 0));
   const unit = goal.unitLabel || "progress";
   return (
-    <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-[#EDF7F9] pt-3">
+    <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-[#E4F5F6] pt-3">
       <div className="flex-1 min-w-[120px]">
         <Label>{`Current ${unit}`}</Label>
         <input
@@ -1547,9 +1551,9 @@ function GoalsTab() {
   }
 
   const goalTypeColors: Record<GoalType, { bar: string; bg: string; text: string }> = {
-    money: { bar: "bg-green-500", bg: "bg-green-50", text: "text-green-700" },
-    units: { bar: "bg-[#0E92A3]", bg: "bg-[#EAF8FA]", text: "text-[#0E92A3]" },
-    custom: { bar: "bg-purple-400", bg: "bg-purple-50", text: "text-purple-700" },
+    money: { bar: "bg-success", bg: "bg-success-soft", text: "text-success" },
+    units: { bar: "bg-coral-dark", bg: "bg-coral-softer", text: "text-coral-dark" },
+    custom: { bar: "bg-sky-deep", bg: "bg-aqua", text: "text-sky-deep" },
   };
 
   return (
@@ -1564,8 +1568,8 @@ function GoalsTab() {
         )}
 
         {showForm && (
-          <div className="rounded-2xl bg-[#F7F6F9] border border-[#D8C9F3] px-4 py-4 flex flex-col gap-3 mb-4">
-            <p className="text-sm font-bold text-[#2B2B2B]">Set a New Goal</p>
+          <div className="rounded-2xl bg-aqua-faint border border-sky-soft px-4 py-4 flex flex-col gap-3 mb-4">
+            <p className="text-sm font-bold text-ink">Set a New Goal</p>
             <Field label="Goal name *">
               <input className={inputCls} placeholder='e.g. "Save up $100" or "Sell 50 bracelets"' value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
             </Field>
@@ -1587,7 +1591,7 @@ function GoalsTab() {
               ) : (
                 <input type="number" min="1" className={inputCls} placeholder="e.g. 50" value={form.target} onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))} />
               )}
-              {targetError && <p className="mt-1 text-xs font-semibold text-[#E1603F]">{targetError}</p>}
+              {targetError && <p className="mt-1 text-xs font-semibold text-coral-dark">{targetError}</p>}
             </Field>
             <Field label="Target date (optional)">
               <input type="date" className={inputCls} value={form.deadline} onChange={(e) => setForm((f) => ({ ...f, deadline: e.target.value }))} />
@@ -1614,11 +1618,11 @@ function GoalsTab() {
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-base font-bold text-[#2B2B2B]">{g.name}</p>
+                        <p className="text-base font-bold text-ink">{g.name}</p>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${colors.bg} ${colors.text}`}>{typeLabel}</span>
                       </div>
                       {target > 0 && (
-                        <p className="text-xs text-[#4F747C] mt-0.5">
+                        <p className="text-xs text-muted mt-0.5">
                           {g.type === "money"
                             ? `${fmt$(current as number)} of ${fmt$(target)}`
                             : g.type === "units"
@@ -1637,10 +1641,10 @@ function GoalsTab() {
 
                   <div className="mb-2">
                     <div className="flex items-center justify-between mb-1">
-                      <p className="flex items-center gap-1.5 text-xs text-[#4F747C]"><Flag className="h-3.5 w-3.5" /> {text}</p>
+                      <p className="flex items-center gap-1.5 text-xs text-muted"><Flag className="h-3.5 w-3.5" /> {text}</p>
                       <span className={`text-sm font-extrabold ${pct >= 100 ? "text-green-600" : colors.text}`}>{pct}%</span>
                     </div>
-                    <div className="h-3 rounded-full bg-[#EDF7F9] overflow-hidden">
+                    <div className="h-3 rounded-full bg-aqua overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${pct >= 100 ? "bg-green-500" : colors.bar}`}
                         style={{ width: `${pct}%` }}
@@ -1672,8 +1676,8 @@ type InsightType = "warning" | "success" | "info" | "tip";
 const INSIGHT_STYLES: Record<InsightType, { card: string; label: string; dot: string }> = {
   warning: { card: "bg-amber-50 border-amber-200", label: "text-amber-700", dot: "bg-amber-400" },
   success: { card: "bg-green-50 border-green-200", label: "text-green-700", dot: "bg-green-500" },
-  info:    { card: "bg-[#EAF8FA] border-[#B2E0E7]", label: "text-[#0E92A3]", dot: "bg-[#0E92A3]" },
-  tip:     { card: "bg-purple-50 border-purple-200", label: "text-purple-700", dot: "bg-purple-400" },
+  info:    { card: "bg-aqua border-sky-soft", label: "text-sky-deep", dot: "bg-coral-dark" },
+  tip:     { card: "bg-navy/5 border-navy/15", label: "text-navy", dot: "bg-sky-deep" },
 };
 
 function InsightsTab() {
@@ -1746,7 +1750,7 @@ function InsightsTab() {
               </span>
               <div>
                 <p className={`text-xs font-bold uppercase tracking-wider mb-0.5 ${s.label}`}>{ins.label}</p>
-                <p className="text-sm text-[#2B2B2B] leading-relaxed">{ins.body}</p>
+                <p className="text-sm text-ink leading-relaxed">{ins.body}</p>
               </div>
             </div>
           );
@@ -1756,8 +1760,8 @@ function InsightsTab() {
       <div className="mt-2">
         <div className="flex items-start justify-between mb-3">
           <div>
-            <p className="text-sm font-bold text-[#2B2B2B]">Customer Feedback</p>
-            <p className="text-xs text-[#4F747C] mt-0.5">Notes from customers at events or in person</p>
+            <p className="text-sm font-bold text-ink">Customer Feedback</p>
+            <p className="text-xs text-muted mt-0.5">Notes from customers at events or in person</p>
           </div>
           <Btn onClick={() => setShowFeedbackForm((v) => !v)} variant={showFeedbackForm ? "ghost" : "outline"} size="md">
             {showFeedbackForm ? "Cancel" : "Add Note"}
@@ -1765,8 +1769,8 @@ function InsightsTab() {
         </div>
 
         {showFeedbackForm && (
-          <div className="rounded-2xl bg-[#F7F6F9] border border-[#D8C9F3] px-4 py-4 flex flex-col gap-3 mb-4">
-            <p className="text-sm font-bold text-[#2B2B2B]">Log Customer Feedback</p>
+          <div className="rounded-2xl bg-aqua-faint border border-sky-soft px-4 py-4 flex flex-col gap-3 mb-4">
+            <p className="text-sm font-bold text-ink">Log Customer Feedback</p>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Date">
                 <input type="date" className={inputCls} value={fbForm.date} onChange={(e) => setFbForm((f) => ({ ...f, date: e.target.value }))} />
@@ -1800,10 +1804,10 @@ function InsightsTab() {
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <Badge label={f.category} color={fbBadgeColor(f.category)} />
-                      {f.source && <p className="text-xs font-semibold text-[#2B2B2B]">{f.source}</p>}
-                      <p className="text-xs text-[#71939B]">{fmtDate(f.date)}</p>
+                      {f.source && <p className="text-xs font-semibold text-ink">{f.source}</p>}
+                      <p className="text-xs text-muted-soft">{fmtDate(f.date)}</p>
                     </div>
-                    <p className="text-sm text-[#2B2B2B] leading-relaxed">"{f.comment}"</p>
+                    <p className="text-sm text-ink leading-relaxed">"{f.comment}"</p>
                   </div>
                   {confirmDeleteId === f.id ? (
                     <DeleteConfirm id={f.id} onConfirm={(id) => { deleteFeedback(id); setConfirmDeleteId(null); }} onCancel={() => setConfirmDeleteId(null)} />
@@ -1849,22 +1853,22 @@ export default function TrackerPage() {
   return (
     <div
       className="min-h-screen flex flex-col"
-      style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 28%, #eef8fa 58%, #ffe2d0 100%)" }}
+      style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}
     >
       {/* Header */}
-      <header className="sticky top-0 z-20 flex items-center border-b border-[#D0EAF0] bg-white px-4 py-4 shadow-sm">
+      <header className="sticky top-0 z-20 flex items-center border-b border-sky-soft bg-white px-4 py-4 shadow-sm">
         <div className="flex min-w-[150px] gap-2">
           <button
             type="button"
             onClick={() => navigate("/results")}
-            className="cursor-pointer rounded-xl bg-[#0E92A3] px-3 py-2 text-center text-sm font-semibold text-white transition-colors hover:bg-[#E1603F]"
+            className="cursor-pointer rounded-xl border-2 border-muted-line bg-white px-3 py-2 text-center text-sm font-semibold text-ink transition-colors hover:bg-aqua active:scale-[0.98]"
           >
             Results
           </button>
           <button
             type="button"
             onClick={() => navigate("/products")}
-            className="cursor-pointer rounded-xl bg-[#E1603F] px-3 py-2 text-center text-sm font-semibold text-white transition-colors hover:bg-[#C94E32]"
+            className="cursor-pointer rounded-xl bg-coral-dark px-3 py-2 text-center text-sm font-semibold text-white transition-colors hover:bg-coral-deeper active:scale-[0.98]"
           >
             Products
           </button>
@@ -1872,15 +1876,18 @@ export default function TrackerPage() {
         <div className="flex-1 flex justify-center">
           <img src={logo} alt="LaunchPad logo" className="h-12 w-auto" />
         </div>
-        <p className="min-w-[80px] text-right text-[10px] font-medium leading-tight text-[#71939B]">
-          Saved on<br />this device
-        </p>
+        <div className="flex min-w-[150px] items-center justify-end gap-2">
+          <SaveStatus />
+          <button type="button" onClick={() => navigate("/settings")} aria-label="Account settings" className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-muted-line bg-white text-muted hover:bg-aqua hover:text-ink">
+            <Settings className="h-5 w-5" />
+          </button>
+        </div>
       </header>
 
       {/* Tab nav */}
-      <div className="sticky top-[73px] z-10 border-b border-[#D0EAF0] bg-white shadow-sm">
+      <div className="sticky top-[73px] z-10 border-b border-sky-soft bg-white/90 backdrop-blur shadow-sm">
         <div className="mx-auto max-w-5xl px-3">
-          <div className="flex gap-2 overflow-x-auto py-2 no-scrollbar">
+          <div className="flex gap-2 overflow-x-auto py-2 no-scrollbar" role="tablist" aria-label="Business tracker sections">
             {TABS.map((tab) => {
               const isActive = tab.key === activeTab;
               const Icon = tab.icon;
@@ -1888,14 +1895,16 @@ export default function TrackerPage() {
                 <button
                   key={tab.key}
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => setTab(tab.key)}
-                  className={`flex min-w-[92px] flex-shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-2 transition-all ${
+                  className={`flex min-w-[92px] flex-shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2 transition-all active:scale-[0.97] ${
                     isActive
-                      ? "border-[#E1603F] bg-[#E1603F] text-white shadow-sm"
-                      : "border-[#0E92A3] bg-[#0E92A3] text-white hover:border-[#E1603F] hover:bg-[#E1603F]"
+                      ? "border-coral-dark bg-coral-dark text-white shadow-coral"
+                      : "border-sky-soft bg-white text-muted hover:border-sky hover:bg-aqua hover:text-ink"
                   }`}
                 >
-                  <Icon className="h-4 w-4 text-white" />
+                  <Icon className="h-4 w-4" />
                   <span className="text-xs font-extrabold leading-tight">{tab.label}</span>
                 </button>
               );
@@ -1905,7 +1914,7 @@ export default function TrackerPage() {
       </div>
 
       {/* Content */}
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <div className="mx-auto max-w-5xl px-4 py-6">
           {activeTab === "overview"  && <OverviewTab />}
           {activeTab === "inventory" && <InventoryTab />}

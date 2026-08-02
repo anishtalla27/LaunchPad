@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { storageGetItem } from "@/lib/identity-storage";
 import type { AppState } from "@/context/AppStateContext";
 import type { TrackerData } from "@/context/TrackerContext";
 import {
@@ -15,7 +16,7 @@ const TRACKER_KEY = "priceit_tracker_v1";
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
   try {
-    return JSON.parse(window.localStorage.getItem(key) ?? "null") as T | null;
+    return JSON.parse(storageGetItem(key) ?? "null") as T | null;
   } catch {
     return null;
   }
@@ -84,4 +85,3 @@ export async function migrateLocalStorageOnce(
 
   return { migrated: true, productCount: products.length };
 }
-

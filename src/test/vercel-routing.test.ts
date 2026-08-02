@@ -27,6 +27,8 @@ describe("vercel.json SPA fallback routing", () => {
     "/setup/pricing",
     "/pricing-lab/strategies",
     "/tracker",
+    "/settings",
+    "/auth/callback",
     "/products",
     "/my-products",
   ];

@@ -39,7 +39,7 @@ The app is designed to feel playful while teaching core business concepts:
 - **Icons:** lucide-react
 - **Markdown rendering:** react-markdown
 - **State management:** React Context (`AppStateContext`)
-- **Persistence:** `localStorage`
+- **Persistence:** identity-scoped `localStorage` cache + Supabase cloud sync (anonymous or permanent account)
 - **AI providers:** OpenRouter (default), built-in templates (fallback)
 - **OpenRouter model:** `google/gemini-3.1-flash-lite`
 
@@ -252,8 +252,11 @@ All text-generation call sites use OpenRouter and fall back to built-in template
 Optional:
 
 - `VITE_AI_PROVIDER=openrouter|template` (defaults to `openrouter`)
-- `VITE_OPENROUTER_API_KEY=...` (required only in OpenRouter mode)
+- `OPENROUTER_API_KEY=...` (server-side only; required only in OpenRouter mode)
+- `OPENROUTER_MODEL=google/gemini-3.1-flash-lite` (server-enforced model allowlist of one)
 - `VITE_OPENROUTER_MODEL=google/gemini-3.1-flash-lite`
+- `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` (browser auth and data sync)
+- `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` (server-side AI token validation and quota RPC)
 
 The app completes its full flow without an API key by using built-in template feedback.
 

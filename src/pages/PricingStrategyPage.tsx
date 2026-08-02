@@ -6,6 +6,7 @@ import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { writeDraftCache } from "@/lib/supabase/draft-cache";
 import { SaveStatus } from "@/components/ui/save-status";
 import { useAppState } from "@/context/AppStateContext";
+import { storageGetItem } from "@/lib/identity-storage";
 import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
 import logo from "../../logo.png";
 
@@ -75,7 +76,7 @@ function priceNumber(value: PriceInputValue): number {
 function readPricingStrategyDraft(): PricingStrategyDraft {
   if (typeof window === "undefined") return {};
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(PRICING_STRATEGY_DRAFT_KEY) ?? "{}") as Record<string, unknown>;
+    const parsed = JSON.parse(storageGetItem(PRICING_STRATEGY_DRAFT_KEY) ?? "{}") as Record<string, unknown>;
     const answers = parsed.valueAnswers && typeof parsed.valueAnswers === "object"
       ? parsed.valueAnswers as Partial<ValueAnswers>
       : null;
@@ -123,7 +124,7 @@ function Metric({
   label,
   value,
   helper,
-  accent = "#0E92A3",
+  accent = "#E4551F",
   term,
   warning,
 }: {
@@ -135,17 +136,17 @@ function Metric({
   warning?: string | null;
 }) {
   return (
-    <div className={`rounded-2xl border bg-white px-4 py-4 shadow-sm ${warning ? "border-[#E1603F]" : "border-[#D0EAF0]"}`}>
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#4F747C]">
+    <div className={`rounded-2xl border bg-white px-4 py-4 shadow-sm ${warning ? "border-coral" : "border-sky-soft"}`}>
+      <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
         {label}
         {term && <HelpTooltip term={term} />}
       </p>
-      <p className="mt-2 break-words text-2xl font-extrabold text-[#2B2B2B]" style={{ color: accent }}>
+      <p className="mt-2 break-words text-2xl font-extrabold text-ink" style={{ color: accent }}>
         {value}
       </p>
-      <p className="mt-1 text-xs leading-relaxed text-[#4F747C]">{helper}</p>
+      <p className="mt-1 text-xs leading-relaxed text-muted">{helper}</p>
       {warning && (
-        <p className="mt-2 rounded-xl border border-[#E1603F]/25 bg-[#FFF0E7] px-3 py-2 text-xs font-bold leading-relaxed text-[#E1603F]">
+        <p className="mt-2 rounded-xl border border-coral/25 bg-coral-softer px-3 py-2 text-xs font-bold leading-relaxed text-coral-dark">
           {warning}
         </p>
       )}
@@ -155,7 +156,7 @@ function Metric({
 
 function LessonBox({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-[#D0EAF0] bg-white px-4 py-4 shadow-sm">
+    <div className="rounded-3xl border border-sky-soft bg-white px-4 py-4 shadow-sm">
       {children}
     </div>
   );
@@ -271,26 +272,26 @@ export default function PricingStrategyPage() {
   };
 
   return (
-    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 30%, #fff0e8 65%, #ffd6bc 100%)" }}>
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#CDEBF0] bg-white px-6 py-4">
-        <button onClick={() => navigate("/setup/pricing-lab/strategies")} className="min-h-11 rounded-xl bg-[#0E92A3] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#E1603F]">
+    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-6 py-4">
+        <button onClick={() => navigate("/setup/pricing-lab/strategies")} className="min-h-11 rounded-xl bg-coral-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-coral">
           Methods
         </button>
         <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
         <div className="w-16" />
       </header>
 
-      <main className="px-4 py-5">
+      <main id="main-content" className="px-4 py-5">
         <div className="mx-auto w-full max-w-5xl">
           <div className="mb-5">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#0E92A3]">{meta.eyebrow}</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-deep">{meta.eyebrow}</p>
             <div className="mt-1 flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EAF7FB] text-[#0E92A3]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-aqua text-sky-deep">
                 {meta.icon}
               </div>
-              <h1 className="text-3xl font-extrabold leading-tight text-[#2B2B2B] sm:text-[2.35rem]">{meta.title}</h1>
+              <h1 className="text-3xl font-extrabold leading-tight text-ink sm:text-[2.35rem]">{meta.title}</h1>
             </div>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#4F747C]">
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
               {meta.intro}
             </p>
           </div>
@@ -298,17 +299,17 @@ export default function PricingStrategyPage() {
           <section className="mb-4 grid gap-3 sm:grid-cols-3">
             <Metric label="Your price" value={`$${fmt(currentPrice)}`} helper="The price saved in your plan." />
             <Metric label="Cost per product" value={`$${fmt(costPerProduct)}`} helper="Your estimated cost for one product." term="Cost per unit" />
-            <Metric label="Product" value={productInfo.productName || "Your product"} helper={productInfo.category || "Use this lesson with your current idea."} accent="#E1603F" />
+            <Metric label="Product" value={productInfo.productName || "Your product"} helper={productInfo.category || "Use this lesson with your current idea."} accent="#F46C3E" />
           </section>
 
           {strategy === "cost-plus" && (
             <div className="grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
               <LessonBox>
-                <h2 className="text-xl font-extrabold text-[#2B2B2B]">Build the price</h2>
-                <p className="mt-1 text-sm text-[#4F747C]">Choose how much profit you want from each sale.</p>
+                <h2 className="text-xl font-extrabold text-ink">Build the price</h2>
+                <p className="mt-1 text-sm text-muted">Choose how much profit you want from each sale.</p>
                 <div className="mt-4">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#4F747C]">Desired profit %</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted">Desired profit %</span>
                     <div className="flex items-center gap-1">
                       <input
                         type="number"
@@ -318,9 +319,9 @@ export default function PricingStrategyPage() {
                         value={markupPct}
                         onChange={(e) => setMarkupPct(Math.max(0, Math.min(500, Math.round(Number(e.target.value) || 0))))}
                         aria-label="Desired profit percentage"
-                        className="w-16 rounded-lg border border-[#9BD8E2] bg-white px-2 py-1 text-right text-sm font-bold text-[#2B2B2B] focus:outline-none focus:ring-2 focus:ring-[#0E92A3]"
+                        className="w-16 rounded-lg border border-sky-soft bg-white px-2 py-1 text-right text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-coral"
                       />
-                      <span className="text-sm font-bold text-[#4F747C]">%</span>
+                      <span className="text-sm font-bold text-muted">%</span>
                     </div>
                   </div>
                   <input
@@ -331,34 +332,34 @@ export default function PricingStrategyPage() {
                     value={markupPct}
                     onChange={(e) => setMarkupPct(Math.round(Number(e.target.value)))}
                     aria-label="Desired profit percentage slider"
-                    className="w-full accent-[#0E92A3]"
+                    className="w-full accent-coral"
                   />
-                  <div className="flex justify-between text-xs text-[#78949B] mt-1">
+                  <div className="flex justify-between text-xs text-muted mt-1">
                     <span>0%</span>
                     <span>250%</span>
                     <span>500%</span>
                   </div>
                 </div>
-                <div className="mt-4 rounded-2xl bg-[#EAF7FB] px-4 py-4">
-                  <p className="text-sm font-bold text-[#4F747C]">${fmt(costPerProduct)} cost + {markupPct}% = ${fmt(desiredProfit)} profit</p>
-                  <p className="mt-1 text-3xl font-extrabold text-[#0E92A3]">${fmt(costPlusPrice)}</p>
+                <div className="mt-4 rounded-2xl bg-aqua px-4 py-4">
+                  <p className="text-sm font-bold text-muted">${fmt(costPerProduct)} cost + {markupPct}% = ${fmt(desiredProfit)} profit</p>
+                  <p className="mt-1 text-3xl font-extrabold text-sky-deep">${fmt(costPlusPrice)}</p>
                 </div>
               </LessonBox>
               <LessonBox>
-                <h2 className="text-xl font-extrabold text-[#2B2B2B]">When this works best</h2>
+                <h2 className="text-xl font-extrabold text-ink">When this works best</h2>
                 <div className="mt-3 grid gap-2">
                   {[
                     "You are still learning what customers will pay.",
                     "Your costs are clear and you do not want to lose money.",
                     "You want a simple starting price to test for one week.",
                   ].map((item) => (
-                    <p key={item} className="flex gap-2 rounded-2xl bg-[#F8FBFC] px-3 py-2 text-sm text-[#2B2B2B]">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-[#28A66A]" />
+                    <p key={item} className="flex gap-2 rounded-2xl bg-aqua-faint px-3 py-2 text-sm text-ink">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-success" />
                       {item}
                     </p>
                   ))}
                 </div>
-                <p className="mt-3 text-sm text-[#4F747C]">Watch out: cost-plus does not tell you whether customers think the price feels fair. Test it with real people.</p>
+                <p className="mt-3 text-sm text-muted">Watch out: cost-plus does not tell you whether customers think the price feels fair. Test it with real people.</p>
               </LessonBox>
             </div>
           )}
@@ -366,24 +367,24 @@ export default function PricingStrategyPage() {
           {strategy === "market" && (
             <div className="grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
               <LessonBox>
-                <h2 className="text-xl font-extrabold text-[#2B2B2B]">Enter competitor prices</h2>
-                <p className="mt-1 text-sm text-[#4F747C]">Use prices from similar products. They do not need to be perfect.</p>
+                <h2 className="text-xl font-extrabold text-ink">Enter competitor prices</h2>
+                <p className="mt-1 text-sm text-muted">Use prices from similar products. They do not need to be perfect.</p>
                 <div className="mt-4 flex flex-col gap-3">
                   {([
-                    { label: "Low", dot: "#28A66A", value: lowPrice, setter: setLowPrice },
-                    { label: "Average", dot: "#F0A92E", value: averagePrice, setter: setAveragePrice },
-                    { label: "High", dot: "#E1603F", value: highPrice, setter: setHighPrice },
+                    { label: "Low", dot: "#1F9D6B", value: lowPrice, setter: setLowPrice },
+                    { label: "Average", dot: "#5AC8DB", value: averagePrice, setter: setAveragePrice },
+                    { label: "High", dot: "#F46C3E", value: highPrice, setter: setHighPrice },
                   ] as const).map(({ label, dot, value, setter }) => (
                     <div
                       key={label}
-                      className={`flex items-center gap-3 rounded-2xl border bg-[#F7FCFD] px-4 py-3 ${
-                        value === "" ? "border-[#E1603F]" : "border-[#CDEBF0]"
+                      className={`flex items-center gap-3 rounded-2xl border bg-aqua-faint px-4 py-3 ${
+                        value === "" ? "border-coral" : "border-sky-soft"
                       }`}
                     >
                       <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ backgroundColor: dot }} />
-                      <span className="w-16 text-xs font-bold uppercase tracking-wider text-[#4F747C]">{label}</span>
+                      <span className="w-16 text-xs font-bold uppercase tracking-wider text-muted">{label}</span>
                       <div className="flex flex-1 items-center gap-1">
-                        <span className="text-sm font-bold text-[#4F747C]">$</span>
+                        <span className="text-sm font-bold text-muted">$</span>
                         <input
                           type="number"
                           min="0"
@@ -403,8 +404,8 @@ export default function PricingStrategyPage() {
                           onBlur={() => {
                             if (value !== "") setter(roundMoney(value));
                           }}
-                          className={`w-full rounded-xl border bg-white px-3 py-2 text-sm font-bold text-[#2B2B2B] placeholder:text-[#8CA5AB] focus:outline-none focus:ring-2 focus:ring-[#0E92A3] ${
-                            value === "" ? "border-[#E1603F]" : "border-[#9BD8E2]"
+                          className={`w-full rounded-xl border bg-white px-3 py-2 text-sm font-bold text-ink placeholder:text-muted-soft focus:outline-none focus:ring-2 focus:ring-coral ${
+                            value === "" ? "border-coral" : "border-sky-soft"
                           }`}
                         />
                       </div>
@@ -412,14 +413,14 @@ export default function PricingStrategyPage() {
                   ))}
                 </div>
                 {marketPricesOrdered && (
-                  <div className="mt-3 rounded-2xl border border-[#E1603F]/25 bg-[#FFF0E7] px-3 py-2.5">
-                    <p className="text-xs font-bold text-[#E1603F]">
+                  <div className="mt-3 rounded-2xl border border-coral/25 bg-coral-softer px-3 py-2.5">
+                    <p className="text-xs font-bold text-coral-dark">
                       These are out of order — Low should be the cheapest and High the most expensive.
                     </p>
                     <button
                       type="button"
                       onClick={sortMarketPrices}
-                      className="mt-2 rounded-lg bg-[#0E92A3] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0A7685]"
+                      className="mt-2 rounded-lg bg-coral-dark px-3 py-1.5 text-xs font-bold text-white transition hover:bg-coral-deeper"
                     >
                       Sort them low → high
                     </button>
@@ -427,31 +428,31 @@ export default function PricingStrategyPage() {
                 )}
               </LessonBox>
               <LessonBox>
-                <h2 className="text-xl font-extrabold text-[#2B2B2B]">Choose your position</h2>
+                <h2 className="text-xl font-extrabold text-ink">Choose your position</h2>
                 <div className="mt-3 grid gap-3">
                   <Metric
                     label="Budget option"
                     value={lowPrice === "" ? "Add price" : `$${fmt(lowPrice)}`}
                     helper="Good if you want customers to try you easily."
-                    accent={marketWarning(lowPrice) ? "#E1603F" : "#0E92A3"}
+                    accent={marketWarning(lowPrice) ? "#F46C3E" : "#E4551F"}
                     warning={marketWarning(lowPrice)}
                   />
                   <Metric
                     label="Average option"
                     value={averagePrice === "" ? "Add price" : `$${fmt(averagePrice)}`}
                     helper="Good if your product is similar to others."
-                    accent={marketWarning(averagePrice) ? "#E1603F" : "#F0A92E"}
+                    accent={marketWarning(averagePrice) ? "#F46C3E" : "#5AC8DB"}
                     warning={marketWarning(averagePrice)}
                   />
                   <Metric
                     label="Premium option"
                     value={highPrice === "" ? "Add price" : `$${fmt(highPrice)}`}
                     helper="Good only if your product looks or feels better."
-                    accent="#E1603F"
+                    accent="#F46C3E"
                     warning={marketWarning(highPrice)}
                   />
                 </div>
-                <p className="mt-3 text-sm text-[#4F747C]">Watch out: if a competitor is cheaper because their costs are lower, copying them may hurt your profit.</p>
+                <p className="mt-3 text-sm text-muted">Watch out: if a competitor is cheaper because their costs are lower, copying them may hurt your profit.</p>
               </LessonBox>
             </div>
           )}
@@ -459,8 +460,8 @@ export default function PricingStrategyPage() {
           {strategy === "value" && (
             <div className="grid gap-4 lg:grid-cols-[0.95fr_1.05fr]">
               <LessonBox>
-                <h2 className="text-xl font-extrabold text-[#2B2B2B]">What extra value do customers get?</h2>
-                <p className="mt-1 text-sm text-[#4F747C]">Check what makes your product worth more than a basic version.</p>
+                <h2 className="text-xl font-extrabold text-ink">What extra value do customers get?</h2>
+                <p className="mt-1 text-sm text-muted">Check what makes your product worth more than a basic version.</p>
                 <div className="mt-4 grid gap-2">
                   {[
                     ["custom", "It is custom-made for the customer."],
@@ -469,7 +470,7 @@ export default function PricingStrategyPage() {
                     ["solvesProblem", "It saves time or solves a real problem."],
                     ["giftable", "It feels special enough to give as a gift."],
                   ].map(([key, label]) => (
-                    <label key={key} className="flex items-center gap-2 rounded-2xl border border-[#D0EAF0] bg-[#F8FBFC] px-3 py-2 text-sm font-bold text-[#2B2B2B]">
+                    <label key={key} className="flex items-center gap-2 rounded-2xl border border-sky-soft bg-aqua-faint px-3 py-2 text-sm font-bold text-ink">
                       <input
                         type="checkbox"
                         checked={valueAnswers[key as keyof typeof valueAnswers]}
@@ -481,12 +482,12 @@ export default function PricingStrategyPage() {
                 </div>
               </LessonBox>
               <LessonBox>
-                <h2 className="text-xl font-extrabold text-[#2B2B2B]">Value price range</h2>
-                <div className="mt-3 rounded-2xl bg-[#EAF7FB] px-4 py-4">
-                  <p className="text-sm font-bold text-[#4F747C]">{valueScore} value signals selected</p>
-                  <p className="mt-1 text-3xl font-extrabold text-[#0E92A3]">${fmt(valueLow)} - ${fmt(valueHigh)}</p>
+                <h2 className="text-xl font-extrabold text-ink">Value price range</h2>
+                <div className="mt-3 rounded-2xl bg-aqua px-4 py-4">
+                  <p className="text-sm font-bold text-muted">{valueScore} value signals selected</p>
+                  <p className="mt-1 text-3xl font-extrabold text-sky-deep">${fmt(valueLow)} - ${fmt(valueHigh)}</p>
                 </div>
-                <p className="mt-3 text-sm font-bold text-[#4F747C]">Which price do you want to use?</p>
+                <p className="mt-3 text-sm font-bold text-muted">Which price do you want to use?</p>
                 <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Choose your value price">
                   {([
                     { key: "low", label: "Lower", price: valueLow },
@@ -500,8 +501,8 @@ export default function PricingStrategyPage() {
                       onClick={() => setValueChoice(key)}
                       className={`rounded-xl border px-3 py-2 text-center transition ${
                         valueChoice === key
-                          ? "border-[#0E92A3] bg-[#0E92A3] text-white"
-                          : "border-[#CDEBF0] bg-white text-[#2B2B2B] hover:border-[#0E92A3]"
+                          ? "border-sky bg-coral-dark text-white"
+                          : "border-sky-soft bg-white text-ink hover:border-coral"
                       }`}
                     >
                       <span className="block text-[10px] font-bold uppercase tracking-wider opacity-80">{label}</span>
@@ -509,8 +510,8 @@ export default function PricingStrategyPage() {
                     </button>
                   ))}
                 </div>
-                <p className="mt-3 text-sm text-[#4F747C]">This is not a magic answer. It is a test range. Customers need to understand the extra value before they pay more.</p>
-                <p className="mt-3 rounded-2xl bg-[#F8FBFC] px-3 py-2 text-sm text-[#2B2B2B]">
+                <p className="mt-3 text-sm text-muted">This is not a magic answer. It is a test range. Customers need to understand the extra value before they pay more.</p>
+                <p className="mt-3 rounded-2xl bg-aqua-faint px-3 py-2 text-sm text-ink">
                   Try saying: “This price works because {valueReason}.”
                 </p>
               </LessonBox>
@@ -521,8 +522,8 @@ export default function PricingStrategyPage() {
             <ChronicleButton
               text="Back to Methods"
               onClick={() => navigate("/setup/pricing-lab/strategies")}
-              hoverColor="#0E92A3"
-              customBackground="#0E92A3"
+              hoverColor="#E4551F"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="150px"
@@ -535,8 +536,8 @@ export default function PricingStrategyPage() {
                 updatePricing({ sellingPrice: roundMoney(selectedStrategyPrice) });
                 navigate("/setup/pricing-lab");
               }}
-              hoverColor="#E1603F"
-              customBackground="#0E92A3"
+              hoverColor="#F46C3E"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="170px"
@@ -545,7 +546,7 @@ export default function PricingStrategyPage() {
             />
           </div>
           {strategyPriceWarning && (
-            <p className="mt-3 rounded-2xl border border-[#E1603F]/25 bg-white px-4 py-3 text-sm font-bold text-[#E1603F]">
+            <p className="mt-3 rounded-2xl border border-coral/25 bg-white px-4 py-3 text-sm font-bold text-coral-dark">
               {strategyPriceWarning}
             </p>
           )}

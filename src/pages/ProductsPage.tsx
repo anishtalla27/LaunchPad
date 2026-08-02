@@ -31,9 +31,9 @@ function fmtDate(value: string): string {
 }
 
 function statusClasses(status: ReturnType<typeof getSavedProductStatus>): string {
-  if (status === "Profitable") return "bg-[#28A66A] text-white";
-  if (status === "Needs work") return "bg-[#E1603F] text-white";
-  return "bg-[#F0A92E] text-white";
+  if (status === "Profitable") return "bg-success text-white";
+  if (status === "Needs work") return "bg-coral text-white";
+  return "bg-sky text-white";
 }
 
 function ProductCard({
@@ -54,38 +54,38 @@ function ProductCard({
   const canViewResults = product.summary.sellingPrice > 0 && Number(product.pricing.unitsPerMonth) > 0;
 
   return (
-    <article className="rounded-2xl border border-[#D0EAF0] bg-white px-5 py-5 shadow-sm">
+    <article className="rounded-2xl border border-sky-soft bg-white px-5 py-5 shadow-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-extrabold leading-tight text-[#2B2B2B]">
+            <h2 className="text-xl font-extrabold leading-tight text-ink">
               {product.productInfo.productName || "Untitled product"}
             </h2>
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${statusClasses(status)}`}>
               {status}
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#4F747C]">{description}</p>
-          <p className="mt-2 text-xs font-semibold text-[#71939B]">Last updated {fmtDate(product.updatedAt)}</p>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>
+          <p className="mt-2 text-xs font-semibold text-muted-soft">Last updated {fmtDate(product.updatedAt)}</p>
         </div>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-4">
-        <div className="rounded-xl bg-[#EAF7FB] px-3 py-3">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0E92A3]">Price</p>
-          <p className="mt-1 text-lg font-extrabold text-[#2B2B2B]">{money(product.summary.sellingPrice)}</p>
+        <div className="rounded-xl bg-aqua px-3 py-3">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-sky-deep">Price</p>
+          <p className="mt-1 text-lg font-extrabold text-ink">{money(product.summary.sellingPrice)}</p>
         </div>
         <div className="rounded-xl bg-[#F3F8F4] px-3 py-3">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#24784F]">Profit/unit</p>
-          <p className="mt-1 text-lg font-extrabold text-[#2B2B2B]">{money(product.summary.profitPerUnit)}</p>
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-success">Profit/unit</p>
+          <p className="mt-1 text-lg font-extrabold text-ink">{money(product.summary.profitPerUnit)}</p>
         </div>
-        <div className="rounded-xl bg-[#FFF5E8] px-3 py-3">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9A5A12]">Monthly profit</p>
-          <p className="mt-1 text-lg font-extrabold text-[#2B2B2B]">{money(product.summary.monthlyProfit)}</p>
+        <div className="rounded-xl bg-coral-softer px-3 py-3">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-sky-ink">Monthly profit</p>
+          <p className="mt-1 text-lg font-extrabold text-ink">{money(product.summary.monthlyProfit)}</p>
         </div>
-        <div className="rounded-xl bg-[#F8FBFC] px-3 py-3">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#4F747C]">Break-even</p>
-          <p className="mt-1 text-lg font-extrabold text-[#2B2B2B]">
+        <div className="rounded-xl bg-aqua-faint px-3 py-3">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">Break-even</p>
+          <p className="mt-1 text-lg font-extrabold text-ink">
             {product.summary.breakEvenUnits === null ? "Not yet" : unitsText(product.summary.breakEvenUnits)}
           </p>
         </div>
@@ -95,7 +95,7 @@ function ProductCard({
         <button
           type="button"
           onClick={() => onOpen(product)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0E92A3] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0A7685]"
+          className="inline-flex items-center gap-2 rounded-xl bg-coral-dark px-4 py-2 text-sm font-bold text-white transition hover:bg-coral-deeper"
         >
           <Edit3 className="h-4 w-4" />
           Open / Edit
@@ -103,7 +103,7 @@ function ProductCard({
         <button
           type="button"
           onClick={() => onDuplicate(product.id)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#E1603F] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#C94E32]"
+          className="inline-flex items-center gap-2 rounded-xl bg-coral px-4 py-2 text-sm font-bold text-white transition hover:bg-coral-deeper"
         >
           <Copy className="h-4 w-4" />
           Duplicate
@@ -111,7 +111,7 @@ function ProductCard({
         <button
           type="button"
           onClick={() => onDelete(product.id)}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#D84A40] px-4 py-2 text-sm font-bold text-white transition hover:bg-red-600"
+          className="inline-flex items-center gap-2 rounded-xl bg-danger px-4 py-2 text-sm font-bold text-white transition hover:bg-red-600"
         >
           <Trash2 className="h-4 w-4" />
           Delete
@@ -120,7 +120,7 @@ function ProductCard({
           <button
             type="button"
             onClick={() => onResults(product)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#F0A92E] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#D99119]"
+            className="inline-flex items-center gap-2 rounded-xl bg-sky px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0F5566]"
           >
             <Eye className="h-4 w-4" />
             View Results
@@ -184,13 +184,13 @@ export default function ProductsPage() {
   return (
     <div
       className="min-h-screen priceit-fade-in"
-      style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 28%, #eef8fa 58%, #ffe2d0 100%)" }}
+      style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}
     >
-      <header className="sticky top-0 z-20 flex items-center border-b border-[#D0EAF0] bg-white px-4 py-4 shadow-sm">
+      <header className="sticky top-0 z-20 flex items-center border-b border-sky-soft bg-white px-4 py-4 shadow-sm">
         <button
           type="button"
           onClick={handleBack}
-          className="min-w-[86px] rounded-xl bg-[#0E92A3] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#E1603F]"
+          className="min-w-[86px] rounded-xl bg-coral-dark px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-coral"
         >
           Back
         </button>
@@ -200,25 +200,25 @@ export default function ProductsPage() {
         <button
           type="button"
           onClick={handleAddAnother}
-          className="inline-flex min-w-[86px] items-center justify-end gap-1 rounded-xl bg-[#E1603F] px-3 py-2 text-sm font-bold text-white transition hover:bg-[#C94E32]"
+          className="inline-flex min-w-[86px] items-center justify-end gap-1 rounded-xl bg-coral px-3 py-2 text-sm font-bold text-white transition hover:bg-coral-deeper"
         >
           <Plus className="h-4 w-4" />
           Add
         </button>
       </header>
 
-      <main className="px-4 py-6">
+      <main id="main-content" className="px-4 py-6">
         <div className="mx-auto w-full max-w-5xl">
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#0E92A3]">My Business</p>
-              <h1 className="mt-1 text-3xl font-extrabold leading-tight text-[#2B2B2B]">My Products</h1>
-              <p className="mt-1 text-sm font-semibold text-[#4F747C]">{productCountLabel}</p>
+              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-deep">My Business</p>
+              <h1 className="mt-1 text-3xl font-extrabold leading-tight text-ink">My Products</h1>
+              <p className="mt-1 text-sm font-semibold text-muted">{productCountLabel}</p>
             </div>
             <button
               type="button"
               onClick={handleAddAnother}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0E92A3] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#E1603F]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-coral-dark px-4 py-2.5 text-sm font-bold text-white transition hover:bg-coral"
             >
               <PackagePlus className="h-4 w-4" />
               Add Another Product
@@ -226,18 +226,18 @@ export default function ProductsPage() {
           </div>
 
           {products.length === 0 ? (
-            <section className="rounded-3xl border-2 border-dashed border-[#CFE8EE] bg-white px-5 py-12 text-center shadow-sm">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF7FB] text-[#0E92A3]">
+            <section className="rounded-3xl border-2 border-dashed border-sky-soft bg-white px-5 py-12 text-center shadow-sm">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-aqua text-sky-deep">
                 <PackagePlus className="h-7 w-7" />
               </div>
-              <h2 className="mt-4 text-xl font-extrabold text-[#2B2B2B]">You have not saved any products yet.</h2>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#4F747C]">
+              <h2 className="mt-4 text-xl font-extrabold text-ink">You have not saved any products yet.</h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
                 Create your first product to start building your business.
               </p>
               <button
                 type="button"
                 onClick={() => navigate(hasMeaningfulProductData(state) ? "/results" : "/create")}
-                className="mt-5 rounded-xl bg-[#0E92A3] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#E1603F]"
+                className="mt-5 rounded-xl bg-coral-dark px-5 py-2.5 text-sm font-bold text-white transition hover:bg-coral"
               >
                 Create Product
               </button>

@@ -63,7 +63,7 @@ export function getAIErrorMessage(error: unknown) {
     case "AUTH_FAILED":
       return "The AI assistant couldn't authenticate. Please try again later.";
     case "RATE_LIMITED":
-      return "The AI assistant has reached its request limit. Please wait a minute and try again.";
+      return "You’ve used the AI helper a lot. Your answer is still here—take a short break, then try again.";
     case "MODEL_UNAVAILABLE":
       return "The AI model is currently unavailable. Please try again shortly.";
     case "SERVICE_UNAVAILABLE":

@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { createClient } from "@supabase/supabase-js";
 
 export const config = {
   api: {
@@ -22,14 +23,45 @@ interface Message {
   name?: string;
 }
 
-function sendError(res: VercelResponse, status: number, code: string) {
-  res.status(status).json({ error: { code } });
+function sendError(res: VercelResponse, status: number, code: string, details?: Record<string, unknown>) {
+  res.status(status).json({ error: { code, ...details } });
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
     return sendError(res, 405, "METHOD_NOT_ALLOWED");
   }
+
+  const authorization = req.headers.authorization;
+  const accessToken = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!accessToken) return sendError(res, 401, "AUTH_FAILED");
+  if (!supabaseUrl || !supabaseKey) return sendError(res, 503, "SERVICE_UNAVAILABLE");
+
+  const authClient = createClient(supabaseUrl, supabaseKey, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await authClient.auth.getUser(accessToken);
+  if (userError || !userData.user) return sendError(res, 401, "AUTH_FAILED");
+
+  const { data: quotaData, error: quotaError } = await authClient.rpc("consume_ai_rate_limit");
+  if (quotaError || !quotaData || typeof quotaData !== "object") {
+    return sendError(res, 503, "SERVICE_UNAVAILABLE");
+  }
+  const quota = quotaData as { allowed?: boolean; limit?: number; remaining?: number; reset_at?: string; window?: string };
+  if (!quota.allowed) {
+    const resetMs = quota.reset_at ? new Date(quota.reset_at).getTime() : Date.now() + 60_000;
+    const retryAfter = Math.max(1, Math.ceil((resetMs - Date.now()) / 1000));
+    res.setHeader("Retry-After", String(retryAfter));
+    res.setHeader("X-RateLimit-Limit", String(quota.limit ?? 20));
+    res.setHeader("X-RateLimit-Remaining", "0");
+    res.setHeader("X-RateLimit-Reset", String(Math.ceil(resetMs / 1000)));
+    return sendError(res, 429, "RATE_LIMITED", { retryAfter, resetAt: quota.reset_at, window: quota.window });
+  }
+  res.setHeader("X-RateLimit-Limit", String(quota.limit ?? 20));
+  res.setHeader("X-RateLimit-Remaining", String(quota.remaining ?? 0));
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
@@ -43,7 +75,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const messages = body.messages as Message[];
-  const model = typeof body.model === "string" && body.model.trim() ? body.model.trim() : DEFAULT_MODEL;
+  // The server owns the model choice so callers cannot use this proxy to select
+  // an unexpectedly expensive OpenRouter model.
+  const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
   const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
   const maxTokens = typeof body.max_tokens === "number"
     ? Math.min(body.max_tokens, MAX_TOKENS_CAP)

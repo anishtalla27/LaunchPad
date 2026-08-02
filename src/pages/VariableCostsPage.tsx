@@ -56,13 +56,13 @@ function Tip({ text }: { text: string }) {
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-full bg-[#0E92A3] text-[9px] font-bold text-white hover:bg-[#E1603F] transition-colors"
+        className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-full bg-coral-dark text-[9px] font-bold text-white hover:bg-coral transition-colors"
         aria-label="Help"
       >
         ?
       </button>
       {open && (
-        <span className="absolute left-6 top-1/2 z-30 w-56 -translate-y-1/2 rounded-xl border border-[#9BD8E2] bg-white px-3 py-2 text-[11px] font-medium text-[#2B2B2B] shadow-lg leading-relaxed normal-case tracking-normal">
+        <span className="absolute left-6 top-1/2 z-30 w-56 -translate-y-1/2 rounded-xl border border-sky-soft bg-white px-3 py-2 text-[11px] font-medium text-ink shadow-lg leading-relaxed normal-case tracking-normal">
           {text}
         </span>
       )}
@@ -143,7 +143,7 @@ function NumInput({
   return (
     <div className="relative">
       {prefix && (
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5C7F87] font-semibold select-none pointer-events-none text-sm">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted font-semibold select-none pointer-events-none text-sm">
           {prefix}
         </span>
       )}
@@ -164,7 +164,7 @@ function NumInput({
         placeholder={placeholder ?? "0"}
         style={{
           ...(prefix ? { paddingLeft: "1.75rem" } : {}),
-          ...(invalid ? { borderColor: "#E1603F", background: "#FFF0E7" } : {}),
+          ...(invalid ? { borderColor: "#F46C3E", background: "#FFF3ED" } : {}),
         }}
       />
       {showStepper && (
@@ -185,7 +185,7 @@ function NumInput({
                 applyStep(-stepAmount);
               }
             }}
-            className="h-8 w-8 rounded-lg bg-[#0E92A3] text-white text-base font-extrabold hover:bg-[#E1603F] transition-colors"
+            className="h-8 w-8 rounded-lg bg-coral-dark text-white text-base font-extrabold hover:bg-coral transition-colors"
             aria-label={`Decrease value by ${stepAmount}`}
           >
             −
@@ -206,7 +206,7 @@ function NumInput({
                 applyStep(stepAmount);
               }
             }}
-            className="h-8 w-8 rounded-lg bg-[#0E92A3] text-white text-base font-extrabold hover:bg-[#E1603F] transition-colors"
+            className="h-8 w-8 rounded-lg bg-coral-dark text-white text-base font-extrabold hover:bg-coral transition-colors"
             aria-label={`Increase value by ${stepAmount}`}
           >
             +
@@ -220,7 +220,7 @@ function NumInput({
 // ─── card shell (bauhaus gradient border + mouse tracking) ────────────────────
 
 function CardShell({
-  accentColor = "#0E92A3",
+  accentColor = "#E4551F",
   compact = false,
   children,
 }: {
@@ -281,19 +281,19 @@ function CompactCard({
         <div className="min-w-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xl select-none leading-none">{categoryEmoji(item.category)}</span>
-            <p className={`font-bold text-sm leading-tight truncate ${item.name ? "text-[#2B2B2B]" : "text-[#8CA5AB]"}`}>
+            <p className={`font-bold text-sm leading-tight truncate ${item.name ? "text-ink" : "text-muted-soft"}`}>
               {item.name || "Unnamed input"}
             </p>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-            <span className="px-2 py-0.5 rounded-full bg-[#0E92A3] text-white">{item.category}</span>
+            <span className="px-2 py-0.5 rounded-full bg-coral-dark text-white">{item.category}</span>
             {item.unitsPerProduct !== "" && (
-              <span className="px-2 py-0.5 rounded-full bg-[#E1603F] text-white">
+              <span className="px-2 py-0.5 rounded-full bg-coral text-white">
                 {item.unitsPerProduct} used/product
               </span>
             )}
             {item.unitsPerPack !== "" && (
-              <span className="px-2 py-0.5 rounded-full bg-[#F0A92E] text-white">
+              <span className="px-2 py-0.5 rounded-full bg-sky text-white">
                 {item.unitsPerPack} per pack
               </span>
             )}
@@ -301,24 +301,24 @@ function CompactCard({
         </div>
 
         <div className="shrink-0 text-left sm:text-right">
-          <p className="font-extrabold text-[#E1603F] text-base leading-tight">
+          <p className="font-extrabold text-coral-dark text-base leading-tight">
             {cpp > 0 ? `$${cpp.toFixed(2)}` : "—"}
           </p>
-          <p className="text-[10px] text-[#71939B] font-semibold">cost per product</p>
+          <p className="text-[10px] text-muted-soft font-semibold">cost per product</p>
         </div>
 
         <div className="shrink-0 flex items-center gap-2">
           <button
             type="button"
             onClick={onEdit}
-            className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold bg-[#0E92A3] text-white hover:bg-[#E1603F] transition-colors"
+            className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold bg-coral-dark text-white hover:bg-coral transition-colors"
           >
             Edit
           </button>
           <button
             type="button"
             onClick={onDelete}
-            className="min-h-10 flex items-center justify-center rounded-lg bg-[#E1603F] text-white hover:bg-[#C94E32] transition-colors text-xs font-bold px-3"
+            className="min-h-10 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
             aria-label="Delete"
           >
             Delete
@@ -337,9 +337,9 @@ function SectionTitle({
   hint: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#D9EEF2] bg-[#F8FCFD] px-3 py-1.5 mb-2">
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#4F747C]">{title}</p>
-      <p className="text-[11px] text-[#6C8991]">{hint}</p>
+    <div className="rounded-xl border border-[#CDEEF4] bg-aqua-faint px-3 py-1.5 mb-2">
+      <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">{title}</p>
+      <p className="text-[11px] text-muted">{hint}</p>
     </div>
   );
 }
@@ -383,7 +383,7 @@ function EditCard({
   };
 
   return (
-    <CardShell accentColor={cpp > 0 ? "#E1603F" : "#0E92A3"}>
+    <CardShell accentColor={cpp > 0 ? "#F46C3E" : "#E4551F"}>
       <SectionTitle
         title="What This Item Is"
         hint="Name the input and choose a category."
@@ -400,10 +400,10 @@ function EditCard({
             onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
             placeholder="e.g. Batteries, Fabric, Flour"
             autoFocus
-            style={nameError ? { borderColor: "#E1603F", background: "#FFF0E7" } : undefined}
+            style={nameError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
           />
           {nameError && (
-            <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+            <p className="mt-1 text-xs font-semibold text-coral-dark">
               Add a name so you can track this input.
             </p>
           )}
@@ -432,7 +432,7 @@ function EditCard({
         <button
           type="button"
           onClick={onDelete}
-          className="sm:mb-[1px] min-h-10 shrink-0 flex items-center justify-center rounded-lg bg-[#E1603F] text-white hover:bg-[#C94E32] transition-colors text-xs font-bold px-3"
+          className="sm:mb-[1px] min-h-10 shrink-0 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
           aria-label="Delete"
         >
           Delete
@@ -465,7 +465,7 @@ function EditCard({
             invalid={priceError}
           />
           {priceError && (
-            <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+            <p className="mt-1 text-xs font-semibold text-coral-dark">
               Enter a pack price bigger than $0.00.
             </p>
           )}
@@ -487,7 +487,7 @@ function EditCard({
             invalid={perPackError}
           />
           {perPackError && (
-            <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+            <p className="mt-1 text-xs font-semibold text-coral-dark">
               Enter how many units are in one pack.
             </p>
           )}
@@ -511,7 +511,7 @@ function EditCard({
             invalid={unitsPerProductError}
           />
           {unitsPerProductError && (
-            <p className="mt-1 text-xs font-semibold text-[#E1603F]">
+            <p className="mt-1 text-xs font-semibold text-coral-dark">
               Enter how many units you use per product.
             </p>
           )}
@@ -521,41 +521,41 @@ function EditCard({
       <div
         className={`rounded-xl px-3 py-2.5 mb-2.5 transition-colors ${
           cpp > 0
-            ? "bg-[#FFEDE3] border border-[#E1603F]/25"
-            : "bg-[#F8FBFC] border border-[#CDEBF0]"
+            ? "bg-coral-soft border border-coral/25"
+            : "bg-aqua-faint border border-sky-soft"
         }`}
       >
         {cpp > 0 ? (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-            <p className="text-xs text-[#E1603F] font-semibold">
+            <p className="text-xs text-coral-dark font-semibold">
               (${Number(item.pricePerPack).toFixed(2)} ÷ {item.unitsPerPack}) × {item.unitsPerProduct}
             </p>
-            <p className="text-base sm:text-lg font-extrabold text-[#E1603F]">
+            <p className="text-base sm:text-lg font-extrabold text-coral-dark">
               ${cpp.toFixed(2)} per product
             </p>
           </div>
         ) : (
-          <p className="text-xs text-[#8CA5AB] font-semibold text-center">
+          <p className="text-xs text-muted-soft font-semibold text-center">
             Fill all three pack math fields to see the cost per product.
           </p>
         )}
       </div>
 
-      <div className="pt-2 border-t border-[#CDEBF0] flex items-center justify-between">
-        <span className="text-xs font-semibold text-[#71939B]">
+      <div className="pt-2 border-t border-sky-soft flex items-center justify-between">
+        <span className="text-xs font-semibold text-muted-soft">
           {categoryEmoji(item.category)} {item.category}
         </span>
         <button
           type="button"
           onClick={handleDone}
           disabled={!rowComplete}
-          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-[#0E92A3] text-white hover:bg-[#0A7685] transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#0E92A3]"
+          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-coral-dark text-white hover:bg-coral-deeper transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-coral-dark"
         >
           ✓ Done
         </button>
       </div>
       {!rowComplete && (
-        <p className="mt-2 text-xs font-semibold text-[#E1603F]">
+        <p className="mt-2 text-xs font-semibold text-coral-dark">
           Add a name and fill all three pack-math fields with numbers above 0 before finishing this input.
         </p>
       )}
@@ -624,12 +624,12 @@ export default function VariableCostsPage() {
   const canProceed = variableCosts.every(isRowComplete);
 
   return (
-    <div className="priceit-cost-page min-h-screen flex flex-col priceit-fade-in" style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 30%, #fff0e8 65%, #ffd6bc 100%)" }}>
+    <div className="priceit-cost-page min-h-screen flex flex-col priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-[#CDEBF0] bg-white sticky top-0 z-20">
+      <header className="flex items-center justify-between px-6 py-4 border-b border-sky-soft bg-white sticky top-0 z-20">
         <button
           onClick={() => navigate("/setup/costs")}
-          className="min-h-11 rounded-xl bg-[#0E92A3] px-4 flex items-center gap-2 text-white font-semibold text-sm hover:bg-[#E1603F] transition-colors"
+          className="min-h-11 rounded-xl bg-coral-dark px-4 flex items-center gap-2 text-white font-semibold text-sm hover:bg-coral transition-colors"
         >
           Back
         </button>
@@ -637,16 +637,16 @@ export default function VariableCostsPage() {
         <div className="w-16" />
       </header>
 
-      <main className="flex-1 flex flex-col items-center px-4 py-4 sm:py-5">
+      <main id="main-content" className="flex-1 flex flex-col items-center px-4 py-4 sm:py-5">
         <div className="priceit-cost-inner w-full max-w-lg">
           <ProgressSteps currentStep={3} mode={mode} />
 
           <div className="mb-4 text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#2B2B2B]">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
               {mode === "improve" ? "Review what goes into each product or session" : "What goes into each product or session?"}
               <HelpTooltip term="Variable costs" />
             </h1>
-            <p className="mt-1 text-[#5C7F87] text-sm">
+            <p className="mt-1 text-muted text-sm">
               {mode === "improve"
                 ? "Enter today's inputs so LaunchPad can spot where changes may help."
                 : "Add every material, ingredient, or supply you use per product or service session. Pure service businesses (tutoring, consulting, etc.) with no per-session costs can skip this step."}
@@ -656,18 +656,18 @@ export default function VariableCostsPage() {
           {/* Item cards */}
           <div className={`flex flex-col gap-2.5 rounded-2xl ${assistantHighlight ? "priceit-agent-highlight p-1" : ""}`}>
             {variableCosts.length === 0 && (
-              <div className="rounded-2xl border-2 border-dashed border-[#AEDBE3] bg-white py-8 px-5 text-center flex flex-col items-center gap-3">
+              <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-white py-8 px-5 text-center flex flex-col items-center gap-3">
                 <p className="text-3xl">🧩</p>
                 <div>
-                  <p className="text-[#5C7F87] font-semibold text-sm">No variable costs added yet.</p>
-                  <p className="text-[#8CA5AB] text-xs mt-0.5">
+                  <p className="text-muted font-semibold text-sm">No variable costs added yet.</p>
+                  <p className="text-muted-soft text-xs mt-0.5">
                     Add materials or supplies per product — or skip if you're a service business with no per-session costs.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => navigate("/setup/pricing")}
-                  className="mt-1 rounded-xl bg-[#0E92A3] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#E1603F] transition-colors"
+                  className="mt-1 rounded-xl bg-coral-dark px-5 py-2.5 text-sm font-bold text-white hover:bg-coral transition-colors"
                 >
                   I have no variable costs — skip this step →
                 </button>
@@ -697,8 +697,8 @@ export default function VariableCostsPage() {
               <ChronicleButton
                 text="+ Add Input"
                 onClick={handleAdd}
-                hoverColor="#E1603F"
-                customBackground="#0E92A3"
+                hoverColor="#F46C3E"
+                customBackground="#E4551F"
                 customForeground="#ffffff"
                 hoverForeground="#ffffff"
                 width="100%"
@@ -709,18 +709,18 @@ export default function VariableCostsPage() {
 
           {/* Running total */}
           {variableCosts.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-white border border-[#CDEBF0] px-4 py-3 flex items-center justify-between shadow-sm">
+            <div className="mt-3 rounded-2xl bg-white border border-sky-soft px-4 py-3 flex items-center justify-between shadow-sm">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-[#5C7F87]">
+                <p className="text-xs font-bold uppercase tracking-widest text-muted">
                   Total Variable Cost
                 </p>
-                <p className="text-xs text-[#8CA5AB] mt-0.5">
+                <p className="text-xs text-muted-soft mt-0.5">
                   Cost of materials per product made
                 </p>
               </div>
-              <p className="text-2xl font-extrabold text-[#E1603F]">
+              <p className="text-2xl font-extrabold text-coral-dark">
                 ${total.toFixed(2)}
-                <span className="text-sm font-bold text-[#71939B]">/product</span>
+                <span className="text-sm font-bold text-muted-soft">/product</span>
               </p>
             </div>
           )}
@@ -730,8 +730,8 @@ export default function VariableCostsPage() {
             <ChronicleButton
               text="Back"
               onClick={() => navigate("/setup/costs")}
-              hoverColor="#0E92A3"
-              customBackground="#0E92A3"
+              hoverColor="#E4551F"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="140px"
@@ -740,8 +740,8 @@ export default function VariableCostsPage() {
             <ChronicleButton
               text="Next"
               onClick={() => { if (canProceed) navigate("/setup/pricing"); }}
-              hoverColor="#E1603F"
-              customBackground="#0E92A3"
+              hoverColor="#F46C3E"
+              customBackground="#E4551F"
               customForeground="#ffffff"
               hoverForeground="#ffffff"
               width="160px"

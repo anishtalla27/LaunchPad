@@ -9,8 +9,11 @@ import PricingLabPage from "@/pages/PricingLabPage";
 import PricingStrategiesPage from "@/pages/PricingStrategiesPage";
 import PricingStrategyPage from "@/pages/PricingStrategyPage";
 import ResultsPage from "@/pages/ResultsPage";
-import TrackerPage from "@/pages/TrackerPage";
 import ProductsPage from "@/pages/ProductsPage";
+import NotFoundPage from "@/pages/NotFoundPage";
+import TrackerAccessGate from "@/components/TrackerAccessGate";
+import AuthCallbackPage from "@/pages/AuthCallbackPage";
+import SettingsPage from "@/pages/SettingsPage";
 import { AppStateProvider, useAppState } from "@/context/AppStateContext";
 import { TrackerProvider } from "@/context/TrackerContext";
 import type { JourneyMode } from "@/context/AppStateContext";
@@ -39,6 +42,7 @@ function App() {
           <TrackerProvider>
             <PersistenceBridge />
             <BrowserRouter>
+              <a href="#main-content" className="skip-link">Skip to main content</a>
               <Routes>
                 <Route path="/" element={<DemoBackgroundPaths />} />
                 <Route path="/create" element={<JourneyEntry mode="create" />} />
@@ -55,9 +59,12 @@ function App() {
                 <Route path="/setup/pricing-lab/:strategy" element={<PricingStrategyPage />} />
                 <Route path="/pricing-lab/:strategy" element={<PricingStrategyPage />} />
                 <Route path="/results" element={<ResultsPage />} />
-                <Route path="/tracker" element={<TrackerPage />} />
+                <Route path="/tracker" element={<TrackerAccessGate />} />
+                <Route path="/auth/callback" element={<AuthCallbackPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/products" element={<ProductsPage />} />
                 <Route path="/my-products" element={<ProductsPage />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
               <SetupFlowAssistant />
             </BrowserRouter>

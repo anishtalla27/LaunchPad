@@ -1,5 +1,32 @@
 # LaunchPad Supabase persistence
 
+## Optional accounts
+
+LaunchPad starts every configured browser with an anonymous Supabase session. A user can keep that guest identity and continue locally, or create a permanent account when opening **Track My Business**. Email/password signup requires email confirmation; Google uses Supabase OAuth. Existing-account sign-in imports guest products and tracker records with remapped IDs so neither data set is overwritten.
+
+In the Supabase dashboard:
+
+1. Keep Anonymous Sign-Ins enabled.
+2. Enable Email and require email confirmation.
+3. Enable Google and add the Google OAuth client ID/secret.
+4. Add `https://YOUR_DOMAIN/auth/callback` plus local and Vercel preview callback URLs to the allowed redirect URLs.
+5. Apply both migrations, including `202608010001_ai_rate_limits.sql`.
+
+The browser cache is partitioned by Supabase user ID. Legacy unscoped keys are copied once into the first anonymous identity’s namespace for backward compatibility.
+
+## AI quota
+
+`/api/ai` requires the current Supabase JWT, including for anonymous users. The `consume_ai_rate_limit()` database function atomically permits 20 calls per rolling 10 minutes and 150 calls per rolling 24 hours. The backing `ai_rate_limits` table has RLS enabled and no direct grants; authenticated callers can execute only the quota function.
+
+Add these server-side Vercel variables in addition to the browser variables:
+
+```text
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+```
+
+The publishable key is safe in both environments. Never use or expose a service-role key for this flow.
+
 ## Existing browser persistence
 
 Before this integration, LaunchPad used these localStorage records:

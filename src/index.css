@@ -3,45 +3,63 @@
 @tailwind utilities;
 
 :root {
-  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui,
+    -apple-system, "Segoe UI", Roboto, sans-serif;
   color: #2b2b2b;
-  background-color: #f7f9fa;
-  --priceit-teal: #0E92A3;
-  --priceit-orange: #E1603F;
-  --priceit-bg: #F8FBFC;
-  --priceit-text: #2B2B2B;
+  background-color: #ffffff;
 
-  --bauhaus-card-bg: #f0f4fb;
-  --bauhaus-card-separator: #d3dce8;
-  --bauhaus-card-accent: #246EB4;
-  --bauhaus-card-radius: 2em;
+  /* ── Brand tokens (new system — see DESIGN.md) ── */
+  --ink: #2b2b2b;
+  --navy: #2f3045;
+  --coral: #f46c3e;
+  --coral-dark: #e4551f;
+  --coral-deeper: #c6440f;
+  --sky: #5ac8db;
+  --sky-deep: #17758a;
+  --aqua: #e4f5f6;
+  --muted: #5b6472;
+  --line: #e3ebec;
+  --success: #1f9d6b;
+  --danger: #d84a40;
+
+  /* Back-compat aliases (old names remapped to new roles) */
+  --priceit-teal: #f46c3e;
+  --priceit-orange: #f46c3e;
+  --priceit-bg: #ffffff;
+  --priceit-text: #2b2b2b;
+
+  /* Field/bauhaus card tokens */
+  --bauhaus-card-bg: #ffffff;
+  --bauhaus-card-separator: #e3ebec;
+  --bauhaus-card-accent: #f46c3e;
+  --bauhaus-card-radius: 1.6em;
   --bauhaus-card-border-width: 2px;
   --bauhaus-card-inscription-top: #3b4252;
-  --bauhaus-card-inscription-main: #111014;
-  --bauhaus-card-inscription-sub: #5e6473;
-  --bauhaus-card-inscription-progress-label: #454f55;
-  --bauhaus-card-inscription-progress-value: #1c2541;
-  --bauhaus-card-progress-bar-bg: #e5e7eb;
-  --bauhaus-chronicle-bg: #151419;
+  --bauhaus-card-inscription-main: #2b2b2b;
+  --bauhaus-card-inscription-sub: #5b6472;
+  --bauhaus-card-inscription-progress-label: #5b6472;
+  --bauhaus-card-inscription-progress-value: #2f3045;
+  --bauhaus-card-progress-bar-bg: #e4f5f6;
+  --bauhaus-chronicle-bg: #e4551f;
   --bauhaus-chronicle-fg: #fff;
   --bauhaus-chronicle-hover-fg: #fff;
 }
 
 .dark {
-  --background: #252533;
-  --bauhaus-card-bg: #151419;
-  --bauhaus-card-separator: #2F2B2A;
-  --bauhaus-card-accent: #246EB4;
-  --bauhaus-card-radius: 2em;
+  --background: #25263a;
+  --bauhaus-card-bg: #2f3045;
+  --bauhaus-card-separator: #3c3d55;
+  --bauhaus-card-accent: #f46c3e;
+  --bauhaus-card-radius: 1.6em;
   --bauhaus-card-border-width: 2px;
-  --bauhaus-card-inscription-top: #C6D5E4;
-  --bauhaus-card-inscription-main: #f0f0f1;
-  --bauhaus-card-inscription-sub: #8593AA;
-  --bauhaus-card-inscription-progress-label: #C1CBD6;
-  --bauhaus-card-inscription-progress-value: #ECF0F7;
-  --bauhaus-card-progress-bar-bg: #363636;
-  --bauhaus-chronicle-bg: #fff;
-  --bauhaus-chronicle-fg: #151419;
+  --bauhaus-card-inscription-top: #cdeef4;
+  --bauhaus-card-inscription-main: #f4f5f8;
+  --bauhaus-card-inscription-sub: #9aa3b5;
+  --bauhaus-card-inscription-progress-label: #c1cbd6;
+  --bauhaus-card-inscription-progress-value: #eef2f9;
+  --bauhaus-card-progress-bar-bg: #3c3d55;
+  --bauhaus-chronicle-bg: #f46c3e;
+  --bauhaus-chronicle-fg: #fff;
   --bauhaus-chronicle-hover-fg: #fff;
 }
 
@@ -60,9 +78,55 @@ body,
 body {
   margin: 0;
   color: #2b2b2b;
-  background-color: #f7f9fa;
+  background-color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
+/* Rounded, friendly display type for headings — zero JSX churn */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  letter-spacing: -0.005em;
+}
+
+h1 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Global, unobtrusive focus ring (components may override) */
+:focus-visible {
+  outline: 3px solid rgba(244, 108, 62, 0.35);
+  outline-offset: 2px;
+}
+
+/* Accessibility: skip link */
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  border-radius: 0.9rem;
+  background: #2f3045;
+  color: #ffffff;
+  padding: 0.7rem 1.1rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  box-shadow: 0 12px 26px rgba(47, 48, 69, 0.28);
+  transition: top 0.18s ease;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* ── Motion ── */
 @keyframes priceitFadeIn {
   from {
     opacity: 0;
@@ -87,31 +151,36 @@ body {
 
 @keyframes priceitPulseHighlight {
   0% {
-    box-shadow: 0 0 0 0 rgba(14, 146, 163, 0.22);
-    border-color: rgba(14, 146, 163, 0.65);
+    box-shadow: 0 0 0 0 rgba(244, 108, 62, 0.24);
+    border-color: rgba(244, 108, 62, 0.7);
   }
   100% {
-    box-shadow: 0 0 0 12px rgba(14, 146, 163, 0);
-    border-color: rgba(14, 146, 163, 0.18);
+    box-shadow: 0 0 0 12px rgba(244, 108, 62, 0);
+    border-color: rgba(244, 108, 62, 0.18);
   }
 }
 
 .priceit-fade-in {
-  animation: priceitFadeIn 220ms ease-out;
+  animation: priceitFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .priceit-row-enter {
-  animation: priceitRowEnter 260ms ease-out;
+  animation: priceitRowEnter 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .priceit-agent-highlight {
-  border: 2px solid rgba(14, 146, 163, 0.55) !important;
+  border: 2px solid rgba(244, 108, 62, 0.55) !important;
   animation: priceitPulseHighlight 900ms ease-out;
 }
 
 @keyframes priceitBtnReady {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(14, 146, 163, 0); }
-  50%       { box-shadow: 0 0 0 6px rgba(14, 146, 163, 0.14); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(244, 108, 62, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(244, 108, 62, 0.16);
+  }
 }
 
 .priceit-btn-ready {
@@ -119,12 +188,42 @@ body {
   border-radius: 12px;
 }
 
+/* Loading skeleton */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #eef4f5;
+  border-radius: 0.9rem;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ── Feature CTA card ── */
 .priceit-feature-cta {
   position: relative;
-  border: 1px solid #8DD7E2 !important;
-  box-shadow:
-    0 12px 28px rgba(31, 44, 50, 0.13),
+  border: 1px solid #a9e2ec !important;
+  box-shadow: 0 12px 28px rgba(47, 48, 69, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .priceit-feature-cta::before {
@@ -133,7 +232,11 @@ body {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(135deg, rgba(14, 146, 163, 0.12), rgba(225, 96, 63, 0.08));
+  background: linear-gradient(
+    135deg,
+    rgba(90, 200, 219, 0.14),
+    rgba(244, 108, 62, 0.08)
+  );
 }
 
 .priceit-feature-cta > * {
@@ -143,13 +246,17 @@ body {
 
 .priceit-feature-cta:hover {
   transform: translateY(-3px);
-  box-shadow:
-    0 14px 30px rgba(31, 44, 50, 0.14),
+  border-color: #5ac8db !important;
+  box-shadow: 0 18px 40px rgba(47, 48, 69, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
+.priceit-feature-cta:active {
+  transform: translateY(-1px) scale(0.995);
+}
+
 .priceit-feature-cta:focus-visible {
-  outline: 3px solid rgba(225, 96, 63, 0.24);
+  outline: 3px solid rgba(244, 108, 62, 0.32);
   outline-offset: 3px;
 }
 
@@ -158,14 +265,14 @@ body {
   width: fit-content;
   align-items: center;
   border-radius: 999px;
-  background: #E1603F;
+  background: #c6440f;
   color: #ffffff;
   padding: 0.2rem 0.55rem;
   font-size: 0.66rem;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  box-shadow: 0 4px 10px rgba(31, 44, 50, 0.14);
+  box-shadow: 0 4px 10px rgba(47, 48, 69, 0.14);
 }
 
 .priceit-cta-arrow {
@@ -174,48 +281,45 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: #FFF4D6;
-  color: #0E92A3;
-  border: 1px solid #F2C85B;
+  background: #e4f5f6;
+  color: #e4551f;
+  border: 1px solid #a9e2ec;
   padding: 0.45rem 0.7rem;
-  font-weight: 900;
-  box-shadow: 0 6px 14px rgba(43, 43, 43, 0.10);
+  font-weight: 800;
+  box-shadow: 0 6px 14px rgba(47, 48, 69, 0.1);
 }
 
+/* ── Range slider ── */
 .priceit-range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
   height: 10px;
   border-radius: 999px;
-  background: #D9EEF2;
+  background: #cdeef4;
   outline: none;
   transition: filter 0.2s ease;
 }
 
-.priceit-range:hover {
-  filter: none;
-}
-
 .priceit-range:focus-visible {
-  box-shadow: 0 0 0 3px rgba(14, 146, 163, 0.18);
+  box-shadow: 0 0 0 3px rgba(244, 108, 62, 0.2);
 }
 
 .priceit-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
-  border: 3px solid var(--range-accent, #0E92A3);
+  border: 3px solid var(--range-accent, #f46c3e);
   background: #ffffff;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(43, 43, 43, 0.22);
-  transition: transform 0.14s ease;
+  box-shadow: 0 2px 8px rgba(47, 48, 69, 0.24);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .priceit-range:active::-webkit-slider-thumb {
-  transform: scale(1.06);
+  transform: scale(1.12);
 }
 
 .priceit-range::-moz-range-track {
@@ -225,15 +329,16 @@ body {
 }
 
 .priceit-range::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
-  border: 3px solid var(--range-accent, #0E92A3);
+  border: 3px solid var(--range-accent, #f46c3e);
   background: #ffffff;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(43, 43, 43, 0.22);
+  box-shadow: 0 2px 8px rgba(47, 48, 69, 0.24);
 }
 
+/* ── Cost-page density overrides (sizing only) ── */
 .priceit-cost-page header {
   padding: 1.1rem 2rem;
 }
@@ -423,5 +528,17 @@ body {
 
   .priceit-cost-page .bauhaus-field-card {
     padding: 1.15rem 1.15rem 1.3rem !important;
+  }
+}
+
+/* ── Respect reduced-motion everywhere ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

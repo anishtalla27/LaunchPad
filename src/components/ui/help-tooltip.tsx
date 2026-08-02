@@ -30,14 +30,17 @@ export function HelpTooltip({ term }: { term: string }) {
         onMouseLeave={() => setOpen(false)}
         onClick={() => setOpen((v) => !v)}
         onBlur={() => setOpen(false)}
-        className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-[#0E92A3] text-[9px] font-bold text-white hover:bg-[#E1603F] transition-colors"
+        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-sky-deep text-[9px] font-bold text-white hover:bg-coral-dark transition-colors"
         aria-label={`What is ${term}?`}
       >
         ?
       </button>
       {open && (
-        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 w-52 rounded-xl border border-[#9BD8E2] bg-white px-3 py-2 text-[11px] font-medium text-[#2B2B2B] shadow-lg leading-relaxed pointer-events-none whitespace-normal">
-          <strong className="font-bold text-[#0B7180]">{term}: </strong>
+        <span
+          role="tooltip"
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 w-52 rounded-xl border-2 border-sky-soft bg-white px-3 py-2 text-[11px] font-medium text-ink shadow-card leading-relaxed pointer-events-none whitespace-normal"
+        >
+          <strong className="font-bold text-sky-deep">{term}: </strong>
           {definition}
         </span>
       )}

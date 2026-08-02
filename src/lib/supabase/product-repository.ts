@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { storageGetItem, storageSetItem } from "@/lib/identity-storage";
 import type { AppState, FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
 import type {
   SavedProduct,
@@ -82,7 +83,7 @@ function nullableNumber(value: number | ""): number | null {
 function cachedProducts(): SavedProduct[] {
   if (typeof window === "undefined") return [];
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(SAVED_PRODUCTS_CACHE_KEY) ?? "[]");
+    const parsed = JSON.parse(storageGetItem(SAVED_PRODUCTS_CACHE_KEY) ?? "[]");
     return Array.isArray(parsed) ? parsed as SavedProduct[] : [];
   } catch {
     return [];
@@ -91,7 +92,7 @@ function cachedProducts(): SavedProduct[] {
 
 export function replaceSavedProductsCache(products: SavedProduct[]) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(SAVED_PRODUCTS_CACHE_KEY, JSON.stringify(products));
+  storageSetItem(SAVED_PRODUCTS_CACHE_KEY, JSON.stringify(products));
   window.dispatchEvent(new CustomEvent(PRODUCT_CACHE_CHANGED_EVENT));
 }
 

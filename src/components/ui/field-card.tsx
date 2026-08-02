@@ -13,52 +13,53 @@ const FIELD_CARD_STYLES = `
   text-align: left !important;
   place-content: unset !important;
   place-items: unset !important;
-  box-shadow: 0 2px 10px rgba(31,44,50,0.08);
-  border-radius: var(--card-radius, 1rem);
-  border: var(--card-border-width, 2px) solid #CDE3E8;
+  box-shadow: 0 2px 10px rgba(47,48,69,0.07);
+  border-radius: var(--card-radius, 1.15rem);
+  border: var(--card-border-width, 2px) solid #d8ecef;
   --rotation: 4.2rad;
   background: var(--card-bg, #ffffff);
   padding: 1.1rem 1.4rem 1.35rem;
   color: #2B2B2B;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.16,1,0.3,1);
 }
 
 .bauhaus-field-card:focus-within {
-  border-color: var(--card-accent, #0E92A3);
-  box-shadow: 0 4px 16px rgba(31,44,50,0.10);
+  border-color: var(--card-accent, #F46C3E);
+  box-shadow: 0 10px 26px rgba(47,48,69,0.10);
 }
 
 .bauhaus-field-label {
   display: block;
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: #5C7F87;
+  color: #5B6472;
   margin-bottom: 0.6rem;
 }
 
 .bauhaus-field-input {
   width: 100%;
-  background: #ECF7F9;
-  border: 1.5px solid #C8DDE2;
-  border-radius: 0.55rem;
+  background: #f2fafb;
+  border: 1.5px solid #cfe6ea;
+  border-radius: 0.7rem;
   padding: 0.65rem 0.9rem;
   color: #2B2B2B;
   font-size: 0.96rem;
   font-family: inherit;
   outline: none;
   resize: none;
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .bauhaus-field-input:focus {
-  border-color: var(--card-accent, #0E92A3);
-  background: #F4FAFB;
+  border-color: var(--card-accent, #F46C3E);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(244,108,62,0.14);
 }
 
 .bauhaus-field-input::placeholder {
-  color: #8CA5AB;
+  color: #94a3aa;
 }
 
 .bauhaus-field-input option {
@@ -79,7 +80,7 @@ export function injectFieldCardStyles() {
 
 export function FieldCard({
   label,
-  accentColor = "#0E92A3",
+  accentColor = "#F46C3E",
   children,
 }: {
   label: React.ReactNode;
@@ -110,7 +111,7 @@ export function FieldCard({
       style={{
         "--card-bg": "#ffffff",
         "--card-accent": accentColor,
-        "--card-radius": "1rem",
+        "--card-radius": "1.15rem",
         "--card-border-width": "2px",
       } as React.CSSProperties}
     >

@@ -19,14 +19,22 @@ const styles = `
   font-weight: 700;
   background: var(--chronicle-button-background);
   color: var(--chronicle-button-foreground);
-  transition: background 0.4s linear, color 0.4s linear;
-  will-change: background, color;
+  transition: background 0.4s linear, color 0.4s linear, transform 0.16s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s ease;
+  will-change: background, color, transform;
   position: relative;
+  box-shadow: 0 8px 18px rgba(244,108,62,0.24);
 }
 
 .chronicleButton:hover:not(:disabled) {
   background: var(--chronicle-button-hover-background);
   color: var(--chronicle-button-hover-foreground);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(244,108,62,0.30);
+}
+
+.chronicleButton:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 6px 14px rgba(244,108,62,0.22);
 }
 
 .chronicleButton:disabled {
@@ -115,13 +123,13 @@ interface ChronicleButtonProps {
 export const ChronicleButton: React.FC<ChronicleButtonProps> = ({
   text,
   onClick,
-  hoverColor = "#E1603F",
+  hoverColor = "#C6440F",
   width = "160px",
   outlined = false,
   outlinePaddingAdjustment = "2px",
-  borderRadius = "8px",
-  outlinedButtonBackgroundOnHover = "#E1603F",
-  customBackground = "#0E92A3",
+  borderRadius = "14px",
+  outlinedButtonBackgroundOnHover = "#E4551F",
+  customBackground = "#E4551F",
   customForeground = "#ffffff",
   hoverForeground = "#ffffff",
   disabled = false,

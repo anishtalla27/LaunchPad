@@ -1,4 +1,5 @@
 import { askOpenRouterText } from "@/lib/openrouter-ai";
+import { AIServiceError } from "@/lib/ai-service-error";
 
 export type AIProvider = "openrouter" | "template";
 export const AI_PROVIDER: AIProvider =
@@ -34,12 +35,19 @@ export async function generateAI(options: GenerateAIOptions): Promise<GenerateAI
     return { text: options.template(), provider: "template" };
   }
 
-  const text = await askOpenRouterText({
-    messages: options.messages,
-    maxTokens: options.maxTokens,
-    temperature: options.temperature,
-    jsonMode: options.jsonMode,
-    signal: options.signal,
-  });
-  return { text, provider: "openrouter" };
+  try {
+    const text = await askOpenRouterText({
+      messages: options.messages,
+      maxTokens: options.maxTokens,
+      temperature: options.temperature,
+      jsonMode: options.jsonMode,
+      signal: options.signal,
+    });
+    return { text, provider: "openrouter" };
+  } catch (error) {
+    if (error instanceof AIServiceError && ["AUTH_FAILED", "SERVICE_UNAVAILABLE", "MISSING_API_KEY"].includes(error.code)) {
+      return { text: options.template(), provider: "template" };
+    }
+    throw error;
+  }
 }

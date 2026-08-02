@@ -1,4 +1,5 @@
 import { markDraftCachePending } from "@/lib/supabase/cache-meta";
+import { storageRemoveItem, storageSetItem } from "@/lib/identity-storage";
 
 export const DRAFT_CACHE_CHANGED_EVENT = "launchpad:draft-cache-changed";
 
@@ -9,13 +10,12 @@ function notify() {
 
 export function writeDraftCache(key: string, value: unknown) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(key, JSON.stringify(value));
+  storageSetItem(key, JSON.stringify(value));
   notify();
 }
 
 export function removeDraftCache(key: string) {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(key);
+  storageRemoveItem(key);
   notify();
 }
-

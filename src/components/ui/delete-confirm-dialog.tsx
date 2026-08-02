@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 interface DeleteConfirmDialogProps {
   itemName: string;
   itemType: string;
@@ -12,10 +14,28 @@ export function DeleteConfirmDialog({
   onConfirm,
 }: DeleteConfirmDialogProps) {
   const displayName = itemName.trim() || `this ${itemType}`;
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    previousFocus.current = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCancel();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previousFocus.current?.focus?.();
+    };
+  }, [onCancel]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#12263A]/35 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 px-4 priceit-fade-in"
       role="presentation"
       onMouseDown={onCancel}
     >
@@ -23,27 +43,28 @@ export function DeleteConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-confirm-title"
-        className="w-full max-w-sm rounded-2xl border border-[#F0B5A3] bg-white px-5 py-5 shadow-[0_24px_60px_rgba(50,50,93,0.24)]"
+        className="w-full max-w-sm rounded-3xl border-2 border-coral/30 bg-white px-5 py-5 shadow-lift animate-pop"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <h2 id="delete-confirm-title" className="text-xl font-extrabold text-[#2B2B2B]">
+        <h2 id="delete-confirm-title" className="text-xl font-extrabold text-ink">
           Delete {displayName}?
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[#4F747C]">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           This removes the {itemType} from your plan. You can add it again later if you need it.
         </p>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-11 rounded-xl bg-[#0E92A3] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0A7685]"
-        >
-            Cancel
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={onCancel}
+            className="min-h-11 rounded-xl border-2 border-muted-line bg-white px-4 py-2 text-sm font-bold text-ink transition hover:bg-aqua active:scale-[0.98]"
+          >
+            Keep it
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="min-h-11 rounded-xl bg-[#E1603F] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#C94E32]"
+            className="min-h-11 rounded-xl bg-danger px-4 py-2 text-sm font-bold text-white transition hover:brightness-95 active:scale-[0.98]"
           >
             Delete
           </button>

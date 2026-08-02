@@ -13,12 +13,13 @@ import {
   replaceSavedProductsCache,
 } from "@/lib/supabase/product-repository";
 import { removeDraftCache, writeDraftCache } from "@/lib/supabase/draft-cache";
+import { storageGetItem } from "@/lib/identity-storage";
 
 export const SAVED_PRODUCTS_STORAGE_KEY = "launchpad_saved_products_v1";
 
-const PRICING_LAB_DRAFT_KEY = "priceit_pricing_lab_draft_v1";
-const PRICING_STRATEGY_DRAFT_KEY = "priceit_pricing_strategy_draft_v1";
-const RESULTS_CACHE_STORAGE_KEY = "priceit_results_analysis_cache_v1";
+export const PRICING_LAB_DRAFT_KEY = "priceit_pricing_lab_draft_v1";
+export const PRICING_STRATEGY_DRAFT_KEY = "priceit_pricing_strategy_draft_v1";
+export const RESULTS_CACHE_STORAGE_KEY = "priceit_results_analysis_cache_v1";
 
 export interface SavedProductSummary {
   sellingPrice: number;
@@ -91,7 +92,7 @@ function variableCostPerUnit(item: VariableCostItem): number {
 function readJson(key: string): unknown {
   if (typeof window === "undefined") return undefined;
   try {
-    return JSON.parse(window.localStorage.getItem(key) ?? "null") as unknown;
+    return JSON.parse(storageGetItem(key) ?? "null") as unknown;
   } catch {
     return undefined;
   }

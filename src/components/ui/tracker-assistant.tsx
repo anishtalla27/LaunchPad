@@ -458,35 +458,35 @@ export function TrackerAssistant() {
   return (
     <>
       <div className={`fixed bottom-24 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}>
-        <section className="overflow-hidden rounded-2xl border border-[#9BD8E2] bg-white shadow-[0_12px_28px_rgba(43,43,43,0.18)]" aria-label="Track My Business AI assistant">
-          <header className="flex items-center justify-between border-b border-[#CDEBF0] bg-[#EAF7FB] px-3 py-2.5">
+        <section className="overflow-hidden rounded-2xl border border-sky-soft bg-white shadow-[0_12px_28px_rgba(43,43,43,0.18)]" aria-label="Track My Business AI assistant">
+          <header className="flex items-center justify-between border-b border-sky-soft bg-aqua px-3 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0E92A3] text-white"><Bot className="h-4 w-4" /></span>
-              <div><p className="text-sm font-bold text-[#2B2B2B]">Business Tracker Helper</p><p className="text-[11px] text-[#5C7F87]">Tell me what happened</p></div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-coral-dark text-white"><Bot className="h-4 w-4" /></span>
+              <div><p className="text-sm font-bold text-ink">Business Tracker Helper</p><p className="text-[11px] text-muted">Tell me what happened</p></div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E1603F] text-white" aria-label="Close tracker assistant"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full bg-coral text-white" aria-label="Close tracker assistant"><X className="h-4 w-4" /></button>
           </header>
 
-          <div className="h-[360px] overflow-y-auto bg-[#FBFEFF] px-3 py-3" aria-live="polite">
-            {messages.length === 0 && <div className="rounded-xl border border-[#D8E1E4] bg-white px-3 py-3 text-xs leading-relaxed text-[#486B73]">Try: “I sold 3 bracelets for $6 each today,” “Add the school fair on August 12,” or “I bought 50 beads for $8.”</div>}
+          <div className="h-[360px] overflow-y-auto bg-white px-3 py-3" aria-live="polite">
+            {messages.length === 0 && <div className="rounded-xl border border-muted-line bg-white px-3 py-3 text-xs leading-relaxed text-muted">Try: “I sold 3 bracelets for $6 each today,” “Add the school fair on August 12,” or “I bought 50 beads for $8.”</div>}
             <div className="flex flex-col gap-2.5">
-              {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[84%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm ${message.role === "user" ? "rounded-tr-sm bg-[#0E92A3] text-white" : "rounded-tl-sm border border-[#9BD8E2] bg-white text-[#2B2B2B]"}`}>{message.role === "assistant" ? <MarkdownMessage>{message.content}</MarkdownMessage> : message.content}</div></div>)}
-              {working && <div className="flex justify-start"><div className="rounded-2xl rounded-tl-sm border border-[#9BD8E2] bg-white px-3 py-2 text-xs font-semibold text-[#5C7F87]">Updating your tracker…</div></div>}
+              {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[84%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm ${message.role === "user" ? "rounded-tr-sm bg-coral-dark text-white" : "rounded-tl-sm border border-sky-soft bg-white text-ink"}`}>{message.role === "assistant" ? <MarkdownMessage>{message.content}</MarkdownMessage> : message.content}</div></div>)}
+              {working && <div className="flex justify-start"><div className="rounded-2xl rounded-tl-sm border border-sky-soft bg-white px-3 py-2 text-xs font-semibold text-muted">Updating your tracker…</div></div>}
               <div ref={bottomRef} />
             </div>
           </div>
 
-          <form onSubmit={(event) => { event.preventDefault(); void submitText(input); }} className="border-t border-[#CDEBF0] bg-white p-2.5">
-            <div className="flex items-center gap-2 rounded-full border border-[#9BD8E2] px-2 py-1.5">
-              <input value={input} onChange={(event) => setInput(event.target.value)} disabled={working} placeholder={working ? "Updating…" : "Tell me what happened…"} className="min-w-0 flex-1 bg-white px-2 text-sm text-[#2B2B2B] outline-none" aria-label="Message the tracker assistant" />
-              <button type="submit" disabled={working || !input.trim()} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0E92A3] text-white disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4" /></button>
+          <form onSubmit={(event) => { event.preventDefault(); void submitText(input); }} className="border-t border-sky-soft bg-white p-2.5">
+            <div className="flex items-center gap-2 rounded-full border border-sky-soft px-2 py-1.5">
+              <input value={input} onChange={(event) => setInput(event.target.value)} disabled={working} placeholder={working ? "Updating…" : "Tell me what happened…"} className="min-w-0 flex-1 bg-white px-2 text-sm text-ink outline-none" aria-label="Message the tracker assistant" />
+              <button type="submit" disabled={working || !input.trim()} className="flex h-11 w-11 items-center justify-center rounded-full bg-coral-dark text-white disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4" /></button>
             </div>
-            {errorInput && !working && <button type="button" onClick={() => void submitText(errorInput)} className="mt-2 min-h-11 rounded-full bg-[#E1603F] px-4 text-xs font-bold text-white">Retry last message</button>}
+            {errorInput && !working && <button type="button" onClick={() => void submitText(errorInput)} className="mt-2 min-h-11 rounded-full bg-coral px-4 text-xs font-bold text-white">Retry last message</button>}
           </form>
         </section>
       </div>
 
-      <button type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[#0E92A3] text-white shadow-[0_10px_22px_rgba(31,44,50,0.18)] transition-colors hover:bg-[#0A7685]" aria-label={open ? "Close tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
+      <button type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-coral-dark text-white shadow-[0_10px_22px_rgba(31,44,50,0.18)] transition-colors hover:bg-coral-deeper" aria-label={open ? "Close tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
     </>
   );
 }

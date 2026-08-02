@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePersistence } from "@/context/PersistenceContext";
 import { enqueueTrackerSync } from "@/lib/supabase/tracker-repository";
 import { markTrackerCachePending } from "@/lib/supabase/cache-meta";
+import { STORAGE_SCOPE_CHANGED_EVENT, storageGetItem, storageSetItem } from "@/lib/identity-storage";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -152,7 +153,7 @@ interface TrackerContextValue {
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
-const STORAGE_KEY = "priceit_tracker_v1";
+export const TRACKER_STORAGE_KEY = "priceit_tracker_v1";
 
 const defaultData: TrackerData = {
   inventory: [],
@@ -222,7 +223,7 @@ function normalizeMaterialItem(item: Partial<MaterialInventoryItem>): MaterialIn
 function loadData(): TrackerData {
   if (typeof window === "undefined") return defaultData;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = storageGetItem(TRACKER_STORAGE_KEY);
     if (!raw) return defaultData;
     const parsed = JSON.parse(raw) as Partial<TrackerData>;
     return {
@@ -254,8 +255,14 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<TrackerData>(() => loadData());
 
   useEffect(() => {
+    const handleScopeChange = () => setData(loadData());
+    window.addEventListener(STORAGE_SCOPE_CHANGED_EVENT, handleScopeChange);
+    return () => window.removeEventListener(STORAGE_SCOPE_CHANGED_EVENT, handleScopeChange);
+  }, []);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    storageSetItem(TRACKER_STORAGE_KEY, JSON.stringify(data));
     markTrackerCachePending();
   }, [data]);
 

@@ -6,6 +6,7 @@ import { ProgressSteps } from "@/components/ui/progress-steps";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
 import { getSetupExamples, getSetupQuickOptions, setupConversationTemplate, categoryFromDescription } from "@/lib/ai-templates";
 import { generateAI, type AIProgress } from "@/lib/ai-provider";
+import { getAIErrorMessage } from "@/lib/ai-service-error";
 import { extractJsonObject } from "@/lib/safe-json";
 import { limitProductName, PRODUCT_NAME_MAX_LENGTH } from "@/lib/product-name";
 import { ImprovementWizard } from "@/components/ui/improvement-wizard";
@@ -39,10 +40,10 @@ function isProductCompletion(value: Record<string, unknown> | null): value is Re
 function TypingIndicator() {
   return (
     <div className="flex justify-start items-end gap-2">
-      <div className="h-8 w-8 rounded-full border border-[#9BD8E2] bg-white flex items-center justify-center shadow-sm">
-        <Bot className="h-4 w-4 text-[#0E92A3]" />
+      <div className="h-8 w-8 rounded-full border border-sky-soft bg-white flex items-center justify-center shadow-sm">
+        <Bot className="h-4 w-4 text-sky-deep" />
       </div>
-      <div className="bg-white border border-[#9BD8E2] rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1.5 items-center shadow-sm">
+      <div className="bg-white border border-sky-soft rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1.5 items-center shadow-sm">
         <style>{`
           @keyframes typingBounce {
             0%, 60%, 100% { transform: translateY(0); }
@@ -52,7 +53,7 @@ function TypingIndicator() {
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="w-2 h-2 rounded-full bg-[#0E92A3]"
+            className="w-2 h-2 rounded-full bg-coral-dark"
             style={{ animation: `typingBounce 1.2s ease-in-out ${i * 0.2}s infinite` }}
           />
         ))}
@@ -68,10 +69,10 @@ function Bubble({ msg }: { msg: Message }) {
   if (isAI) {
     return (
       <div className="flex justify-start items-end gap-2">
-        <div className="h-8 w-8 rounded-full border border-[#9BD8E2] bg-white flex items-center justify-center shadow-sm">
-          <Bot className="h-4 w-4 text-[#0E92A3]" />
+        <div className="h-8 w-8 rounded-full border border-sky-soft bg-white flex items-center justify-center shadow-sm">
+          <Bot className="h-4 w-4 text-sky-deep" />
         </div>
-        <div className="max-w-[82%] rounded-2xl px-4 py-3 text-base leading-relaxed shadow-sm bg-white border border-[#9BD8E2] text-[#2B2B2B] rounded-tl-sm">
+        <div className="max-w-[82%] rounded-2xl px-4 py-3 text-base leading-relaxed shadow-sm bg-white border border-sky-soft text-ink rounded-tl-sm">
           <MarkdownMessage>{msg.content}</MarkdownMessage>
         </div>
       </div>
@@ -80,7 +81,7 @@ function Bubble({ msg }: { msg: Message }) {
 
   return (
     <div className="flex justify-end">
-      <div className="max-w-[82%] rounded-2xl px-4 py-3 text-base leading-relaxed shadow-sm bg-[#0E92A3] text-white rounded-tr-sm">
+      <div className="max-w-[82%] rounded-2xl px-4 py-3 text-base leading-relaxed shadow-sm bg-coral-dark text-white rounded-tr-sm">
         {msg.content}
       </div>
     </div>
@@ -230,10 +231,12 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
       }
 
       setMessages((prev) => [...prev, { role: "assistant", content: text }]);
-    } catch {
+    } catch (error) {
+      const lastAnswer = [...history].reverse().find((message) => message.role === "user")?.content;
+      if (lastAnswer) setInput((current) => current || lastAnswer);
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "Error with AI. Please try again." },
+        { role: "assistant", content: getAIErrorMessage(error) },
       ]);
     } finally {
       setIsTyping(false);
@@ -281,12 +284,12 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
     return (
       <div
         className="min-h-screen flex flex-col priceit-fade-in"
-        style={{ background: "radial-gradient(ellipse 120% 80% at 50% 0%, #ffffff 30%, #fff0e8 65%, #ffd6bc 100%)" }}
+        style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}
       >
-        <header className="flex items-center justify-between px-6 py-3 border-b border-[#CDEBF0] bg-white sticky top-0 z-20">
+        <header className="flex items-center justify-between px-6 py-3 border-b border-sky-soft bg-white sticky top-0 z-20">
           <button
             onClick={() => navigate("/")}
-            className="min-h-11 rounded-xl bg-[#0E92A3] px-4 text-white font-semibold text-sm hover:bg-[#E1603F] transition-colors"
+            className="min-h-11 rounded-xl border-2 border-muted-line bg-white px-4 text-ink font-semibold text-sm hover:bg-aqua active:scale-[0.98] transition-colors"
           >
             Back
           </button>
@@ -297,19 +300,19 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
           <div className="w-16" />
         </header>
 
-        <main className="flex-1 px-4 py-4 sm:py-5">
+        <main id="main-content" className="flex-1 px-4 py-4 sm:py-5">
           <div className="mx-auto w-full max-w-4xl">
             <ProgressSteps currentStep={1} mode={mode} />
             <div className="mb-4 text-center">
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#2B2B2B]">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
                 Tell LaunchPad About Your Current Product
               </h1>
-              <p className="mt-1 text-[#5C7F87] text-sm">
+              <p className="mt-1 text-muted text-sm">
                 Answer in your own words — every question is asked once and your answers are saved as you go.
               </p>
             </div>
             {flowNotice && (
-              <div className="mb-3 rounded-xl border border-[#9BD8E2] bg-white px-4 py-2 text-sm font-semibold text-[#2B2B2B]">
+              <div className="mb-3 rounded-xl border border-sky-soft bg-white px-4 py-2 text-sm font-semibold text-ink">
                 {flowNotice}
               </div>
             )}
@@ -349,12 +352,12 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
         <ProgressSteps currentStep={1} mode={mode} />
       </div>
       {flowNotice && (
-        <div className="mb-2 rounded-xl border border-[#9BD8E2] bg-white px-4 py-2 text-sm font-semibold text-[#2B2B2B]">
+        <div className="mb-2 rounded-xl border border-sky-soft bg-white px-4 py-2 text-sm font-semibold text-ink">
           {flowNotice}
         </div>
       )}
       {/* Chat messages */}
-      <div className={`flex flex-col gap-3 min-h-[17rem] max-h-[27rem] overflow-y-auto px-2 py-2.5 scroll-smooth rounded-2xl border border-[#D1EAF0] bg-[#FBFEFF] ${assistantHighlight ? "priceit-agent-highlight p-2" : ""}`}>
+      <div className={`flex flex-col gap-3 min-h-[17rem] max-h-[27rem] overflow-y-auto px-2 py-2.5 scroll-smooth rounded-2xl border border-[#CDEEF4] bg-white ${assistantHighlight ? "priceit-agent-highlight p-2" : ""}`}>
         {messages.map((msg, i) => (
           <Bubble key={i} msg={msg} />
         ))}
@@ -365,7 +368,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
                 key={option}
                 type="button"
                 onClick={() => sendAnswer(option)}
-                className="min-h-11 rounded-xl bg-[#0E92A3] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#E1603F]"
+                className="min-h-11 rounded-xl bg-coral-dark px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-coral"
               >
                 {option}
               </button>
@@ -374,7 +377,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
         )}
         {!isTyping && !isComplete && exampleOptions.length > 0 && (
           <div className="ml-10 flex flex-col gap-1.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#71939B]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-soft">
               Example answers — click to use
             </p>
             <div className="flex flex-wrap gap-2">
@@ -383,7 +386,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
                   key={option}
                   type="button"
                   onClick={() => setInput(option)}
-                  className="rounded-xl bg-[#E1603F] px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-[#C94E32] transition-colors"
+                  className="rounded-xl bg-coral px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-coral-deeper transition-colors"
                 >
                   {option}
                 </button>

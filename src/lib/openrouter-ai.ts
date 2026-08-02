@@ -2,6 +2,7 @@ import {
   AIServiceError,
   errorFromResponse,
 } from "@/lib/ai-service-error";
+import { supabase } from "@/lib/supabase/client";
 
 export const OPENROUTER_MODEL =
   import.meta.env.VITE_OPENROUTER_MODEL ?? "google/gemini-3.1-flash-lite";
@@ -40,9 +41,14 @@ export async function askOpenRouter(request: OpenRouterRequest) {
 
   let response: Response;
   try {
+    const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+    const accessToken = data.session?.access_token;
     response = await fetch(AI_ROUTE, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
       body: JSON.stringify({
         messages: request.messages,
         model: OPENROUTER_MODEL,

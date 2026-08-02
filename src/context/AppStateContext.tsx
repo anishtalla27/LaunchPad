@@ -10,6 +10,7 @@ import { enqueueDraftSave } from "@/lib/supabase/product-repository";
 import { usePersistence } from "@/context/PersistenceContext";
 import { markDraftCachePending } from "@/lib/supabase/cache-meta";
 import { DRAFT_CACHE_CHANGED_EVENT } from "@/lib/supabase/draft-cache";
+import { STORAGE_SCOPE_CHANGED_EVENT, storageGetItem, storageSetItem } from "@/lib/identity-storage";
 
 export interface ProductInfo {
   id: string;
@@ -118,7 +119,7 @@ const defaultState: AppState = {
   improvementDraft: makeDefaultImprovementDraft(),
 };
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+export const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -127,7 +128,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function loadPersistedState(): AppState {
   if (typeof window === "undefined") return defaultState;
   try {
-    const raw = window.localStorage.getItem(APP_STATE_STORAGE_KEY);
+    const raw = storageGetItem(APP_STATE_STORAGE_KEY);
     if (!raw) return defaultState;
     const parsed = JSON.parse(raw) as unknown;
     if (!isObject(parsed)) return defaultState;
@@ -211,6 +212,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [sidecarRevision, setSidecarRevision] = useState(0);
 
   React.useEffect(() => {
+    const handleScopeChange = () => setState(loadPersistedState());
+    window.addEventListener(STORAGE_SCOPE_CHANGED_EVENT, handleScopeChange);
+    return () => window.removeEventListener(STORAGE_SCOPE_CHANGED_EVENT, handleScopeChange);
+  }, []);
+
+  React.useEffect(() => {
     const handleSidecarChange = () => setSidecarRevision((value) => value + 1);
     window.addEventListener(DRAFT_CACHE_CHANGED_EVENT, handleSidecarChange);
     return () => window.removeEventListener(DRAFT_CACHE_CHANGED_EVENT, handleSidecarChange);
@@ -218,7 +225,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(APP_STATE_STORAGE_KEY, JSON.stringify(state));
+    storageSetItem(APP_STATE_STORAGE_KEY, JSON.stringify(state));
     markDraftCachePending();
     setLastSavedAt(Date.now());
   }, [state]);

@@ -90,7 +90,7 @@ const ChartContainer = React.forwardRef<HTMLDivElement, ChartContainerProps>(
           data-chart={chartId}
           ref={ref}
           className={cn(
-            "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-[#5C7F87] [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-[#CDEBF0] [&_.recharts-curve.recharts-tooltip-cursor]:stroke-[#CDEBF0] [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-pie-label-text]:fill-[#2B2B2B] [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-[#CDEBF0] [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-[#EAF8FA] [&_.recharts-reference-line_[stroke='#ccc']]:stroke-[#CDEBF0]",
+            "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-[#5B6472] [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-[#CDEEF4] [&_.recharts-curve.recharts-tooltip-cursor]:stroke-[#CDEEF4] [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-pie-label-text]:fill-[#2B2B2B] [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-[#CDEEF4] [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-[#E4F5F6] [&_.recharts-reference-line_[stroke='#ccc']]:stroke-[#CDEEF4]",
             className,
           )}
           {...props}
@@ -195,12 +195,12 @@ const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltipContent
       <div
         ref={ref}
         className={cn(
-          "grid min-w-[8rem] items-start gap-1.5 rounded-xl border border-[#CDEBF0] bg-white px-3 py-2 text-xs shadow-xl",
+          "grid min-w-[8rem] items-start gap-1.5 rounded-xl border border-[#CDEEF4] bg-white px-3 py-2 text-xs shadow-xl",
           className,
         )}
       >
         {!hideLabel && (
-          <div className="font-bold text-[#2B2B2B]">
+          <div className="font-bold text-ink">
             {labelFormatter ? labelFormatter(resolvedLabel, payload) : resolvedLabel}
           </div>
         )}
@@ -210,7 +210,7 @@ const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltipContent
             const itemConfig = getPayloadConfigFromPayload(config, item, key);
             const payloadFill =
               item.payload && typeof item.payload.fill === "string" ? item.payload.fill : undefined;
-            const indicatorColor = payloadFill || item.color || "#0E92A3";
+            const indicatorColor = payloadFill || item.color || "#F46C3E";
 
             return (
               <div
@@ -233,11 +233,11 @@ const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltipContent
                 )}
                 {itemConfig?.icon && <itemConfig.icon />}
                 <div className="flex flex-1 justify-between leading-none">
-                  <span className="text-[#486B73]">{itemConfig?.label || item.name}</span>
+                  <span className="text-[#5B6472]">{itemConfig?.label || item.name}</span>
                   {formatter ? (
                     formatter(item.value, item.name, item, index, item.payload)
                   ) : (
-                    <span className="font-semibold text-[#2B2B2B] tabular-nums">
+                    <span className="font-semibold text-ink tabular-nums">
                       {typeof item.value === "number" ? `$${item.value.toFixed(0)}` : item.value}
                     </span>
                   )}
@@ -296,7 +296,7 @@ const ChartLegendContent = React.forwardRef<HTMLDivElement, ChartLegendContentPr
               ) : (
                 <div className="h-2.5 w-2.5 rounded-[2px]" style={{ backgroundColor: item.color }} />
               )}
-              <span className="text-xs font-semibold text-[#486B73]">{itemConfig?.label}</span>
+              <span className="text-xs font-semibold text-[#5B6472]">{itemConfig?.label}</span>
             </div>
           );
         })}
