@@ -42,7 +42,7 @@ export default function NotFoundPage() {
           </button>
           <button
             type="button"
-            onClick={() => navigate("/products")}
+            onClick={() => navigate("/tracker?tab=products")}
             className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-sky-soft bg-white px-6 py-3 text-sm font-bold text-ink transition hover:bg-aqua active:scale-[0.98]"
           >
             View my products

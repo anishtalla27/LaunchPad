@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useNavigate } from "react-router-dom";
 import { DemoBackgroundPaths } from "@/components/ui/demo";
 import SetupPage from "@/pages/SetupPage";
 import FixedCostsPage from "@/pages/FixedCostsPage";
@@ -9,7 +9,6 @@ import PricingLabPage from "@/pages/PricingLabPage";
 import PricingStrategiesPage from "@/pages/PricingStrategiesPage";
 import PricingStrategyPage from "@/pages/PricingStrategyPage";
 import ResultsPage from "@/pages/ResultsPage";
-import ProductsPage from "@/pages/ProductsPage";
 import NotFoundPage from "@/pages/NotFoundPage";
 import TrackerAccessGate from "@/components/TrackerAccessGate";
 import AuthCallbackPage from "@/pages/AuthCallbackPage";
@@ -62,8 +61,8 @@ function App() {
                 <Route path="/tracker" element={<TrackerAccessGate />} />
                 <Route path="/auth/callback" element={<AuthCallbackPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/products" element={<ProductsPage />} />
-                <Route path="/my-products" element={<ProductsPage />} />
+                <Route path="/products" element={<Navigate to="/tracker?tab=products" replace />} />
+                <Route path="/my-products" element={<Navigate to="/tracker?tab=products" replace />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
               <SetupFlowAssistant />

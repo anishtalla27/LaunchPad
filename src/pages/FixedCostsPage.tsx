@@ -1,470 +1,263 @@
-import React, { useRef, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Boxes,
+  Building2,
+  CalendarClock,
+  Edit3,
+  Package,
+  Plus,
+  ReceiptText,
+  Save,
+  Trash2,
+  Wrench,
+} from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
-import type { FixedCostItem, FixedCostCategory } from "@/context/AppStateContext";
-import { ChronicleButton } from "@/components/ui/chronicle-button";
-import { ProgressSteps } from "@/components/ui/progress-steps";
-import { injectBauhausCardStyles } from "@/components/ui/bauhaus-card";
-import { injectFieldCardStyles } from "@/components/ui/field-card";
-import { SaveStatus } from "@/components/ui/save-status";
+import type { FixedCostCategory, FixedCostItem } from "@/context/AppStateContext";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
-import logo from "../../logo.png";
+import { SaveStatus } from "@/components/ui/save-status";
+import {
+  SetupWorkspaceShell,
+  StitchCard,
+  stitchInputClass,
+  stitchLabelClass,
+  stitchPrimaryButtonClass,
+  stitchSecondaryButtonClass,
+} from "@/components/ui/setup-workspace-shell";
+import {
+  fixedMonthlyCost,
+  formatMoney,
+  isFixedCostComplete,
+} from "@/lib/pricing-math";
 
-// ─── constants ────────────────────────────────────────────────────────────────
-
-const CATEGORY_OPTIONS: { value: FixedCostCategory; emoji: string; label: string }[] = [
-  { value: "Equipment",       emoji: "🔧", label: "Equipment" },
-  { value: "Facility Rental", emoji: "🏟️", label: "Facility Rental" },
-  { value: "Instructor Fee",  emoji: "🧑‍🏫", label: "Instructor Fee" },
-  { value: "Rent",            emoji: "🏠", label: "Rent" },
-  { value: "Supplies",        emoji: "📦", label: "Supplies" },
-  { value: "Packaging",       emoji: "📫", label: "Packaging" },
-  { value: "Other",           emoji: "✨", label: "Other" },
-];
-
-function categoryEmoji(cat: FixedCostCategory) {
-  return CATEGORY_OPTIONS.find((c) => c.value === cat)?.emoji ?? "✨";
-}
-
-// Fixed, stable upper bound for "months of use" (10 years) shared by the number
-// field and its slider — the slider's max must never move based on the current
-// value, or a typed value above the old max gets silently clamped by the slider.
 const MONTHS_OF_USE_MAX = 120;
 
-// ─── math ─────────────────────────────────────────────────────────────────────
+const CATEGORY_OPTIONS: Array<{
+  value: FixedCostCategory;
+  label: string;
+}> = [
+  { value: "Equipment", label: "Equipment & tech" },
+  { value: "Facility Rental", label: "Facility rental" },
+  { value: "Instructor Fee", label: "Instructor fee" },
+  { value: "Rent", label: "Rent" },
+  { value: "Supplies", label: "Supplies" },
+  { value: "Packaging", label: "Packaging" },
+  { value: "Other", label: "Other" },
+];
 
-function monthlyPortion(item: FixedCostItem): number {
-  if (item.totalCost === "" || Number(item.totalCost) <= 0) return 0;
-  if (item.type === "monthly") return Number(item.totalCost);
-  if (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0) return 0;
-  return Number(item.totalCost) / Number(item.monthsOfUse);
+function categoryIcon(category: FixedCostCategory) {
+  if (category === "Equipment") return Wrench;
+  if (category === "Rent" || category === "Facility Rental") return Building2;
+  if (category === "Packaging") return Package;
+  if (category === "Supplies") return Boxes;
+  return ReceiptText;
 }
 
-function isRowComplete(item: FixedCostItem): boolean {
-  if (item.name.trim() === "") return false;
-  if (item.totalCost === "" || Number(item.totalCost) <= 0) return false;
-  if (item.type === "one-time" && (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0))
-    return false;
-  return true;
-}
-
-// ─── shared card container with bauhaus gradient border + mouse tracking ──────
-
-function CardShell({
-  accentColor = "#E4551F",
-  compact = false,
-  children,
-}: {
-  accentColor?: string;
-  compact?: boolean;
-  children: React.ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    injectBauhausCardStyles();
-    injectFieldCardStyles();
-    const card = ref.current;
-    const onMove = (e: MouseEvent) => {
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left - rect.width / 2;
-      const y = e.clientY - rect.top - rect.height / 2;
-      card.style.setProperty("--rotation", Math.atan2(-x, y) + "rad");
-    };
-    card?.addEventListener("mousemove", onMove);
-    return () => card?.removeEventListener("mousemove", onMove);
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className="bauhaus-field-card"
-      style={{
-        "--card-bg": "#ffffff",
-        "--card-accent": accentColor,
-        "--card-radius": "1rem",
-        "--card-border-width": "2px",
-        padding: compact ? "0.75rem 1rem" : "1.1rem 1.4rem 1.35rem",
-      } as React.CSSProperties}
-    >
-      {children}
-    </div>
-  );
-}
-
-// ─── compact summary card ─────────────────────────────────────────────────────
-
-function CompactCard({
-  item,
-  onEdit,
-  onDelete,
-}: {
-  item: FixedCostItem;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const monthly = monthlyPortion(item);
-
-  return (
-    <CardShell accentColor="#E4551F" compact>
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 sm:gap-3 items-center">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl select-none leading-none">{categoryEmoji(item.category)}</span>
-            <p className={`font-bold text-sm leading-tight truncate ${item.name ? "text-ink" : "text-muted-soft"}`}>
-              {item.name || "Unnamed item"}
-            </p>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-            <span className="px-2 py-0.5 rounded-full bg-coral-dark text-white">{item.category}</span>
-            <span className="px-2 py-0.5 rounded-full bg-sky text-white">
-              {item.type === "monthly" ? "Monthly" : "One-Time"}
-            </span>
-            {item.type === "one-time" && item.monthsOfUse && (
-              <span className="px-2 py-0.5 rounded-full bg-coral text-white">
-                {item.monthsOfUse} mo
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="shrink-0 text-left sm:text-right">
-          <p className="font-extrabold text-sky-deep text-base leading-tight">
-            {monthly > 0 ? `$${monthly.toFixed(2)}` : "—"}
-          </p>
-          <p className="text-[10px] text-muted-soft font-semibold">monthly portion</p>
-        </div>
-
-        <div className="shrink-0 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold bg-coral-dark text-white hover:bg-coral transition-colors"
-        >
-          Edit
-        </button>
-
-        <button
-          type="button"
-          onClick={onDelete}
-          className="min-h-10 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
-          aria-label="Delete"
-        >
-          Delete
-        </button>
-        </div>
-      </div>
-    </CardShell>
-  );
-}
-
-// ─── expanded edit card ───────────────────────────────────────────────────────
-
-function EditCard({
+function FixedCostEditor({
   item,
   onUpdate,
-  onDelete,
   onDone,
+  onDelete,
 }: {
   item: FixedCostItem;
   onUpdate: (updates: Partial<FixedCostItem>) => void;
-  onDelete: () => void;
   onDone: () => void;
+  onDelete: () => void;
 }) {
   const [touched, setTouched] = useState({
     name: false,
     totalCost: false,
     monthsOfUse: false,
   });
-  const monthly = monthlyPortion(item);
-  const rowComplete = isRowComplete(item);
-  const nameError = touched.name && item.name.trim() === "";
-  const totalCostError = touched.totalCost && (item.totalCost === "" || Number(item.totalCost) <= 0);
+  const complete = isFixedCostComplete(item);
+  const monthly = fixedMonthlyCost(item);
+  const nameError = touched.name && !item.name.trim();
+  const costError = touched.totalCost && (item.totalCost === "" || Number(item.totalCost) <= 0);
   const monthsError =
     item.type === "one-time" &&
     touched.monthsOfUse &&
     (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0);
 
-  // Done only finalizes a complete row; if somehow invoked while invalid, reveal
-  // every field error instead of collapsing the card with bad data.
-  const handleDone = () => {
-    if (!rowComplete) {
-      setTouched({ name: true, totalCost: true, monthsOfUse: true });
-      return;
-    }
-    onDone();
+  const revealErrors = () => {
+    setTouched({ name: true, totalCost: true, monthsOfUse: true });
+    if (complete) onDone();
   };
-  const monthsSliderMin = 1;
-  const monthsSliderMax = MONTHS_OF_USE_MAX;
-  const monthsSliderValue =
-    item.monthsOfUse === ""
-      ? monthsSliderMin
-      : Math.min(monthsSliderMax, Math.max(monthsSliderMin, Math.round(Number(item.monthsOfUse))));
 
   return (
-    <CardShell accentColor="#E4551F">
-      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_11rem_auto] gap-2 items-end mb-2.5">
-        <div className="min-w-0">
-          <label className="bauhaus-field-label">Cost item name</label>
-          <input
-            className="bauhaus-field-input"
-            type="text"
-            value={item.name}
-            onChange={(e) => onUpdate({ name: e.target.value })}
-            onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-            placeholder="e.g. Sewing Machine"
-            autoFocus
-            style={nameError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
-          />
-          {nameError && (
-            <p className="mt-1 text-xs font-semibold text-coral-dark">
-              Add a name so we know what this cost is.
-            </p>
-          )}
-        </div>
-        <div className="w-full">
-          <label className="bauhaus-field-label">Category</label>
-          <select
-            className="bauhaus-field-input"
-            value={item.category}
-            onChange={(e) => onUpdate({ category: e.target.value as FixedCostCategory })}
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230E92A3' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`,
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 10px center",
-              appearance: "none",
-              paddingRight: "2rem",
-            }}
-          >
-            {CATEGORY_OPTIONS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.emoji} {c.label}
-              </option>
-            ))}
-          </select>
+    <StitchCard className="p-5 sm:p-7">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-coral-dark">
+            Expense details
+          </p>
+          <h2 className="mt-1 text-2xl font-extrabold text-navy">
+            {item.name.trim() ? "Edit fixed cost" : "New expense entry"}
+          </h2>
         </div>
         <button
           type="button"
           onClick={onDelete}
-          className="sm:mb-[1px] min-h-10 shrink-0 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
-          aria-label="Delete cost item"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-danger transition hover:bg-danger-soft active:scale-[0.98]"
         >
-          Delete
+          <Trash2 className="h-4 w-4" /> Delete
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end mb-2.5">
-        <div className="flex-1">
-          <label className="bauhaus-field-label">Total cost</label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label className={stitchLabelClass}>Expense name</label>
+          <input
+            autoFocus
+            className={stitchInputClass}
+            value={item.name}
+            placeholder="e.g. Sewing machine"
+            onChange={(event) => onUpdate({ name: event.target.value })}
+            onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+            aria-invalid={nameError}
+          />
+          {nameError && <p className="mt-2 text-xs font-bold text-danger">Add a name for this cost.</p>}
+        </div>
+
+        <div>
+          <label className={stitchLabelClass}>Category</label>
+          <select
+            className={stitchInputClass}
+            value={item.category}
+            onChange={(event) => onUpdate({ category: event.target.value as FixedCostCategory })}
+          >
+            {CATEGORY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className={stitchLabelClass}>Total cost</label>
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted font-semibold select-none pointer-events-none">
-              $
-            </span>
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-bold text-muted">$</span>
             <input
-              className="bauhaus-field-input"
+              className={`${stitchInputClass} pl-8`}
               type="number"
               min="0"
               step="0.01"
               value={item.totalCost}
-              onChange={(e) => {
-                if (e.target.value === "") {
-                  onUpdate({ totalCost: "" });
-                  return;
-                }
-                const parsed = Number(e.target.value);
-                if (!Number.isFinite(parsed)) return;
-                onUpdate({ totalCost: Math.max(0, parsed) });
+              placeholder="0.00"
+              onChange={(event) => {
+                if (!event.target.value) return onUpdate({ totalCost: "" });
+                const value = Number(event.target.value);
+                if (Number.isFinite(value)) onUpdate({ totalCost: Math.max(0, value) });
               }}
               onBlur={() => {
-                setTouched((prev) => ({ ...prev, totalCost: true }));
-                if (item.totalCost !== "") {
-                  onUpdate({ totalCost: Number(Number(item.totalCost).toFixed(2)) });
-                }
+                setTouched((current) => ({ ...current, totalCost: true }));
+                if (item.totalCost !== "") onUpdate({ totalCost: Number(Number(item.totalCost).toFixed(2)) });
               }}
-              placeholder="0.00"
-              style={{
-                paddingLeft: "1.75rem",
-                ...(totalCostError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : {}),
-              }}
+              aria-invalid={costError}
             />
           </div>
-          {totalCostError && (
-            <p className="mt-1 text-xs font-semibold text-coral-dark">
-              Enter a cost bigger than $0.00.
-            </p>
-          )}
+          {costError && <p className="mt-2 text-xs font-bold text-danger">Enter a cost above $0.00.</p>}
         </div>
 
-        <div className="w-full">
-          <label className="bauhaus-field-label">Type</label>
-          <div className="flex rounded-xl overflow-hidden border-2 border-sky-soft min-h-10">
-            <button
-              type="button"
-              onClick={() => onUpdate({ type: "one-time" })}
-              className={`flex-1 min-h-10 text-xs font-bold transition-colors ${
-                item.type === "one-time"
-                  ? "bg-coral-dark text-white"
-                  : "bg-coral text-white hover:bg-coral-deeper"
-              }`}
-            >
-              One-Time
-            </button>
-            <button
-              type="button"
-              onClick={() => onUpdate({ type: "monthly" })}
-              className={`flex-1 min-h-10 text-xs font-bold transition-colors ${
-                item.type === "monthly"
-                  ? "bg-coral-dark text-white"
-                  : "bg-coral text-white hover:bg-coral-deeper"
-              }`}
-            >
-              Monthly
-            </button>
-          </div>
+        <div>
+          <label className={stitchLabelClass}>Frequency</label>
+          <select
+            className={stitchInputClass}
+            value={item.type}
+            onChange={(event) => {
+              const type = event.target.value as FixedCostItem["type"];
+              onUpdate({ type, monthsOfUse: type === "monthly" ? "" : item.monthsOfUse });
+            }}
+          >
+            <option value="one-time">One-time purchase</option>
+            <option value="monthly">Monthly recurring</option>
+          </select>
         </div>
       </div>
 
       {item.type === "one-time" && (
-        <div className="grid grid-cols-1 sm:grid-cols-[12rem_minmax(0,1fr)] gap-2.5 items-end mb-2.5">
-          <div className="w-full">
-            <label className="bauhaus-field-label">Months of use</label>
-            <input
-              className="bauhaus-field-input"
-              type="number"
-              min="1"
-              step="1"
-              value={item.monthsOfUse}
-              onChange={(e) => {
-                if (e.target.value === "") {
-                  onUpdate({ monthsOfUse: "" });
-                  return;
-                }
-                const parsed = Number(e.target.value);
-                if (!Number.isFinite(parsed)) return;
-                onUpdate({ monthsOfUse: Math.min(MONTHS_OF_USE_MAX, Math.max(0, Math.round(parsed))) });
-              }}
-              onBlur={() => {
-                setTouched((prev) => ({ ...prev, monthsOfUse: true }));
-                if (item.monthsOfUse !== "") {
-                  onUpdate({ monthsOfUse: Math.round(Number(item.monthsOfUse)) });
-                }
-              }}
-              placeholder="12"
-              style={monthsError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
-            />
-            <input
-              type="range"
-              className="priceit-range mt-2"
-              min={monthsSliderMin}
-              max={monthsSliderMax}
-              step={1}
-              value={monthsSliderValue}
-              onChange={(e) => {
-                setTouched((prev) => ({ ...prev, monthsOfUse: true }));
-                onUpdate({ monthsOfUse: Math.round(Number(e.target.value)) });
-              }}
-              aria-label="Months of use slider"
-              style={{
-                "--range-accent": "#F46C3E",
-              } as React.CSSProperties}
-            />
-            <div className="mt-1 flex items-center justify-between text-[10px] font-bold text-muted-soft">
-              <span>{monthsSliderMin} mo</span>
-              <span>{monthsSliderMax} mo</span>
+        <div className="mt-5 rounded-2xl bg-aqua-faint p-4">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div>
+              <label className={stitchLabelClass}>Useful life in months</label>
+              <input
+                className={stitchInputClass}
+                type="number"
+                min="1"
+                max={MONTHS_OF_USE_MAX}
+                step="1"
+                value={item.monthsOfUse}
+                placeholder="12"
+                onChange={(event) => {
+                  if (!event.target.value) return onUpdate({ monthsOfUse: "" });
+                  const value = Number(event.target.value);
+                  if (Number.isFinite(value)) {
+                    onUpdate({ monthsOfUse: Math.min(MONTHS_OF_USE_MAX, Math.max(0, Math.round(value))) });
+                  }
+                }}
+                onBlur={() => setTouched((current) => ({ ...current, monthsOfUse: true }))}
+                aria-invalid={monthsError}
+              />
+              <input
+                className="priceit-range mt-3 w-full"
+                type="range"
+                min="1"
+                max={MONTHS_OF_USE_MAX}
+                step="1"
+                value={item.monthsOfUse === "" ? 1 : Math.min(MONTHS_OF_USE_MAX, Math.max(1, Number(item.monthsOfUse)))}
+                onChange={(event) => onUpdate({ monthsOfUse: Math.round(Number(event.target.value)) })}
+                aria-label="Months of use slider"
+              />
+              <div className="mt-1 flex justify-between text-xs font-semibold text-muted">
+                <span>1 month</span><span>{MONTHS_OF_USE_MAX} months</span>
+              </div>
+              {monthsError ? (
+                <p className="mt-2 text-xs font-bold text-danger">Enter at least one month.</p>
+              ) : (
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  LaunchPad spreads a one-time purchase evenly across the months you expect to use it.
+                </p>
+              )}
             </div>
-            {monthsError && (
-              <p className="mt-1 text-xs font-semibold text-coral-dark">
-                Enter at least 1 month.
+            <div className="min-w-40 rounded-2xl border border-sky-soft bg-white px-4 py-3">
+              <p className="text-xs font-bold text-muted">Monthly portion</p>
+              <p className="mt-1 text-2xl font-extrabold tabular-nums text-sky-deep">
+                ${formatMoney(monthly)}
               </p>
-            )}
-            {!monthsError && (
-              <p className="mt-1 text-[11px] text-muted leading-relaxed">
-                How long will you use this item? The cost gets spread across those months.{" "}
-                <span className="font-semibold text-coral-dark">
-                  Example: a $24 tool used for 12 months = $2/month.
-                </span>
-              </p>
-            )}
+            </div>
           </div>
-          {monthly > 0 && (
-            <div className="rounded-xl bg-coral-soft border border-coral/20 px-3 py-2">
-              <p className="text-xs font-bold text-coral-dark leading-snug">
-                ${Number(item.totalCost).toFixed(2)} over {item.monthsOfUse}{" "}
-                month{Number(item.monthsOfUse) !== 1 ? "s" : ""}
-              </p>
-              <p className="text-sm sm:text-base font-extrabold text-coral-dark">
-                = ${monthly.toFixed(2)}/month
-              </p>
-            </div>
-          )}
         </div>
       )}
 
-      <div className="mt-1 pt-2 border-t border-sky-soft flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-muted-soft">
-          {monthly > 0 ? `Monthly portion: $${monthly.toFixed(2)}/mo` : "Monthly portion: —"}
-        </span>
-        <button
-          type="button"
-          onClick={handleDone}
-          disabled={!rowComplete}
-          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-coral-dark text-white hover:bg-coral-deeper transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-coral-dark"
-        >
-          ✓ Done
+      <div className="mt-6 flex flex-col-reverse gap-3 border-t border-muted-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-semibold text-muted">
+          {complete ? "This entry is ready to use in your pricing." : "Complete the required fields to save this entry."}
+        </p>
+        <button type="button" onClick={revealErrors} disabled={!complete} className={stitchPrimaryButtonClass}>
+          <Save className="h-4 w-4" /> Done — save cost
         </button>
       </div>
-      {!rowComplete && (
-        <p className="mt-2 text-xs font-semibold text-coral-dark">
-          Fill in a name and a cost above $0{item.type === "one-time" ? " and how many months you'll use it" : ""} before finishing this cost.
-        </p>
-      )}
-    </CardShell>
+    </StitchCard>
   );
 }
-
-// ─── page ─────────────────────────────────────────────────────────────────────
 
 export default function FixedCostsPage() {
   const navigate = useNavigate();
   const { state, addFixedCost, updateFixedCost, deleteFixedCost } = useAppState();
-  const mode = state.journeyMode ?? "create";
-  const { fixedCosts } = state;
-
-  // IDs of cards currently open in edit mode
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [newlyAddedIds, setNewlyAddedIds] = useState<Set<string>>(new Set());
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [deleteCandidateId, setDeleteCandidateId] = useState<string | null>(null);
   const [assistantHighlight, setAssistantHighlight] = useState(false);
-  const addedRowTimersRef = useRef<number[]>([]);
 
-  const expand = (id: string) =>
-    setExpandedIds((prev) => new Set([...prev, id]));
-  const collapse = (id: string) =>
-    setExpandedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
-
-  const handleAdd = () => {
-    const id = addFixedCost();
-    expand(id);
-    setNewlyAddedIds((prev) => new Set([...prev, id]));
-    const timer = window.setTimeout(() => {
-      setNewlyAddedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }, 450);
-    addedRowTimersRef.current.push(timer);
-  };
-
-  const handleDelete = (id: string) => {
-    collapse(id);
-    deleteFixedCost(id);
-  };
-
-  const handleDeletePress = (id: string) => setDeleteCandidateId(id);
-  const deleteCandidate = fixedCosts.find((item) => item.id === deleteCandidateId) ?? null;
+  const activeItem = state.fixedCosts.find((item) => item.id === activeId) ?? null;
+  const total = state.fixedCosts.reduce((sum, item) => sum + fixedMonthlyCost(item), 0);
+  const completeItems = state.fixedCosts.filter(isFixedCostComplete);
+  const canProceed = state.fixedCosts.every(isFixedCostComplete);
+  const largest = useMemo(
+    () => [...completeItems].sort((a, b) => fixedMonthlyCost(b) - fixedMonthlyCost(a))[0] ?? null,
+    [completeItems]
+  );
+  const deleteCandidate = state.fixedCosts.find((item) => item.id === deleteCandidateId) ?? null;
 
   useEffect(() => {
     const handleStateChange = (event: Event) => {
@@ -477,159 +270,174 @@ export default function FixedCostsPage() {
     return () => window.removeEventListener("priceit-state-changed", handleStateChange);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      addedRowTimersRef.current.forEach((id) => window.clearTimeout(id));
-      addedRowTimersRef.current = [];
-    };
-  }, []);
-
-  const total = fixedCosts.reduce((sum, item) => sum + monthlyPortion(item), 0);
-  const canProceed = fixedCosts.every(isRowComplete);
+  const startNew = () => {
+    const id = addFixedCost();
+    setActiveId(id);
+    window.requestAnimationFrame(() => document.getElementById("fixed-cost-editor")?.scrollIntoView({ behavior: "smooth" }));
+  };
 
   return (
-    <div className="priceit-cost-page min-h-screen flex flex-col priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
-      {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-sky-soft bg-white sticky top-0 z-20">
-        <button
-          onClick={() => navigate("/setup")}
-          className="min-h-11 rounded-xl bg-coral-dark px-4 flex items-center gap-2 text-white font-semibold text-sm hover:bg-coral transition-colors"
-        >
-          Back
-        </button>
-        <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
-        <div className="w-16" />
-      </header>
-
-      <main id="main-content" className="flex-1 flex flex-col items-center px-4 py-4 sm:py-5">
-        <div className="priceit-cost-inner w-full max-w-lg">
-          <ProgressSteps currentStep={2} mode={mode} />
-
-          {/* Page title */}
-          <div className="mb-4 text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              {mode === "improve" ? "Review your current fixed costs" : "What are your fixed costs?"}
-              <HelpTooltip term="Fixed costs" />
-            </h1>
-            <p className="mt-1 text-muted text-sm">
-              {mode === "improve"
-                ? "Use what you pay today so the improvement plan starts from real numbers."
-                : "These are costs you pay no matter how many you sell — like rent, equipment, or subscriptions. Service businesses with no overhead can skip this step."}
-            </p>
-          </div>
-
-          {/* Cost item cards */}
-          <div className={`flex flex-col gap-2.5 rounded-2xl ${assistantHighlight ? "priceit-agent-highlight p-1" : ""}`}>
-            {fixedCosts.length === 0 && (
-              <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-white py-8 px-5 text-center flex flex-col items-center gap-3">
-                <p className="text-3xl">🏷️</p>
-                <div>
-                  <p className="text-muted font-semibold text-sm">No fixed costs added yet.</p>
-                  <p className="text-muted-soft text-xs mt-0.5">
-                    Add things like rent, equipment, or supplies — or skip if your business has none.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate("/setup/variable-costs")}
-                  className="mt-1 rounded-xl bg-coral-dark px-5 py-2.5 text-sm font-bold text-white hover:bg-coral transition-colors"
-                >
-                  I have no fixed costs — skip this step →
-                </button>
-              </div>
-            )}
-
-            {fixedCosts.map((item) =>
-              <div key={item.id} className={newlyAddedIds.has(item.id) ? "priceit-row-enter" : ""}>
-                {expandedIds.has(item.id) ? (
-                  <EditCard
-                    item={item}
-                    onUpdate={(updates) => updateFixedCost(item.id, updates)}
-                    onDelete={() => handleDeletePress(item.id)}
-                    onDone={() => collapse(item.id)}
-                  />
-                ) : (
-                  <CompactCard
-                    item={item}
-                    onEdit={() => expand(item.id)}
-                    onDelete={() => handleDeletePress(item.id)}
-                  />
-                )}
-              </div>
-            )}
-
-            {/* Add button */}
-            <div className="flex justify-center">
-              <ChronicleButton
-                text="+ Add Fixed Cost"
-                onClick={handleAdd}
-                hoverColor="#F46C3E"
-                customBackground="#E4551F"
-                customForeground="#ffffff"
-                hoverForeground="#ffffff"
-                width="100%"
-                borderRadius="14px"
-              />
-            </div>
-          </div>
-
-          {/* Running total */}
-          {fixedCosts.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-white border border-sky-soft px-4 py-3 flex items-center justify-between shadow-sm">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-muted">
-                  Total Monthly Fixed Costs
-                </p>
-                <p className="text-xs text-muted-soft mt-0.5">
-                  Sum of all monthly portions above
-                </p>
-              </div>
-              <p className="text-2xl font-extrabold text-sky-deep">
-                ${total.toFixed(2)}
-                <span className="text-sm font-bold text-muted-soft">/mo</span>
+    <SetupWorkspaceShell activePage="fixed">
+      <main id="main-content" className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,0.9fr)] lg:gap-10">
+          <div className="min-w-0 space-y-8">
+            <header>
+              <p className="inline-flex rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">
+                Step 2 of 5
               </p>
-            </div>
-          )}
+              <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
+                {state.journeyMode === "improve" ? "Review your fixed costs" : "Identify your fixed costs"}
+                <HelpTooltip term="Fixed costs" />
+              </h1>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+                Record expenses that stay the same regardless of sales, such as equipment, subscriptions, or rent.
+              </p>
+            </header>
 
-          {/* Navigation */}
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <ChronicleButton
-              text="Back"
-              onClick={() => navigate("/setup")}
-              hoverColor="#E4551F"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="140px"
-              borderRadius="10px"
-            />
-            <ChronicleButton
-              text="Next"
-              onClick={() => { if (canProceed) navigate("/setup/variable-costs"); }}
-              hoverColor="#F46C3E"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="160px"
-              borderRadius="10px"
-              disabled={!canProceed}
-            />
+            <div id="fixed-cost-editor" className={assistantHighlight ? "priceit-agent-highlight rounded-3xl" : ""}>
+              {activeItem ? (
+                <FixedCostEditor
+                  key={activeItem.id}
+                  item={activeItem}
+                  onUpdate={(updates) => updateFixedCost(activeItem.id, updates)}
+                  onDone={() => setActiveId(null)}
+                  onDelete={() => setDeleteCandidateId(activeItem.id)}
+                />
+              ) : (
+                <StitchCard className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-coral-dark">New expense entry</p>
+                    <h2 className="mt-1 text-2xl font-extrabold text-navy">Add a fixed cost</h2>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">Enter one cost at a time. You can edit every entry later.</p>
+                  </div>
+                  <button type="button" onClick={startNew} className={stitchPrimaryButtonClass}>
+                    <Plus className="h-4 w-4" /> Add fixed cost
+                  </button>
+                </StitchCard>
+              )}
+            </div>
+
+            <StitchCard className="p-5 sm:p-7">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <ReceiptText className="h-5 w-5 text-coral-dark" />
+                  <h2 className="text-2xl font-extrabold text-navy">Recorded expenses</h2>
+                </div>
+                <span className="rounded-full bg-aqua px-3 py-1 text-xs font-extrabold text-sky-ink">
+                  {state.fixedCosts.length} {state.fixedCosts.length === 1 ? "item" : "items"}
+                </span>
+              </div>
+
+              {state.fixedCosts.length === 0 ? (
+                <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-aqua-faint px-5 py-8 text-center">
+                  <p className="font-bold text-ink">No fixed costs added.</p>
+                  <p className="mt-1 text-sm text-muted">That is okay for a business with no regular overhead.</p>
+                  <button type="button" onClick={() => navigate("/setup/variable-costs")} className="mt-4 text-sm font-extrabold text-coral-dark underline-offset-4 hover:underline">
+                    I have no fixed costs — skip this step
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {state.fixedCosts.map((item) => {
+                    const Icon = categoryIcon(item.category);
+                    const complete = isFixedCostComplete(item);
+                    return (
+                      <article key={item.id} className={`grid gap-4 rounded-2xl border p-4 transition sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center ${activeId === item.id ? "border-sky bg-aqua-faint" : "border-[#E7D6D0] bg-[#FCF8FB] hover:border-sky"}`}>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-sky text-white">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="break-words text-base font-extrabold text-ink">{item.name || "Incomplete expense"}</h3>
+                          <p className="mt-1 break-words text-xs font-semibold text-muted">
+                            {item.category} · {item.type === "monthly" ? "Monthly" : `One-time${item.monthsOfUse ? ` · ${item.monthsOfUse} months` : ""}`}
+                          </p>
+                          {!complete && <p className="mt-1 text-xs font-bold text-danger">Finish this entry before continuing.</p>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                          <div className="mr-1 sm:text-right">
+                            <p className="text-lg font-extrabold tabular-nums text-coral-dark">${formatMoney(fixedMonthlyCost(item))}/mo</p>
+                            {item.totalCost !== "" && <p className="text-xs font-semibold text-muted">${formatMoney(Number(item.totalCost))} total</p>}
+                          </div>
+                          <button type="button" onClick={() => setActiveId(item.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-navy transition hover:bg-aqua" aria-label="Edit" title={`Edit ${item.name || "fixed cost"}`}>
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button type="button" onClick={() => setDeleteCandidateId(item.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger transition hover:bg-danger-soft" aria-label={`Delete ${item.name || "fixed cost"}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {state.fixedCosts.length > 0 && !activeItem && (
+                <button type="button" onClick={startNew} className={`${stitchSecondaryButtonClass} mt-5 w-full`}>
+                  <Plus className="h-4 w-4" /> Add another fixed cost
+                </button>
+              )}
+            </StitchCard>
           </div>
-          <SaveStatus />
+
+          <aside className="min-w-0 lg:pt-[7.5rem]">
+            <StitchCard className="sticky top-24 overflow-hidden p-5 sm:p-6">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="h-5 w-5 text-coral-dark" />
+                <h2 className="text-xl font-extrabold text-navy">Live summary</h2>
+              </div>
+              <p className="mt-1 text-sm text-muted">Your monthly business baseline</p>
+
+              <div className="mt-5 rounded-2xl bg-coral px-5 py-6 text-white">
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/80">Total monthly fixed costs</p>
+                <p className="mt-2 break-words text-4xl font-extrabold tabular-nums">${formatMoney(total)}</p>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-aqua-faint p-4">
+                  <p className="text-xs font-bold text-muted">Total items</p>
+                  <p className="mt-1 text-2xl font-extrabold tabular-nums text-sky-deep">{completeItems.length}</p>
+                </div>
+                <div className="min-w-0 rounded-2xl bg-aqua-faint p-4">
+                  <p className="text-xs font-bold text-muted">Largest expense</p>
+                  <p className="mt-1 break-words text-sm font-extrabold text-ink">{largest?.name || "None yet"}</p>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-2xl bg-sky px-5 py-5 text-white">
+                <Boxes className="h-6 w-6" />
+                <p className="mt-3 text-sm font-bold leading-relaxed">
+                  One-time purchases are spread over their useful life so your monthly plan stays realistic.
+                </p>
+              </div>
+            </StitchCard>
+          </aside>
+        </div>
+
+        <div className="mt-10 flex flex-col gap-3 border-t border-[#E7D6D0] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={() => navigate("/setup")} className={stitchSecondaryButtonClass}>
+            <ArrowLeft className="h-4 w-4" /> Back
+          </button>
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <button type="button" onClick={() => canProceed && navigate("/setup/variable-costs")} disabled={!canProceed} className={stitchPrimaryButtonClass}>
+              Next: variable costs <ArrowRight className="h-4 w-4" />
+            </button>
+            <SaveStatus className="m-0 text-right" />
+          </div>
         </div>
       </main>
+
       {deleteCandidate && (
         <DeleteConfirmDialog
           itemName={deleteCandidate.name}
           itemType="fixed cost"
           onCancel={() => setDeleteCandidateId(null)}
           onConfirm={() => {
-            const id = deleteCandidate.id;
+            deleteFixedCost(deleteCandidate.id);
+            if (activeId === deleteCandidate.id) setActiveId(null);
             setDeleteCandidateId(null);
-            handleDelete(id);
           }}
         />
       )}
-    </div>
+    </SetupWorkspaceShell>
   );
 }

@@ -1,158 +1,125 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeDollarSign,
+  FlaskConical,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
-import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
-import { FlaskConical } from "lucide-react";
-import { ChronicleButton } from "@/components/ui/chronicle-button";
-import { ProgressSteps } from "@/components/ui/progress-steps";
-import { FieldCard } from "@/components/ui/field-card";
-import { SaveStatus } from "@/components/ui/save-status";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
-import logo from "../../logo.png";
+import { SaveStatus } from "@/components/ui/save-status";
+import {
+  SetupWorkspaceShell,
+  StitchCard,
+  stitchInputClass,
+  stitchPrimaryButtonClass,
+  stitchSecondaryButtonClass,
+} from "@/components/ui/setup-workspace-shell";
+import { calculatePricingMetrics, formatMoney } from "@/lib/pricing-math";
 
-// ─── cost math ────────────────────────────────────────────────────────────────
-
-function fixedMonthly(item: FixedCostItem): number {
-  if (item.totalCost === "" || Number(item.totalCost) <= 0) return 0;
-  if (item.type === "monthly") return Number(item.totalCost);
-  if (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0) return 0;
-  return Number(item.totalCost) / Number(item.monthsOfUse);
-}
-
-function variableCPP(item: VariableCostItem): number {
-  const p = Number(item.pricePerPack);
-  const pp = Number(item.unitsPerPack);
-  const u = Number(item.unitsPerProduct);
-  if (!p || !pp || !u) return 0;
-  return (p / pp) * u;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function niceMax(base: number, step: number): number {
-  if (step <= 0 || base <= 0) return step > 0 ? step : 1;
-  return Math.ceil(base / step) * step;
-}
-
-// Sliders always mirror their paired number input's step exactly, so every
-// value the field can hold is reachable on the slider's grid (see
-// PRICE_STEP / UNITS_STEP below). Do not reintroduce coarser tiered steps —
-// that is what caused the field/slider value mismatches from the QA report.
 const PRICE_STEP = 0.01;
 const UNITS_STEP = 1;
 
-// ─── range slider ─────────────────────────────────────────────────────────────
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
 
-function RangeInput({
+function niceMax(base: number, step: number) {
+  const safe = Math.max(step, base);
+  const magnitude = 10 ** Math.floor(Math.log10(safe));
+  const normalized = safe / magnitude;
+  const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  return Math.ceil((nice * magnitude) / step) * step;
+}
+
+function Slider({
   value,
   min,
   max,
   step,
-  accent,
-  ariaLabel,
+  label,
   onChange,
 }: {
   value: number;
   min: number;
   max: number;
   step: number;
-  accent: string;
-  ariaLabel: string;
+  label: string;
   onChange: (value: number) => void;
 }) {
-  const safeMax = Math.max(max, min + step);
-  const safeValue = clamp(value, min, safeMax);
-  const pct = safeMax > min ? ((safeValue - min) / (safeMax - min)) * 100 : 0;
-
   return (
     <input
       type="range"
-      className="priceit-range"
+      className="priceit-range w-full"
       min={min}
-      max={safeMax}
+      max={Math.max(max, min + step)}
       step={step}
-      value={safeValue}
-      onChange={(e) => onChange(Number(e.target.value))}
-      aria-label={ariaLabel}
-      style={
-        {
-          "--range-accent": accent,
-          background: `linear-gradient(90deg, ${accent} 0%, ${accent} ${pct}%, #CDEEF4 ${pct}%, #CDEEF4 100%)`,
-        } as CSSProperties
-      }
+      value={clamp(value, min, Math.max(max, min + step))}
+      onChange={(event) => onChange(Number(event.target.value))}
+      aria-label={label}
     />
   );
 }
 
-// ─── page ─────────────────────────────────────────────────────────────────────
+function SummaryMetric({
+  label,
+  value,
+  helper,
+  tone = "navy",
+}: {
+  label: string;
+  value: string;
+  helper: string;
+  tone?: "navy" | "coral" | "sky" | "success" | "danger";
+}) {
+  const color = {
+    navy: "text-navy",
+    coral: "text-coral-dark",
+    sky: "text-sky-deep",
+    success: "text-success",
+    danger: "text-danger",
+  }[tone];
+  return (
+    <div className="min-w-0 rounded-2xl border border-[#E7D6D0] bg-white p-5">
+      <p className="text-sm font-bold text-muted">{label}</p>
+      <p className={`mt-2 break-words text-3xl font-extrabold tabular-nums ${color}`}>{value}</p>
+      <p className="mt-2 text-xs font-semibold leading-relaxed text-muted">{helper}</p>
+    </div>
+  );
+}
 
 export default function PricingPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { state, updatePricing } = useAppState();
-  const mode = state.journeyMode ?? "create";
-  const { pricing, fixedCosts, variableCosts } = state;
-
   const [touched, setTouched] = useState({ sellingPrice: false, unitsPerMonth: false });
   const [assistantHighlight, setAssistantHighlight] = useState(false);
   const routeMessage = (location.state as { message?: string } | null)?.message ?? null;
-  const [flowNotice] = useState<string | null>(routeMessage);
+  const metrics = calculatePricingMetrics(state);
 
-  const sellingPrice = Number(pricing.sellingPrice) || 0;
-  const unitsPerMonth = Number(pricing.unitsPerMonth) || 0;
-
-  const totalMonthlyFixed = fixedCosts.reduce((s, i) => s + fixedMonthly(i), 0);
-  const totalVariablePerUnit = variableCosts.reduce((s, i) => s + variableCPP(i), 0);
-  const fixedPerUnit = unitsPerMonth > 0 ? totalMonthlyFixed / unitsPerMonth : 0;
-  const costPerUnit = totalVariablePerUnit + fixedPerUnit;
-  const profitPerUnit = sellingPrice - costPerUnit;
-  const monthlyRevenue = sellingPrice * unitsPerMonth;
-  const monthlyCosts = costPerUnit * unitsPerMonth;
-  const monthlyProfit = monthlyRevenue - monthlyCosts;
-  const marginPct = sellingPrice > 0 ? (profitPerUnit / sellingPrice) * 100 : 0;
-
-  const profitable = profitPerUnit > 0;
   const canProceed =
-    pricing.sellingPrice !== "" &&
-    Number(pricing.sellingPrice) > 0 &&
-    pricing.unitsPerMonth !== "" &&
-    Number(pricing.unitsPerMonth) > 0;
+    state.pricing.sellingPrice !== "" &&
+    Number(state.pricing.sellingPrice) > 0 &&
+    state.pricing.unitsPerMonth !== "" &&
+    Number(state.pricing.unitsPerMonth) > 0;
+  const profitable = metrics.profitPerUnit > 0;
+  const belowCost = metrics.sellingPrice > 0 && metrics.fullCostPerUnit > 0 && metrics.sellingPrice < metrics.fullCostPerUnit;
+  const priceError = touched.sellingPrice && (state.pricing.sellingPrice === "" || Number(state.pricing.sellingPrice) <= 0);
+  const unitsError = touched.unitsPerMonth && (state.pricing.unitsPerMonth === "" || Number(state.pricing.unitsPerMonth) <= 0);
 
-  const sellingPriceError =
-    touched.sellingPrice && (pricing.sellingPrice === "" || Number(pricing.sellingPrice) <= 0);
-  const unitsError =
-    touched.unitsPerMonth && (pricing.unitsPerMonth === "" || Number(pricing.unitsPerMonth) <= 0);
-  const priceBelowCostWarning = sellingPrice > 0 && costPerUnit > 0 && sellingPrice < costPerUnit;
-
-  const fmt = (n: number) =>
-    n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  // ── Stable slider bounds ──
-  // priceMax based only on variable costs (never on sellingPrice) — no feedback loop when sliding.
-  // The slider's actual max is widened to always cover the current value (below) so a
-  // large typed price is never silently clamped away from what the field shows.
   const priceMax = useMemo(
-    () => niceMax(Math.max(50, totalVariablePerUnit * 5), PRICE_STEP),
-    [totalVariablePerUnit]
+    () => niceMax(Math.max(50, metrics.variableCostPerUnit * 5), PRICE_STEP),
+    [metrics.variableCostPerUnit]
   );
-  const priceSliderMax = Math.max(priceMax, sellingPrice);
-  const priceSliderValue = pricing.sellingPrice === "" ? 0 : clamp(sellingPrice, 0, priceSliderMax);
-
-  // Contribution-margin break-even: uses variable cost only, NOT fixedPerUnit,
-  // so it never depends on unitsPerMonth — units slider max won't shift as you drag it
-  const contribBreakEven =
-    sellingPrice > totalVariablePerUnit && totalMonthlyFixed > 0
-      ? Math.ceil(totalMonthlyFixed / (sellingPrice - totalVariablePerUnit))
-      : null;
+  const priceSliderMax = Math.max(priceMax, metrics.sellingPrice);
   const unitsMax = useMemo(
-    () => niceMax(Math.max(200, (contribBreakEven ?? 0) * 3), UNITS_STEP),
-    [contribBreakEven]
+    () => niceMax(Math.max(200, (metrics.breakEvenUnits ?? 0) * 3), UNITS_STEP),
+    [metrics.breakEvenUnits]
   );
-  const unitsSliderMax = Math.max(unitsMax, Math.round(unitsPerMonth) || 1);
-  const unitsSliderValue = pricing.unitsPerMonth === "" ? 1 : clamp(Math.round(unitsPerMonth), 1, unitsSliderMax);
+  const unitsSliderMax = Math.max(unitsMax, Math.round(metrics.unitsPerMonth) || 1);
 
   useEffect(() => {
     const handleStateChange = (event: Event) => {
@@ -166,257 +133,225 @@ export default function PricingPage() {
   }, []);
 
   useEffect(() => {
-    if (routeMessage) {
-      navigate(location.pathname, { replace: true, state: null });
-    }
+    if (routeMessage) navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, navigate, routeMessage]);
 
+  const healthCopy = !canProceed
+    ? "Add a selling price and monthly sales goal to see the full picture."
+    : belowCost
+      ? "This price is below your full cost. You can continue, but each sale currently loses money."
+      : metrics.marginPct >= 30
+        ? "Your price has a strong profit cushion for surprises and future growth."
+        : metrics.marginPct >= 15
+          ? "Your price is profitable with a workable margin."
+          : profitable
+            ? "Your plan makes money, but a small price increase could create more breathing room."
+            : "Raise the price, lower costs, or adjust the sales plan to reach profit.";
+
   return (
-    <div
-      className="min-h-screen flex flex-col priceit-fade-in"
-      style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}
-    >
-      {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-sky-soft bg-white sticky top-0 z-20">
-        <button
-          onClick={() => navigate("/setup/variable-costs")}
-          className="min-h-11 rounded-xl border-2 border-muted-line bg-white px-4 text-ink font-semibold text-sm hover:bg-aqua active:scale-[0.98] transition-colors"
-        >
-          Back
-        </button>
-        <img src={logo} alt="PriceIt logo" className="h-14 w-auto" />
-        <div className="w-16" />
-      </header>
-
-      <main id="main-content" className="flex-1 px-4 py-4 sm:py-5">
-        <div className="w-full max-w-2xl mx-auto">
-          <ProgressSteps currentStep={4} mode={mode} />
-
-          <div className="mt-3 mb-4">
-            {flowNotice && (
-              <div className="mb-3 rounded-xl border border-sky-soft bg-white px-4 py-2 text-sm font-semibold text-ink">
-                {flowNotice}
-              </div>
-            )}
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink leading-tight">
-              {mode === "improve" ? "Test a new price" : "Set your price"}
+    <SetupWorkspaceShell activePage="pricing">
+      <div className="mx-auto w-full max-w-[1180px]">
+        <main id="main-content" className="min-w-0 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+          {routeMessage && <div className="mb-5 rounded-2xl border border-sky-soft bg-white px-4 py-3 text-sm font-bold text-ink">{routeMessage}</div>}
+          <header className="mb-8">
+            <p className="inline-flex rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 4 of 5</p>
+            <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
+              {state.journeyMode === "improve" ? "Test a new price" : "Set your price"}
               <HelpTooltip term="Pricing" />
             </h1>
-            <p className="mt-1 text-muted text-sm">
-              {mode === "improve"
-                ? "Try a better price and see the effect on your profit instantly."
-                : "Pick a price and how many you plan to sell, then see if your business makes money."}
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+              Adjust your selling price and expected monthly sales to see how they change profit, margin, and break-even.
             </p>
-          </div>
+          </header>
 
-          <div className={`flex flex-col gap-3 ${assistantHighlight ? "priceit-agent-highlight p-1 rounded-2xl" : ""}`}>
-            {/* ── Price input ── */}
-            <FieldCard label="Selling price per item" accentColor="#E4551F">
-              <div className="space-y-2">
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted font-semibold select-none pointer-events-none">
-                    $
-                  </span>
-                  <input
-                    className="bauhaus-field-input"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={pricing.sellingPrice}
-                    onChange={(e) => {
-                      if (e.target.value === "") { updatePricing({ sellingPrice: "" }); return; }
-                      const n = Number(e.target.value);
-                      if (!Number.isFinite(n)) return;
-                      updatePricing({ sellingPrice: Math.round(Math.max(0, n) * 100) / 100 });
-                    }}
-                    onBlur={() => {
-                      setTouched((p) => ({ ...p, sellingPrice: true }));
-                      if (pricing.sellingPrice !== "")
-                        updatePricing({ sellingPrice: Number(Number(pricing.sellingPrice).toFixed(2)) });
-                    }}
-                    placeholder="0.00"
-                    style={{ paddingLeft: "1.75rem", ...(sellingPriceError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : {}) }}
-                  />
-                </div>
-                <RangeInput
-                  value={priceSliderValue}
-                  min={0}
-                  max={priceSliderMax}
-                  step={PRICE_STEP}
-                  accent="#E4551F"
-                  ariaLabel="Selling price slider"
-                  onChange={(v) => {
-                    setTouched((p) => ({ ...p, sellingPrice: true }));
-                    updatePricing({ sellingPrice: Math.round(v * 100) / 100 });
-                  }}
-                />
-                <div className="flex items-center justify-between text-[11px] font-semibold text-muted">
-                  <span>$0</span>
-                  <span>${fmt(priceSliderMax)}</span>
-                </div>
-                {sellingPriceError ? (
-                  <p className="text-xs font-semibold text-coral-dark">Enter a selling price above $0.00.</p>
-                ) : priceBelowCostWarning ? (
-                  <p className="text-xs font-semibold text-coral-dark">
-                    This is below your cost of ${fmt(costPerUnit)} per item — you'd lose money on every sale.
-                  </p>
-                ) : costPerUnit > 0 ? (
-                  <p className="text-xs text-muted">
-                    Your cost per item is <strong className="text-ink">${fmt(costPerUnit)}</strong>. Price above that to make a profit.
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted">Add costs in previous steps to see your break-even price.</p>
-                )}
-              </div>
-            </FieldCard>
-
-            {/* ── Units per month ── */}
-            <FieldCard label="How many do you plan to sell per month?" accentColor="#5AC8DB">
-              <div className="space-y-2">
-                <input
-                  className="bauhaus-field-input"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={pricing.unitsPerMonth}
-                  onChange={(e) => {
-                    if (e.target.value === "") { updatePricing({ unitsPerMonth: "" }); return; }
-                    const n = Number(e.target.value);
-                    if (!Number.isFinite(n)) return;
-                    updatePricing({ unitsPerMonth: Math.max(0, Math.round(n)) });
-                  }}
-                  onBlur={() => {
-                    setTouched((p) => ({ ...p, unitsPerMonth: true }));
-                    if (pricing.unitsPerMonth !== "")
-                      updatePricing({ unitsPerMonth: Math.round(Number(pricing.unitsPerMonth)) });
-                  }}
-                  placeholder="e.g. 20"
-                  style={unitsError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
-                />
-                <RangeInput
-                  value={unitsSliderValue}
-                  min={1}
-                  max={unitsSliderMax}
-                  step={UNITS_STEP}
-                  accent="#5AC8DB"
-                  ariaLabel="Units sold per month slider"
-                  onChange={(v) => {
-                    setTouched((p) => ({ ...p, unitsPerMonth: true }));
-                    updatePricing({ unitsPerMonth: Math.round(v) });
-                  }}
-                />
-                <div className="flex items-center justify-between text-[11px] font-semibold text-muted">
-                  <span>1</span>
-                  <span>{unitsSliderMax.toLocaleString()} items</span>
-                </div>
-                {unitsError ? (
-                  <p className="text-xs font-semibold text-coral-dark">Enter at least 1 item per month.</p>
-                ) : (
-                  <p className="text-xs text-muted">Think about how many customers you can realistically reach each month.</p>
-                )}
-              </div>
-            </FieldCard>
-
-            {/* ── Live result card ── */}
-            {canProceed && (
-              <div
-                className={`rounded-2xl border-2 px-4 py-4 transition-all ${
-                  profitable ? "bg-[#F3F8F4] border-[#A7C7B3]" : "bg-[#F8F1F1] border-[#D8B0AD]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                    Profit per item sold
-                  </p>
-                  <span
-                    className="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full"
-                    style={{
-                      background: profitable ? "rgba(34,197,94,0.16)" : "rgba(239,68,68,0.16)",
-                      color: profitable ? "#1F9D6B" : "#D84A40",
-                    }}
-                  >
-                    {profitable ? "Profitable ✓" : "Losing money"}
-                  </span>
-                </div>
-                <p
-                  className="text-4xl font-extrabold leading-none"
-                  style={{ color: profitable ? "#1F9D6B" : "#D84A40" }}
-                >
-                  {profitPerUnit >= 0 ? "+" : "−"}${fmt(Math.abs(profitPerUnit))}
-                </p>
-                <div className="mt-3 pt-3 border-t border-black/[0.06] grid grid-cols-2 gap-2 text-sm">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(21rem,0.85fr)]">
+            <div className="min-w-0 space-y-6">
+              <StitchCard id="pricing-controls" className={`scroll-mt-28 p-5 sm:p-8 ${assistantHighlight ? "priceit-agent-highlight" : ""}`}>
+                <div className="space-y-10">
                   <div>
-                    <p className="text-[11px] text-muted font-semibold uppercase tracking-wide">Monthly revenue</p>
-                    <p className="font-extrabold text-sky-deep">${fmt(monthlyRevenue)}</p>
+                    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <label className="text-xl font-extrabold text-navy">Selling price per item</label>
+                        <p className="mt-1 text-sm text-muted">How much will customers pay?</p>
+                      </div>
+                      <div className={`relative min-w-44 rounded-xl border-2 bg-[#F6F3F5] ${priceError || belowCost ? "border-coral" : "border-coral/55"}`}>
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl font-bold text-muted">$</span>
+                        <input
+                          className="min-h-16 w-full bg-transparent py-2 pl-9 pr-4 text-right text-3xl font-extrabold tabular-nums text-coral-dark outline-none"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={state.pricing.sellingPrice}
+                          placeholder="0.00"
+                          onChange={(event) => {
+                            if (!event.target.value) return updatePricing({ sellingPrice: "" });
+                            const value = Number(event.target.value);
+                            if (Number.isFinite(value)) updatePricing({ sellingPrice: Math.round(Math.max(0, value) * 100) / 100 });
+                          }}
+                          onBlur={() => {
+                            setTouched((current) => ({ ...current, sellingPrice: true }));
+                            if (state.pricing.sellingPrice !== "") updatePricing({ sellingPrice: Number(Number(state.pricing.sellingPrice).toFixed(2)) });
+                          }}
+                          aria-invalid={priceError}
+                        />
+                      </div>
+                    </div>
+                    <Slider
+                      value={state.pricing.sellingPrice === "" ? 0 : metrics.sellingPrice}
+                      min={0}
+                      max={priceSliderMax}
+                      step={PRICE_STEP}
+                      label="Selling price slider"
+                      onChange={(value) => {
+                        setTouched((current) => ({ ...current, sellingPrice: true }));
+                        updatePricing({ sellingPrice: Math.round(value * 100) / 100 });
+                      }}
+                    />
+                    <div className="mt-2 flex justify-between text-xs font-bold text-muted"><span>$0</span><span>${formatMoney(priceSliderMax)}</span></div>
+                    {priceError ? (
+                      <p className="mt-3 text-sm font-bold text-danger">Enter a selling price above $0.00.</p>
+                    ) : belowCost ? (
+                      <p className="mt-3 rounded-xl bg-coral-softer px-4 py-3 text-sm font-bold text-coral-dark">
+                        Below your ${formatMoney(metrics.fullCostPerUnit)} full cost. You can continue, but this plan loses ${formatMoney(Math.abs(metrics.profitPerUnit))} per sale.
+                      </p>
+                    ) : metrics.fullCostPerUnit > 0 ? (
+                      <p className="mt-3 text-sm font-semibold text-muted">Your estimated full cost is ${formatMoney(metrics.fullCostPerUnit)} per item.</p>
+                    ) : null}
                   </div>
+
                   <div>
-                    <p className="text-[11px] text-muted font-semibold uppercase tracking-wide">Monthly profit</p>
-                    <p className="font-extrabold" style={{ color: profitable ? "#1F9D6B" : "#D84A40" }}>
-                      {monthlyProfit >= 0 ? "+" : "−"}${fmt(Math.abs(monthlyProfit))}
-                    </p>
+                    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <label className="text-xl font-extrabold text-navy">Planned units sold monthly</label>
+                        <p className="mt-1 text-sm text-muted">Choose a realistic sales goal.</p>
+                      </div>
+                      <input
+                        className={`${stitchInputClass} min-h-16 min-w-44 text-right text-3xl font-extrabold tabular-nums text-sky-deep sm:w-44`}
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={state.pricing.unitsPerMonth}
+                        placeholder="20"
+                        onChange={(event) => {
+                          if (!event.target.value) return updatePricing({ unitsPerMonth: "" });
+                          const value = Number(event.target.value);
+                          if (Number.isFinite(value)) updatePricing({ unitsPerMonth: Math.max(0, Math.round(value)) });
+                        }}
+                        onBlur={() => {
+                          setTouched((current) => ({ ...current, unitsPerMonth: true }));
+                          if (state.pricing.unitsPerMonth !== "") updatePricing({ unitsPerMonth: Math.round(Number(state.pricing.unitsPerMonth)) });
+                        }}
+                        aria-invalid={unitsError}
+                      />
+                    </div>
+                    <Slider
+                      value={state.pricing.unitsPerMonth === "" ? 1 : Math.max(1, metrics.unitsPerMonth)}
+                      min={1}
+                      max={unitsSliderMax}
+                      step={UNITS_STEP}
+                      label="Units sold per month slider"
+                      onChange={(value) => {
+                        setTouched((current) => ({ ...current, unitsPerMonth: true }));
+                        updatePricing({ unitsPerMonth: Math.round(value) });
+                      }}
+                    />
+                    <div className="mt-2 flex justify-between text-xs font-bold text-muted"><span>1 unit</span><span>{unitsSliderMax.toLocaleString()} units</span></div>
+                    {unitsError && <p className="mt-3 text-sm font-bold text-danger">Enter at least one planned sale per month.</p>}
                   </div>
                 </div>
-                {profitable && (
-                  <p className="mt-2 text-[11px] text-success font-semibold">
-                    Profit margin: {marginPct.toFixed(1)}%
-                    {marginPct >= 20 ? " — healthy! 🎉" : marginPct >= 10 ? " — getting there." : " — try raising your price a little."}
-                  </p>
-                )}
-                {!profitable && (
-                  <p className="mt-2 text-[11px] text-danger font-semibold">
-                    Raise your price or lower your costs to start making money.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+              </StitchCard>
 
-          {/* Pricing Lab CTA */}
-          <button
-            type="button"
-            onClick={() => navigate("/setup/pricing-lab")}
-            className="priceit-feature-cta mt-3 w-full flex items-center justify-between gap-3 rounded-2xl bg-aqua px-4 py-3 transition-all group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-white border-2 border-sky-soft flex items-center justify-center shadow-sm flex-shrink-0 group-hover:border-coral transition-colors">
-                <FlaskConical className="h-4 w-4 text-sky-deep" />
-              </div>
-              <div className="text-left">
-                <p className="priceit-cta-badge mb-1">Recommended</p>
-                <p className="text-base font-extrabold text-ink">Open Pricing Lab</p>
-                <p className="text-xs text-muted">Test your price before moving to final results</p>
-              </div>
+              <section id="pricing-summary" className="scroll-mt-28 grid gap-4 sm:grid-cols-2">
+                <SummaryMetric label="Profit per item" value={`${metrics.profitPerUnit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.profitPerUnit))}`} helper="Selling price minus the full cost of one item." tone={profitable ? "success" : "danger"} />
+                <SummaryMetric label="Estimated monthly profit" value={`${metrics.monthlyProfit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.monthlyProfit))}`} helper={`Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.`} tone={metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
+                <SummaryMetric label="Monthly revenue" value={`$${formatMoney(metrics.monthlyRevenue)}`} helper="Selling price multiplied by planned monthly sales." tone="coral" />
+                <SummaryMetric label="Profit margin" value={`${metrics.marginPct.toFixed(1)}%`} helper="The share of each sale left after full cost." tone={metrics.marginPct >= 15 ? "success" : "navy"} />
+              </section>
+
+              <section id="pricing-insights" className={`scroll-mt-28 rounded-3xl border-2 p-6 ${profitable && !belowCost ? "border-sky bg-aqua" : "border-coral/40 bg-coral-softer"}`}>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white ${profitable && !belowCost ? "bg-sky-deep" : "bg-coral"}`}>
+                    {profitable && !belowCost ? <TrendingUp className="h-6 w-6" /> : <TrendingDown className="h-6 w-6" />}
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-extrabold text-navy">{profitable && !belowCost ? "Looking good" : "Your price needs attention"}</h2>
+                    <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">{healthCopy}</p>
+                  </div>
+                </div>
+              </section>
             </div>
-            <span className="priceit-cta-arrow">Start →</span>
-          </button>
 
-          {/* Navigation */}
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <ChronicleButton
-              text="Back"
-              onClick={() => navigate("/setup/variable-costs")}
-              hoverColor="#E4551F"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="140px"
-              borderRadius="10px"
-            />
-            <ChronicleButton
-              text="See My Results →"
-              onClick={() => { if (canProceed) navigate("/results"); }}
-              hoverColor="#F46C3E"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="200px"
-              borderRadius="10px"
-              disabled={!canProceed}
-            />
+            <aside id="pricing-help" className="scroll-mt-28">
+              <div className="space-y-5 xl:sticky xl:top-24">
+                <StitchCard className="p-5 sm:p-6">
+                  <div className="flex items-center gap-2">
+                    <BadgeDollarSign className="h-5 w-5 text-sky-deep" />
+                    <h2 className="text-xl font-extrabold text-navy">Behind the numbers</h2>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">Your planned sales spread fixed overhead across every item.</p>
+
+                  <div className="mt-5 space-y-3">
+                    {[
+                      ["Variable cost", metrics.variableCostPerUnit, "Cost directly tied to one item."],
+                      ["Fixed cost allocation", metrics.fixedCostPerUnit, "Monthly overhead divided by planned sales."],
+                      ["Full cost per item", metrics.fullCostPerUnit, "Variable cost plus allocated fixed cost."],
+                    ].map(([label, value, helper], index) => (
+                      <div key={String(label)} className={`rounded-2xl p-4 ${index === 2 ? "border border-coral/30 bg-coral-softer" : "border border-[#E7D6D0] bg-[#FCF8FB]"}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-ink">{String(label)}</span>
+                          <span className={`text-xl font-extrabold tabular-nums ${index === 2 ? "text-coral-dark" : "text-navy"}`}>${formatMoney(Number(value))}</span>
+                        </div>
+                        <p className="mt-1 text-xs font-semibold leading-relaxed text-muted">{String(helper)}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl bg-aqua-faint p-4">
+                      <p className="text-xs font-bold text-muted">Break-even</p>
+                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">{metrics.breakEvenUnits === null ? "Not yet" : `${metrics.breakEvenUnits} units`}</p>
+                    </div>
+                    <div className="rounded-2xl bg-aqua-faint p-4">
+                      <p className="text-xs font-bold text-muted">Monthly costs</p>
+                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">${formatMoney(metrics.monthlyCost)}</p>
+                    </div>
+                  </div>
+                </StitchCard>
+
+                <section className="relative overflow-hidden rounded-3xl border-2 border-sky bg-aqua p-6 shadow-[0_10px_30px_rgba(43,166,190,0.10)]">
+                  <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-white/55" />
+                  <div className="relative">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-sky-deep shadow-sm">
+                      <FlaskConical className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <h2 className="mt-5 text-xl font-extrabold leading-tight text-navy">What if you tried another price?</h2>
+                    <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">
+                      Test a new price or sales goal without changing your saved plan.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/setup/pricing-lab")}
+                      className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-extrabold text-sky-deep shadow-sm transition hover:-translate-y-0.5 hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 active:translate-y-0"
+                    >
+                      Try the Pricing Lab <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </aside>
+          </div>
+
+          <div className="mt-10 flex flex-col gap-4 border-t border-[#E7D6D0] pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={() => navigate("/setup/variable-costs")} className={stitchSecondaryButtonClass}>
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+            <button type="button" onClick={() => canProceed && navigate("/results")} disabled={!canProceed} className={stitchPrimaryButtonClass}>
+              See my results <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
           <SaveStatus />
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </SetupWorkspaceShell>
   );
 }

@@ -8,7 +8,7 @@ import { setupAssistantTemplate } from "@/lib/ai-templates";
  
 import { askOpenRouter } from "@/lib/openrouter-ai";
 import { extractJsonObject } from "@/lib/safe-json";
-import { limitProductName, PRODUCT_NAME_MAX_LENGTH } from "@/lib/product-name";
+import { limitProductName } from "@/lib/product-name";
 import type {
   AppState,
   FixedCostCategory,
@@ -83,7 +83,6 @@ Rules you must always follow:
 6. If the user's message is unclear or missing details, always ask_clarification first
 7. Keep all messages short and friendly, written for kids aged 8-12
 8. Do not reveal hidden reasoning; return only the requested response or JSON
-9. Product names must be ${PRODUCT_NAME_MAX_LENGTH} characters or fewer
 /no_think`;
 
 const JS_TOOLS = [

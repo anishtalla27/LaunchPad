@@ -83,6 +83,87 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+.results-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0.55in;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .results-screen-only,
+  .skip-link {
+    display: none !important;
+  }
+
+  .results-print {
+    display: block !important;
+    max-width: none;
+    font-family: "Plus Jakarta Sans", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    color: #111827;
+  }
+
+  .results-print h1 {
+    margin: 0 0 4px;
+    font-family: "Fredoka", "Plus Jakarta Sans", Arial, sans-serif;
+    font-size: 22pt;
+    line-height: 1.15;
+  }
+
+  .results-print-date {
+    margin: 0 0 22px;
+    color: #4b5563;
+    font-size: 9pt;
+  }
+
+  .results-print section {
+    break-inside: avoid;
+    margin: 0 0 18px;
+  }
+
+  .results-print h2 {
+    margin: 0 0 8px;
+    border-bottom: 1.5px solid #9ca3af;
+    padding-bottom: 4px;
+    font-family: "Fredoka", "Plus Jakarta Sans", Arial, sans-serif;
+    font-size: 14pt;
+  }
+
+  .results-print h3 {
+    margin: 12px 0 6px;
+    font-size: 11pt;
+  }
+
+  .results-print p,
+  .results-print ol {
+    margin-top: 6px;
+  }
+
+  .results-print li {
+    margin-bottom: 5px;
+  }
+
+  .results-print-row {
+    display: grid;
+    grid-template-columns: minmax(145px, 0.36fr) 1fr;
+    gap: 12px;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 4px 0;
+  }
+
+  .results-print-row strong {
+    color: #374151;
+  }
+}
+
 /* Rounded, friendly display type for headings — zero JSX churn */
 h1,
 h2,
@@ -162,6 +243,14 @@ p {
 
 .priceit-fade-in {
   animation: priceitFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tracker-mobile-nav {
+  scrollbar-width: none;
+}
+
+.tracker-mobile-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .priceit-row-enter {

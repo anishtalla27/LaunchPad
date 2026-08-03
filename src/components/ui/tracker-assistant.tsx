@@ -4,7 +4,6 @@ import { MarkdownMessage } from "@/components/ui/markdown-message";
 import {
   useTracker,
   type ExpenseCategory,
-  type FeedbackCategory,
   type GoalType,
   type TrackerData,
 } from "@/context/TrackerContext";
@@ -27,7 +26,6 @@ type ToolResult = { ok: true; message: string } | { ok: false; error: string };
 
 const MAX_AGENT_STEPS = 4;
 const EXPENSE_CATEGORIES: ExpenseCategory[] = ["Materials", "Packaging", "Booth Fee", "Marketing", "Tools", "Other"];
-const FEEDBACK_CATEGORIES: FeedbackCategory[] = ["Loved it", "Too expensive", "Wanted more options", "Quality issue", "Packaging", "Other"];
 const GOAL_TYPES: GoalType[] = ["money", "units", "custom"];
 
 const SYSTEM_PROMPT = `You are the LaunchPad Track My Business assistant for kids ages 8-12.
@@ -134,38 +132,6 @@ const TOOLS = [
   {
     type: "function",
     function: {
-      name: "add_event",
-      description: "Plan a market, fair, pop-up, or other business event",
-      parameters: {
-        type: "object",
-        properties: {
-          name: { type: "string" }, date: { type: "string" }, location: { type: "string" },
-          expectedCustomers: { type: "number" }, boothFee: { type: "number" }, eventGoal: { type: "string" },
-        },
-        required: ["name", "date"],
-        additionalProperties: false,
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "complete_event",
-      description: "Mark an existing event complete and record its results",
-      parameters: {
-        type: "object",
-        properties: {
-          eventId: { type: "string" }, unitsSold: { type: "number" }, revenue: { type: "number" }, expenses: { type: "number" },
-          whatWentWell: { type: "string" }, improvements: { type: "string" },
-        },
-        required: ["eventId"],
-        additionalProperties: false,
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
       name: "add_goal",
       description: "Add a money, units, or custom business goal",
       parameters: {
@@ -182,27 +148,12 @@ const TOOLS = [
   {
     type: "function",
     function: {
-      name: "add_feedback",
-      description: "Record customer feedback",
-      parameters: {
-        type: "object",
-        properties: {
-          comment: { type: "string" }, category: { type: "string", enum: FEEDBACK_CATEGORIES }, date: { type: "string" }, source: { type: "string" },
-        },
-        required: ["comment", "category", "date"],
-        additionalProperties: false,
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
       name: "delete_record",
       description: "Delete one tracker record only when the user explicitly requests deletion",
       parameters: {
         type: "object",
         properties: {
-          recordType: { type: "string", enum: ["product", "material", "sale", "expense", "event", "goal", "feedback"] },
+          recordType: { type: "string", enum: ["product", "material", "sale", "expense", "goal"] },
           recordId: { type: "string" },
         },
         required: ["recordType", "recordId"],
@@ -258,9 +209,7 @@ function stateNote(data: TrackerData): string {
     materials: data.materials.map((item) => ({ id: item.id, name: item.name, available: item.quantityAvailable, unitType: item.unitType, cost: item.cost, supplier: item.supplier })),
     sales: data.sales.map((item) => ({ id: item.id, date: item.date, product: item.productName, quantity: item.quantity, pricePerUnit: item.pricePerUnit, buyer: item.buyer })),
     expenses: data.expenses.map((item) => ({ id: item.id, date: item.date, name: item.name, amount: item.amount, category: item.category })),
-    events: data.events.map((item) => ({ id: item.id, name: item.name, date: item.date, location: item.location, completed: item.completed })),
     goals: data.goals.map((item) => ({ id: item.id, name: item.name, type: item.type, target: item.target, deadline: item.deadline })),
-    feedback: data.feedback.map((item) => ({ id: item.id, date: item.date, source: item.source, comment: item.comment, category: item.category })),
   })}`;
 }
 
@@ -344,28 +293,6 @@ export function TrackerAssistant() {
       return { ok: true, message: `Recorded the ${expenseName} expense for $${amount.toFixed(2)}.` };
     }
 
-    if (name === "add_event") {
-      const eventName = textArg(args.name);
-      const date = validDate(args.date);
-      const expectedCustomers = args.expectedCustomers === undefined ? "" : nonNegative(args.expectedCustomers);
-      const boothFee = args.boothFee === undefined ? "" : nonNegative(args.boothFee);
-      if (!eventName || !date || expectedCustomers === null || boothFee === null) return { ok: false, error: "An event needs a name, valid date, and non-negative optional numbers." };
-      tracker.addEvent({ name: eventName, date, location: textArg(args.location) ?? "", expectedCustomers, boothFee, eventGoal: textArg(args.eventGoal) ?? "", completed: false, unitsSold: "", revenueActual: "", expensesActual: "", whatWentWell: "", improvements: "" });
-      return { ok: true, message: `Added ${eventName} on ${date}.` };
-    }
-
-    if (name === "complete_event") {
-      const eventId = textArg(args.eventId);
-      const event = eventId ? dataRef.current.events.find((item) => item.id === eventId) : undefined;
-      if (!event) return { ok: false, error: "That event no longer exists." };
-      const unitsSold = args.unitsSold === undefined ? "" : nonNegative(args.unitsSold);
-      const revenue = args.revenue === undefined ? "" : nonNegative(args.revenue);
-      const expenses = args.expenses === undefined ? "" : nonNegative(args.expenses);
-      if (unitsSold === null || revenue === null || expenses === null) return { ok: false, error: "Event results cannot be negative." };
-      tracker.updateEvent(event.id, { completed: true, unitsSold, revenueActual: revenue, expensesActual: expenses, whatWentWell: textArg(args.whatWentWell) ?? "", improvements: textArg(args.improvements) ?? "" });
-      return { ok: true, message: `Marked ${event.name} complete and saved its results.` };
-    }
-
     if (name === "add_goal") {
       const goalName = textArg(args.name);
       const type = args.type as GoalType;
@@ -376,22 +303,13 @@ export function TrackerAssistant() {
       return { ok: true, message: `Added the goal “${goalName}” with a target of ${target}.` };
     }
 
-    if (name === "add_feedback") {
-      const comment = textArg(args.comment);
-      const category = args.category as FeedbackCategory;
-      const date = validDate(args.date);
-      if (!comment || !FEEDBACK_CATEGORIES.includes(category) || !date) return { ok: false, error: "Feedback needs a comment, valid category, and valid date." };
-      tracker.addFeedback({ comment, category, date, source: textArg(args.source) ?? "" });
-      return { ok: true, message: "Added that customer feedback." };
-    }
-
     if (name === "delete_record") {
       const type = textArg(args.recordType);
       const id = textArg(args.recordId);
       if (!type || !id) return { ok: false, error: "Deletion needs an exact record type and ID." };
       const collections = {
         product: dataRef.current.inventory, material: dataRef.current.materials, sale: dataRef.current.sales,
-        expense: dataRef.current.expenses, event: dataRef.current.events, goal: dataRef.current.goals, feedback: dataRef.current.feedback,
+        expense: dataRef.current.expenses, goal: dataRef.current.goals,
       };
       if (!(type in collections)) return { ok: false, error: "That record type cannot be deleted." };
       const item = collections[type as keyof typeof collections].find((entry) => entry.id === id);
@@ -400,10 +318,8 @@ export function TrackerAssistant() {
       else if (type === "material") tracker.deleteMaterialItem(id);
       else if (type === "sale") tracker.deleteSale(id);
       else if (type === "expense") tracker.deleteExpense(id);
-      else if (type === "event") tracker.deleteEvent(id);
-      else if (type === "goal") tracker.deleteGoal(id);
-      else tracker.deleteFeedback(id);
-      const label = "name" in item ? String(item.name) : "comment" in item ? String(item.comment) : `${type} record`;
+      else tracker.deleteGoal(id);
+      const label = "name" in item ? String(item.name) : `${type} record`;
       return { ok: true, message: `Deleted ${label}.` };
     }
 
@@ -457,18 +373,18 @@ export function TrackerAssistant() {
 
   return (
     <>
-      <div className={`fixed bottom-24 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}>
-        <section className="overflow-hidden rounded-2xl border border-sky-soft bg-white shadow-[0_12px_28px_rgba(43,43,43,0.18)]" aria-label="Track My Business AI assistant">
-          <header className="flex items-center justify-between border-b border-sky-soft bg-aqua px-3 py-2.5">
+      <div className={`fixed bottom-36 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 md:bottom-24 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}>
+        <section className="overflow-hidden rounded-xl border border-[#e3ebec] bg-white shadow-[0_18px_44px_rgba(47,48,69,0.16)]" aria-label="Track My Business AI assistant">
+          <header className="flex items-center justify-between border-b border-[#e3ebec] bg-[#2f3045] px-3 py-3 text-white">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-coral-dark text-white"><Bot className="h-4 w-4" /></span>
-              <div><p className="text-sm font-bold text-ink">Business Tracker Helper</p><p className="text-[11px] text-muted">Tell me what happened</p></div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[#5ac8db]"><Bot className="h-4 w-4" /></span>
+              <div><p className="text-sm font-bold text-white">Business tracker helper</p><p className="text-[11px] text-white/65">Tell me what happened</p></div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full bg-coral text-white" aria-label="Close tracker assistant"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20" aria-label="Close tracker assistant"><X className="h-4 w-4" /></button>
           </header>
 
           <div className="h-[360px] overflow-y-auto bg-white px-3 py-3" aria-live="polite">
-            {messages.length === 0 && <div className="rounded-xl border border-muted-line bg-white px-3 py-3 text-xs leading-relaxed text-muted">Try: “I sold 3 bracelets for $6 each today,” “Add the school fair on August 12,” or “I bought 50 beads for $8.”</div>}
+            {messages.length === 0 && <div className="rounded-lg border border-[#e3ebec] bg-[#f2fafb] px-3 py-3 text-xs leading-relaxed text-[#5b6472]">Try: “I sold 3 bracelets for $6 each today,” “I bought 50 beads for $8,” or “Add a goal to sell 20 keychains.”</div>}
             <div className="flex flex-col gap-2.5">
               {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[84%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm ${message.role === "user" ? "rounded-tr-sm bg-coral-dark text-white" : "rounded-tl-sm border border-sky-soft bg-white text-ink"}`}>{message.role === "assistant" ? <MarkdownMessage>{message.content}</MarkdownMessage> : message.content}</div></div>)}
               {working && <div className="flex justify-start"><div className="rounded-2xl rounded-tl-sm border border-sky-soft bg-white px-3 py-2 text-xs font-semibold text-muted">Updating your tracker…</div></div>}
@@ -486,7 +402,7 @@ export function TrackerAssistant() {
         </section>
       </div>
 
-      <button type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-coral-dark text-white shadow-[0_10px_22px_rgba(31,44,50,0.18)] transition-colors hover:bg-coral-deeper" aria-label={open ? "Close tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
+      <button type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-20 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-xl bg-[#2f3045] text-[#5ac8db] shadow-[0_10px_22px_rgba(47,48,69,0.22)] transition hover:-translate-y-0.5 hover:bg-[#25263a] md:bottom-6 md:right-6" aria-label={open ? "Close tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
     </>
   );
 }

@@ -7,7 +7,7 @@ import { writeDraftCache } from "@/lib/supabase/draft-cache";
 import { SaveStatus } from "@/components/ui/save-status";
 import { useAppState } from "@/context/AppStateContext";
 import { storageGetItem } from "@/lib/identity-storage";
-import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
+import { calculatePricingMetrics, roundMoney } from "@/lib/pricing-math";
 import logo from "../../logo.png";
 
 type Strategy = "cost-plus" | "market" | "value";
@@ -31,27 +31,8 @@ interface PricingStrategyDraft {
 
 const PRICING_STRATEGY_DRAFT_KEY = "priceit_pricing_strategy_draft_v1";
 
-function fixedMonthly(item: FixedCostItem): number {
-  if (item.totalCost === "" || Number(item.totalCost) <= 0) return 0;
-  if (item.type === "monthly") return Number(item.totalCost);
-  if (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0) return 0;
-  return Number(item.totalCost) / Number(item.monthsOfUse);
-}
-
-function variableCPP(item: VariableCostItem): number {
-  const p = Number(item.pricePerPack);
-  const pp = Number(item.unitsPerPack);
-  const u = Number(item.unitsPerProduct);
-  if (!p || !pp || !u) return 0;
-  return (p / pp) * u;
-}
-
 function fmt(n: number): string {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function roundMoney(n: number): number {
-  return Math.max(0, Math.round(n * 100) / 100);
 }
 
 function priceStepFor(amount: number): number {
@@ -171,9 +152,12 @@ export default function PricingStrategyPage() {
 
   const currentPrice = Number(pricing.sellingPrice) || 0;
   const unitsPerMonth = Number(pricing.unitsPerMonth) || 1;
-  const fixedMonthlyTotal = fixedCosts.reduce((sum, item) => sum + fixedMonthly(item), 0);
-  const variableCost = variableCosts.reduce((sum, item) => sum + variableCPP(item), 0);
-  const costPerProduct = variableCost + fixedMonthlyTotal / unitsPerMonth;
+  const metrics = calculatePricingMetrics({
+    fixedCosts,
+    variableCosts,
+    pricing: { sellingPrice: currentPrice, unitsPerMonth },
+  });
+  const costPerProduct = metrics.fullCostPerUnit;
   const [markupPct, setMarkupPct] = useState(() => {
     const draft = readPricingStrategyDraft().markupPct ?? 50;
     return Math.max(0, Math.min(500, Math.round(draft)));

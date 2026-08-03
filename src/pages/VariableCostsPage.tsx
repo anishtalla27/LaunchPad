@@ -1,361 +1,57 @@
-import React, { useRef, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calculator,
+  CircleDollarSign,
+  Divide,
+  Edit3,
+  FlaskConical,
+  Package,
+  PieChart,
+  Plus,
+  Save,
+  ShoppingBag,
+  Trash2,
+} from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
-import type { VariableCostItem, VariableCostCategory } from "@/context/AppStateContext";
-import { ChronicleButton } from "@/components/ui/chronicle-button";
-import { ProgressSteps } from "@/components/ui/progress-steps";
-import { injectBauhausCardStyles } from "@/components/ui/bauhaus-card";
-import { injectFieldCardStyles } from "@/components/ui/field-card";
-import { SaveStatus } from "@/components/ui/save-status";
+import type { VariableCostCategory, VariableCostItem } from "@/context/AppStateContext";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
-import logo from "../../logo.png";
+import { SaveStatus } from "@/components/ui/save-status";
+import {
+  SetupWorkspaceShell,
+  StitchCard,
+  stitchInputClass,
+  stitchLabelClass,
+  stitchPrimaryButtonClass,
+  stitchSecondaryButtonClass,
+} from "@/components/ui/setup-workspace-shell";
+import {
+  formatMoney,
+  isVariableCostComplete,
+  variableCostPerProduct,
+} from "@/lib/pricing-math";
 
-// ─── constants ────────────────────────────────────────────────────────────────
-
-const CATEGORY_OPTIONS: { value: VariableCostCategory; emoji: string; label: string }[] = [
-  { value: "Materials",    emoji: "🪡", label: "Materials" },
-  { value: "Ingredients",  emoji: "🧂", label: "Ingredients" },
-  { value: "Packaging",    emoji: "📫", label: "Packaging" },
-  { value: "Labor",        emoji: "🙌", label: "Labor" },
-  { value: "Other",        emoji: "✨", label: "Other" },
+const CATEGORY_OPTIONS: Array<{ value: VariableCostCategory; label: string }> = [
+  { value: "Materials", label: "Materials" },
+  { value: "Ingredients", label: "Ingredients" },
+  { value: "Packaging", label: "Packaging" },
+  { value: "Labor", label: "Direct labor" },
+  { value: "Other", label: "Other" },
 ];
 
-function categoryEmoji(cat: VariableCostCategory) {
-  return CATEGORY_OPTIONS.find((c) => c.value === cat)?.emoji ?? "✨";
-}
-
-// ─── math ─────────────────────────────────────────────────────────────────────
-
-function costPerProduct(item: VariableCostItem): number {
-  const price = Number(item.pricePerPack);
-  const perPack = Number(item.unitsPerPack);
-  const used = Number(item.unitsPerProduct);
-  if (!price || !perPack || !used) return 0;
-  return (price / perPack) * used;
-}
-
-function isRowComplete(item: VariableCostItem): boolean {
-  return (
-    item.name.trim() !== "" &&
-    item.pricePerPack !== "" && Number(item.pricePerPack) > 0 &&
-    item.unitsPerPack !== "" && Number(item.unitsPerPack) > 0 &&
-    item.unitsPerProduct !== "" && Number(item.unitsPerProduct) > 0
-  );
-}
-
-// ─── small tooltip helper ─────────────────────────────────────────────────────
-
-function Tip({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <span className="relative inline-flex items-center">
-      <button
-        type="button"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-full bg-coral-dark text-[9px] font-bold text-white hover:bg-coral transition-colors"
-        aria-label="Help"
-      >
-        ?
-      </button>
-      {open && (
-        <span className="absolute left-6 top-1/2 z-30 w-56 -translate-y-1/2 rounded-xl border border-sky-soft bg-white px-3 py-2 text-[11px] font-medium text-ink shadow-lg leading-relaxed normal-case tracking-normal">
-          {text}
-        </span>
-      )}
-    </span>
-  );
-}
-
-// ─── number input helper ──────────────────────────────────────────────────────
-
-function NumInput({
-  value,
-  onChange,
-  onBlur,
-  placeholder,
-  prefix,
-  min = 0,
-  step = "any",
-  showStepper = false,
-  stepAmount = 1,
-  invalid = false,
-}: {
-  value: number | "";
-  onChange: (v: number | "") => void;
-  onBlur?: () => void;
-  placeholder?: string;
-  prefix?: string;
-  min?: number;
-  step?: number | "any";
-  showStepper?: boolean;
-  stepAmount?: number;
-  invalid?: boolean;
-}) {
-  const numericValue = value === "" ? 0 : Number(value);
-  const currentValueRef = useRef(numericValue);
-  const repeatTimeoutRef = useRef<number | null>(null);
-  const repeatIntervalRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    currentValueRef.current = numericValue;
-  }, [numericValue]);
-
-  const applyStep = (delta: number) => {
-    const next = Math.max(min, Number((currentValueRef.current + delta).toFixed(4)));
-    currentValueRef.current = next;
-    onChange(next);
-  };
-
-  const stopPress = () => {
-    if (repeatTimeoutRef.current !== null) {
-      window.clearTimeout(repeatTimeoutRef.current);
-      repeatTimeoutRef.current = null;
-    }
-    if (repeatIntervalRef.current !== null) {
-      window.clearInterval(repeatIntervalRef.current);
-      repeatIntervalRef.current = null;
-    }
-  };
-
-  const startPress = (delta: number) => {
-    stopPress();
-    applyStep(delta);
-    repeatTimeoutRef.current = window.setTimeout(() => {
-      repeatIntervalRef.current = window.setInterval(() => applyStep(delta), 90);
-    }, 350);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (repeatTimeoutRef.current !== null) {
-        window.clearTimeout(repeatTimeoutRef.current);
-      }
-      if (repeatIntervalRef.current !== null) {
-        window.clearInterval(repeatIntervalRef.current);
-      }
-    };
-  }, []);
-
-  return (
-    <div className="relative">
-      {prefix && (
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted font-semibold select-none pointer-events-none text-sm">
-          {prefix}
-        </span>
-      )}
-      <input
-        className={`bauhaus-field-input ${showStepper ? "pr-[5.25rem]" : ""}`}
-        type="number"
-        min={min}
-        step={step}
-        value={value}
-        onChange={(e) => {
-          if (e.target.value === "") {
-            onChange("");
-            return;
-          }
-          onChange(Number(e.target.value));
-        }}
-        onBlur={onBlur}
-        placeholder={placeholder ?? "0"}
-        style={{
-          ...(prefix ? { paddingLeft: "1.75rem" } : {}),
-          ...(invalid ? { borderColor: "#F46C3E", background: "#FFF3ED" } : {}),
-        }}
-      />
-      {showStepper && (
-        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-          <button
-            type="button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              startPress(-stepAmount);
-            }}
-            onPointerUp={stopPress}
-            onPointerCancel={stopPress}
-            onPointerLeave={stopPress}
-            onBlur={stopPress}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                applyStep(-stepAmount);
-              }
-            }}
-            className="h-8 w-8 rounded-lg bg-coral-dark text-white text-base font-extrabold hover:bg-coral transition-colors"
-            aria-label={`Decrease value by ${stepAmount}`}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              startPress(stepAmount);
-            }}
-            onPointerUp={stopPress}
-            onPointerCancel={stopPress}
-            onPointerLeave={stopPress}
-            onBlur={stopPress}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                applyStep(stepAmount);
-              }
-            }}
-            className="h-8 w-8 rounded-lg bg-coral-dark text-white text-base font-extrabold hover:bg-coral transition-colors"
-            aria-label={`Increase value by ${stepAmount}`}
-          >
-            +
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── card shell (bauhaus gradient border + mouse tracking) ────────────────────
-
-function CardShell({
-  accentColor = "#E4551F",
-  compact = false,
-  children,
-}: {
-  accentColor?: string;
-  compact?: boolean;
-  children: React.ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    injectBauhausCardStyles();
-    injectFieldCardStyles();
-    const card = ref.current;
-    const onMove = (e: MouseEvent) => {
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left - rect.width / 2;
-      const y = e.clientY - rect.top - rect.height / 2;
-      card.style.setProperty("--rotation", Math.atan2(-x, y) + "rad");
-    };
-    card?.addEventListener("mousemove", onMove);
-    return () => card?.removeEventListener("mousemove", onMove);
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className="bauhaus-field-card"
-      style={{
-        "--card-bg": "#ffffff",
-        "--card-accent": accentColor,
-        "--card-radius": "1rem",
-        "--card-border-width": "2px",
-        padding: compact ? "0.75rem 1rem" : "1.1rem 1.4rem 1.35rem",
-      } as React.CSSProperties}
-    >
-      {children}
-    </div>
-  );
-}
-
-// ─── compact summary card ─────────────────────────────────────────────────────
-
-function CompactCard({
-  item,
-  onEdit,
-  onDelete,
-}: {
-  item: VariableCostItem;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const cpp = costPerProduct(item);
-
-  return (
-    <CardShell compact>
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 sm:gap-3 items-center">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl select-none leading-none">{categoryEmoji(item.category)}</span>
-            <p className={`font-bold text-sm leading-tight truncate ${item.name ? "text-ink" : "text-muted-soft"}`}>
-              {item.name || "Unnamed input"}
-            </p>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-            <span className="px-2 py-0.5 rounded-full bg-coral-dark text-white">{item.category}</span>
-            {item.unitsPerProduct !== "" && (
-              <span className="px-2 py-0.5 rounded-full bg-coral text-white">
-                {item.unitsPerProduct} used/product
-              </span>
-            )}
-            {item.unitsPerPack !== "" && (
-              <span className="px-2 py-0.5 rounded-full bg-sky text-white">
-                {item.unitsPerPack} per pack
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="shrink-0 text-left sm:text-right">
-          <p className="font-extrabold text-coral-dark text-base leading-tight">
-            {cpp > 0 ? `$${cpp.toFixed(2)}` : "—"}
-          </p>
-          <p className="text-[10px] text-muted-soft font-semibold">cost per product</p>
-        </div>
-
-        <div className="shrink-0 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onEdit}
-            className="min-h-10 rounded-lg px-3 py-1.5 text-xs font-bold bg-coral-dark text-white hover:bg-coral transition-colors"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="min-h-10 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
-            aria-label="Delete"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </CardShell>
-  );
-}
-
-function SectionTitle({
-  title,
-  hint,
-}: {
-  title: string;
-  hint: string;
-}) {
-  return (
-    <div className="rounded-xl border border-[#CDEEF4] bg-aqua-faint px-3 py-1.5 mb-2">
-      <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">{title}</p>
-      <p className="text-[11px] text-muted">{hint}</p>
-    </div>
-  );
-}
-
-// ─── expanded edit card ───────────────────────────────────────────────────────
-
-function EditCard({
+function VariableCostEditor({
   item,
   onUpdate,
-  onDelete,
   onDone,
+  onDelete,
 }: {
   item: VariableCostItem;
   onUpdate: (updates: Partial<VariableCostItem>) => void;
-  onDelete: () => void;
   onDone: () => void;
+  onDelete: () => void;
 }) {
   const [touched, setTouched] = useState({
     name: false,
@@ -363,244 +59,170 @@ function EditCard({
     unitsPerPack: false,
     unitsPerProduct: false,
   });
-  const cpp = costPerProduct(item);
-  const rowComplete = isRowComplete(item);
-  const nameError = touched.name && item.name.trim() === "";
+  const complete = isVariableCostComplete(item);
+  const unitCost = variableCostPerProduct(item);
+  const nameError = touched.name && !item.name.trim();
   const priceError = touched.pricePerPack && (item.pricePerPack === "" || Number(item.pricePerPack) <= 0);
-  const perPackError = touched.unitsPerPack && (item.unitsPerPack === "" || Number(item.unitsPerPack) <= 0);
-  const unitsPerProductError =
-    touched.unitsPerProduct &&
-    (item.unitsPerProduct === "" || Number(item.unitsPerProduct) <= 0);
+  const packError = touched.unitsPerPack && (item.unitsPerPack === "" || Number(item.unitsPerPack) <= 0);
+  const usedError = touched.unitsPerProduct && (item.unitsPerProduct === "" || Number(item.unitsPerProduct) <= 0);
 
-  // Done only finalizes a complete row; if somehow invoked while invalid, reveal
-  // every field error instead of collapsing the card with bad data.
-  const handleDone = () => {
-    if (!rowComplete) {
-      setTouched({ name: true, pricePerPack: true, unitsPerPack: true, unitsPerProduct: true });
-      return;
-    }
-    onDone();
+  const updateNumber = (
+    field: "pricePerPack" | "unitsPerPack" | "unitsPerProduct",
+    raw: string
+  ) => {
+    if (!raw) return onUpdate({ [field]: "" });
+    const value = Number(raw);
+    if (Number.isFinite(value)) onUpdate({ [field]: Math.max(0, value) });
   };
 
   return (
-    <CardShell accentColor={cpp > 0 ? "#F46C3E" : "#E4551F"}>
-      <SectionTitle
-        title="What This Item Is"
-        hint="Name the input and choose a category."
-      />
-
-      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_11rem_auto] gap-2 items-end mb-2.5">
-        <div className="min-w-0">
-          <label className="bauhaus-field-label">Input name</label>
-          <input
-            className="bauhaus-field-input"
-            type="text"
-            value={item.name}
-            onChange={(e) => onUpdate({ name: e.target.value })}
-            onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-            placeholder="e.g. Batteries, Fabric, Flour"
-            autoFocus
-            style={nameError ? { borderColor: "#F46C3E", background: "#FFF3ED" } : undefined}
-          />
-          {nameError && (
-            <p className="mt-1 text-xs font-semibold text-coral-dark">
-              Add a name so you can track this input.
-            </p>
-          )}
+    <StitchCard className="p-5 sm:p-7">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">Material details</p>
+          <h2 className="mt-1 text-2xl font-extrabold text-navy">
+            {item.name.trim() ? "Edit material or input" : "Add material or input"}
+          </h2>
         </div>
-        <div className="w-full">
-          <label className="bauhaus-field-label">Category</label>
-          <select
-            className="bauhaus-field-input"
-            value={item.category}
-            onChange={(e) => onUpdate({ category: e.target.value as VariableCostCategory })}
-            style={{
-              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230E92A3' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`,
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 10px center",
-              appearance: "none",
-              paddingRight: "2rem",
-            }}
-          >
-            {CATEGORY_OPTIONS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.emoji} {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="button"
-          onClick={onDelete}
-          className="sm:mb-[1px] min-h-10 shrink-0 flex items-center justify-center rounded-lg bg-coral text-white hover:bg-coral-deeper transition-colors text-xs font-bold px-3"
-          aria-label="Delete"
-        >
-          Delete
+        <button type="button" onClick={onDelete} className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-danger transition hover:bg-danger-soft active:scale-[0.98]">
+          <Trash2 className="h-4 w-4" /> Delete
         </button>
       </div>
 
-      <SectionTitle
-        title="Pack Math"
-        hint="Fill these three values to calculate cost per product."
-      />
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2.5">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label className="bauhaus-field-label flex items-center">
-            Price per pack
-            <Tip text="How much did you pay for one pack or bundle? e.g. $3.99 for a pack of batteries." />
-          </label>
-          <NumInput
-            value={item.pricePerPack}
-            onChange={(v) => onUpdate({ pricePerPack: v === "" ? "" : Math.max(0, Number(v)) })}
-            onBlur={() => {
-              setTouched((prev) => ({ ...prev, pricePerPack: true }));
-              if (item.pricePerPack !== "") {
-                onUpdate({ pricePerPack: Number(Number(item.pricePerPack).toFixed(2)) });
-              }
-            }}
-            placeholder="3.99"
-            prefix="$"
-            step="any"
-            invalid={priceError}
+          <label className={stitchLabelClass}>Input name</label>
+          <input
+            autoFocus
+            className={stitchInputClass}
+            value={item.name}
+            placeholder="e.g. Batteries, Fabric, Flour"
+            onChange={(event) => onUpdate({ name: event.target.value })}
+            onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+            aria-invalid={nameError}
           />
-          {priceError && (
-            <p className="mt-1 text-xs font-semibold text-coral-dark">
-              Enter a pack price bigger than $0.00.
-            </p>
-          )}
+          {nameError && <p className="mt-2 text-xs font-bold text-danger">Add a name for this input.</p>}
         </div>
 
         <div>
-          <label className="bauhaus-field-label flex items-center">
-            Units in pack
-            <Tip text="How many pieces come in that pack? e.g. 4 batteries in one pack." />
-          </label>
-          <NumInput
-            value={item.unitsPerPack}
-            onChange={(v) => onUpdate({ unitsPerPack: v === "" ? "" : Math.max(0, Number(v)) })}
-            onBlur={() => setTouched((prev) => ({ ...prev, unitsPerPack: true }))}
-            placeholder="4"
-            step="any"
-            showStepper
-            stepAmount={10}
-            invalid={perPackError}
-          />
-          {perPackError && (
-            <p className="mt-1 text-xs font-semibold text-coral-dark">
-              Enter how many units are in one pack.
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label className="bauhaus-field-label">
-            <div className="inline-flex items-center gap-1">
-              <span className="whitespace-nowrap">Used per product</span>
-              <Tip text="How many of this do you use to make one finished product? e.g. 2 batteries per toy." />
-            </div>
-          </label>
-          <NumInput
-            value={item.unitsPerProduct}
-            onChange={(v) => onUpdate({ unitsPerProduct: v === "" ? "" : Math.max(0, Number(v)) })}
-            onBlur={() => setTouched((prev) => ({ ...prev, unitsPerProduct: true }))}
-            placeholder="2"
-            step="any"
-            showStepper
-            stepAmount={1}
-            invalid={unitsPerProductError}
-          />
-          {unitsPerProductError && (
-            <p className="mt-1 text-xs font-semibold text-coral-dark">
-              Enter how many units you use per product.
-            </p>
-          )}
+          <label className={stitchLabelClass}>Category</label>
+          <select className={stitchInputClass} value={item.category} onChange={(event) => onUpdate({ category: event.target.value as VariableCostCategory })}>
+            {CATEGORY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
         </div>
       </div>
 
-      <div
-        className={`rounded-xl px-3 py-2.5 mb-2.5 transition-colors ${
-          cpp > 0
-            ? "bg-coral-soft border border-coral/25"
-            : "bg-aqua-faint border border-sky-soft"
-        }`}
-      >
-        {cpp > 0 ? (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-            <p className="text-xs text-coral-dark font-semibold">
-              (${Number(item.pricePerPack).toFixed(2)} ÷ {item.unitsPerPack}) × {item.unitsPerProduct}
-            </p>
-            <p className="text-base sm:text-lg font-extrabold text-coral-dark">
-              ${cpp.toFixed(2)} per product
-            </p>
+      <div className="my-6 h-px bg-muted-line" />
+
+      <div className="grid gap-5 sm:grid-cols-3">
+        <div>
+          <label className={stitchLabelClass}>Price per pack</label>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-bold text-muted">$</span>
+            <input
+              className={`${stitchInputClass} pl-8`}
+              type="number"
+              min="0"
+              step="any"
+              value={item.pricePerPack}
+              placeholder="0.00"
+              onChange={(event) => updateNumber("pricePerPack", event.target.value)}
+              onBlur={() => {
+                setTouched((current) => ({ ...current, pricePerPack: true }));
+                if (item.pricePerPack !== "") onUpdate({ pricePerPack: Number(Number(item.pricePerPack).toFixed(2)) });
+              }}
+              aria-invalid={priceError}
+            />
           </div>
-        ) : (
-          <p className="text-xs text-muted-soft font-semibold text-center">
-            Fill all three pack math fields to see the cost per product.
+          {priceError && <p className="mt-2 text-xs font-bold text-danger">Enter a price above $0.00.</p>}
+        </div>
+
+        <div>
+          <label className={stitchLabelClass}>Units in pack</label>
+          <input
+            className={stitchInputClass}
+            type="number"
+            min="0"
+            step="any"
+            value={item.unitsPerPack}
+            placeholder="e.g. 100"
+            onChange={(event) => updateNumber("unitsPerPack", event.target.value)}
+            onBlur={() => setTouched((current) => ({ ...current, unitsPerPack: true }))}
+            aria-invalid={packError}
+          />
+          {packError && <p className="mt-2 text-xs font-bold text-danger">Enter how many units are in the pack.</p>}
+        </div>
+
+        <div>
+          <label className={stitchLabelClass}>Used per product</label>
+          <input
+            className={`${stitchInputClass} border-sky bg-aqua-faint`}
+            type="number"
+            min="0"
+            step="any"
+            value={item.unitsPerProduct}
+            placeholder="e.g. 2"
+            onChange={(event) => updateNumber("unitsPerProduct", event.target.value)}
+            onBlur={() => setTouched((current) => ({ ...current, unitsPerProduct: true }))}
+            aria-invalid={usedError}
+          />
+          {usedError && <p className="mt-2 text-xs font-bold text-danger">Enter how many units one product uses.</p>}
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-col gap-4 rounded-2xl border-2 border-coral/20 bg-coral-softer p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-coral text-white">
+            <Calculator className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-muted">Estimated unit cost</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-coral-dark">${formatMoney(unitCost)}</p>
+          </div>
+        </div>
+        {complete && (
+          <p className="break-words text-sm font-bold text-muted">
+            (${formatMoney(Number(item.pricePerPack))} ÷ {item.unitsPerPack}) × {item.unitsPerProduct}
           </p>
         )}
       </div>
 
-      <div className="pt-2 border-t border-sky-soft flex items-center justify-between">
-        <span className="text-xs font-semibold text-muted-soft">
-          {categoryEmoji(item.category)} {item.category}
-        </span>
+      <div className="mt-6 flex flex-col-reverse gap-3 border-t border-muted-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-semibold text-muted">
+          {complete ? "This input is ready for the total." : "Complete all four required fields to save this input."}
+        </p>
         <button
           type="button"
-          onClick={handleDone}
-          disabled={!rowComplete}
-          className="min-h-10 rounded-xl px-4 py-1.5 text-xs font-extrabold bg-coral-dark text-white hover:bg-coral-deeper transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-coral-dark"
+          disabled={!complete}
+          onClick={() => {
+            setTouched({ name: true, pricePerPack: true, unitsPerPack: true, unitsPerProduct: true });
+            if (complete) onDone();
+          }}
+          className={stitchPrimaryButtonClass}
         >
-          ✓ Done
+          <Save className="h-4 w-4" /> Done — save input
         </button>
       </div>
-      {!rowComplete && (
-        <p className="mt-2 text-xs font-semibold text-coral-dark">
-          Add a name and fill all three pack-math fields with numbers above 0 before finishing this input.
-        </p>
-      )}
-    </CardShell>
+    </StitchCard>
   );
 }
-
-// ─── page ─────────────────────────────────────────────────────────────────────
 
 export default function VariableCostsPage() {
   const navigate = useNavigate();
   const { state, addVariableCost, updateVariableCost, deleteVariableCost } = useAppState();
-  const mode = state.journeyMode ?? "create";
-  const { variableCosts } = state;
-
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [newlyAddedIds, setNewlyAddedIds] = useState<Set<string>>(new Set());
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [deleteCandidateId, setDeleteCandidateId] = useState<string | null>(null);
   const [assistantHighlight, setAssistantHighlight] = useState(false);
-  const addRowTimersRef = useRef<number[]>([]);
 
-  const expand  = (id: string) => setExpandedIds((p) => new Set([...p, id]));
-  const collapse = (id: string) => setExpandedIds((p) => { const n = new Set(p); n.delete(id); return n; });
-
-  const handleAdd = () => {
-    const id = addVariableCost();
-    expand(id);
-    setNewlyAddedIds((prev) => new Set([...prev, id]));
-    const timer = window.setTimeout(() => {
-      setNewlyAddedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }, 450);
-    addRowTimersRef.current.push(timer);
-  };
-
-  const handleDelete = (id: string) => {
-    collapse(id);
-    deleteVariableCost(id);
-  };
-
-  const handleDeletePress = (id: string) => setDeleteCandidateId(id);
-  const deleteCandidate = variableCosts.find((item) => item.id === deleteCandidateId) ?? null;
+  const activeItem = state.variableCosts.find((item) => item.id === activeId) ?? null;
+  const completeItems = state.variableCosts.filter(isVariableCostComplete);
+  const total = completeItems.reduce((sum, item) => sum + variableCostPerProduct(item), 0);
+  const canProceed = state.variableCosts.every(isVariableCostComplete);
+  const deleteCandidate = state.variableCosts.find((item) => item.id === deleteCandidateId) ?? null;
+  const breakdown = useMemo(
+    () => completeItems.map((item) => ({ item, cost: variableCostPerProduct(item), pct: total > 0 ? (variableCostPerProduct(item) / total) * 100 : 0 })),
+    [completeItems, total]
+  );
 
   useEffect(() => {
     const handleStateChange = (event: Event) => {
@@ -613,157 +235,179 @@ export default function VariableCostsPage() {
     return () => window.removeEventListener("priceit-state-changed", handleStateChange);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      addRowTimersRef.current.forEach((id) => window.clearTimeout(id));
-      addRowTimersRef.current = [];
-    };
-  }, []);
-
-  const total = variableCosts.reduce((sum, item) => sum + costPerProduct(item), 0);
-  const canProceed = variableCosts.every(isRowComplete);
+  const startNew = () => {
+    const id = addVariableCost();
+    setActiveId(id);
+    window.requestAnimationFrame(() => document.getElementById("variable-cost-editor")?.scrollIntoView({ behavior: "smooth" }));
+  };
 
   return (
-    <div className="priceit-cost-page min-h-screen flex flex-col priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
-      {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-sky-soft bg-white sticky top-0 z-20">
-        <button
-          onClick={() => navigate("/setup/costs")}
-          className="min-h-11 rounded-xl bg-coral-dark px-4 flex items-center gap-2 text-white font-semibold text-sm hover:bg-coral transition-colors"
-        >
-          Back
-        </button>
-        <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
-        <div className="w-16" />
-      </header>
-
-      <main id="main-content" className="flex-1 flex flex-col items-center px-4 py-4 sm:py-5">
-        <div className="priceit-cost-inner w-full max-w-lg">
-          <ProgressSteps currentStep={3} mode={mode} />
-
-          <div className="mb-4 text-center">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              {mode === "improve" ? "Review what goes into each product or session" : "What goes into each product or session?"}
+    <SetupWorkspaceShell activePage="variable">
+      <main id="main-content" className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="inline-flex rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 3 of 5</p>
+            <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
+              {state.journeyMode === "improve" ? "Review what each product uses" : "Variable costs"}
               <HelpTooltip term="Variable costs" />
             </h1>
-            <p className="mt-1 text-muted text-sm">
-              {mode === "improve"
-                ? "Enter today's inputs so LaunchPad can spot where changes may help."
-                : "Add every material, ingredient, or supply you use per product or service session. Pure service businesses (tutoring, consulting, etc.) with no per-session costs can skip this step."}
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+              Record every material, ingredient, package, or paid input used to make exactly one product or service session.
             </p>
           </div>
+          <SaveStatus className="m-0 rounded-full border border-sky-soft bg-white px-4 py-2 text-left" />
+        </header>
 
-          {/* Item cards */}
-          <div className={`flex flex-col gap-2.5 rounded-2xl ${assistantHighlight ? "priceit-agent-highlight p-1" : ""}`}>
-            {variableCosts.length === 0 && (
-              <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-white py-8 px-5 text-center flex flex-col items-center gap-3">
-                <p className="text-3xl">🧩</p>
-                <div>
-                  <p className="text-muted font-semibold text-sm">No variable costs added yet.</p>
-                  <p className="text-muted-soft text-xs mt-0.5">
-                    Add materials or supplies per product — or skip if you're a service business with no per-session costs.
-                  </p>
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(19rem,0.85fr)]">
+          <div className="min-w-0 space-y-6">
+            <div id="variable-cost-editor" className={assistantHighlight ? "priceit-agent-highlight rounded-3xl" : ""}>
+              {activeItem ? (
+                <VariableCostEditor
+                  key={activeItem.id}
+                  item={activeItem}
+                  onUpdate={(updates) => updateVariableCost(activeItem.id, updates)}
+                  onDone={() => setActiveId(null)}
+                  onDelete={() => setDeleteCandidateId(activeItem.id)}
+                />
+              ) : (
+                <StitchCard className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">Add material or input</p>
+                    <h2 className="mt-1 text-2xl font-extrabold text-navy">Calculate one input at a time</h2>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">LaunchPad will turn pack prices into a cost for one product.</p>
+                  </div>
+                  <button type="button" onClick={startNew} className={stitchPrimaryButtonClass}>
+                    <Plus className="h-4 w-4" /> Add input
+                  </button>
+                </StitchCard>
+              )}
+            </div>
+
+            <StitchCard className="p-5 sm:p-7">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-2xl font-extrabold text-navy">Current inputs</h2>
+                <span className="rounded-full bg-aqua px-3 py-1 text-xs font-extrabold text-sky-ink">
+                  {state.variableCosts.length} {state.variableCosts.length === 1 ? "item" : "items"}
+                </span>
+              </div>
+
+              {state.variableCosts.length === 0 ? (
+                <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-aqua-faint px-5 py-8 text-center">
+                  <p className="font-bold text-ink">No per-product inputs added.</p>
+                  <p className="mt-1 text-sm text-muted">Service businesses sometimes have no variable costs.</p>
+                  <button type="button" onClick={() => navigate("/setup/pricing")} className="mt-4 text-sm font-extrabold text-coral-dark underline-offset-4 hover:underline">
+                    I have no variable costs — skip this step
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => navigate("/setup/pricing")}
-                  className="mt-1 rounded-xl bg-coral-dark px-5 py-2.5 text-sm font-bold text-white hover:bg-coral transition-colors"
-                >
-                  I have no variable costs — skip this step →
+              ) : (
+                <div className="space-y-3">
+                  {state.variableCosts.map((item, index) => {
+                    const complete = isVariableCostComplete(item);
+                    return (
+                      <article key={item.id} className={`grid gap-4 rounded-2xl border p-4 transition sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center ${activeId === item.id ? "border-sky bg-aqua-faint" : "border-[#E7D6D0] bg-[#FCF8FB] hover:border-sky"}`}>
+                        <div className={`flex h-11 w-11 items-center justify-center rounded-full ${index % 2 === 0 ? "bg-sky text-white" : "bg-navy text-white"}`}>
+                          <Package className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="break-words text-base font-extrabold text-ink">{item.name || "Incomplete input"}</h3>
+                          <p className="mt-1 break-words text-xs font-semibold text-muted">
+                            {item.pricePerPack !== "" && item.unitsPerPack !== "" ? `$${formatMoney(Number(item.pricePerPack))} ÷ ${item.unitsPerPack}` : item.category}
+                            {item.unitsPerProduct !== "" ? ` × ${item.unitsPerProduct} used` : ""}
+                          </p>
+                          {!complete && <p className="mt-1 text-xs font-bold text-danger">Finish this input before continuing.</p>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                          <p className="mr-1 text-lg font-extrabold tabular-nums text-coral-dark">${formatMoney(variableCostPerProduct(item))}</p>
+                          <button type="button" onClick={() => setActiveId(item.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-navy transition hover:bg-aqua" aria-label={`Edit ${item.name || "input"}`}>
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button type="button" onClick={() => setDeleteCandidateId(item.id)} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger transition hover:bg-danger-soft" aria-label={`Delete ${item.name || "input"}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {state.variableCosts.length > 0 && !activeItem && (
+                <button type="button" onClick={startNew} className={`${stitchSecondaryButtonClass} mt-5 w-full`}>
+                  <Plus className="h-4 w-4" /> Add another input
                 </button>
-              </div>
-            )}
-
-            {variableCosts.map((item) =>
-              <div key={item.id} className={newlyAddedIds.has(item.id) ? "priceit-row-enter" : ""}>
-                {expandedIds.has(item.id) ? (
-                  <EditCard
-                    item={item}
-                    onUpdate={(u) => updateVariableCost(item.id, u)}
-                    onDelete={() => handleDeletePress(item.id)}
-                    onDone={() => collapse(item.id)}
-                  />
-                ) : (
-                  <CompactCard
-                    item={item}
-                    onEdit={() => expand(item.id)}
-                    onDelete={() => handleDeletePress(item.id)}
-                  />
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-center">
-              <ChronicleButton
-                text="+ Add Input"
-                onClick={handleAdd}
-                hoverColor="#F46C3E"
-                customBackground="#E4551F"
-                customForeground="#ffffff"
-                hoverForeground="#ffffff"
-                width="100%"
-                borderRadius="14px"
-              />
-            </div>
+              )}
+            </StitchCard>
           </div>
 
-          {/* Running total */}
-          {variableCosts.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-white border border-sky-soft px-4 py-3 flex items-center justify-between shadow-sm">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-muted">
-                  Total Variable Cost
-                </p>
-                <p className="text-xs text-muted-soft mt-0.5">
-                  Cost of materials per product made
-                </p>
-              </div>
-              <p className="text-2xl font-extrabold text-coral-dark">
-                ${total.toFixed(2)}
-                <span className="text-sm font-bold text-muted-soft">/product</span>
-              </p>
+          <aside className="min-w-0 space-y-5">
+            <div className="rounded-3xl bg-gradient-to-br from-sky-deep to-navy p-6 text-white shadow-[0_14px_34px_rgba(47,48,69,0.16)]">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/75">Total cost per product</p>
+              <p className="mt-3 break-words text-4xl font-extrabold tabular-nums">${formatMoney(total)}</p>
+              <p className="mt-2 text-sm font-semibold text-white/75">Added to every product you plan to sell.</p>
             </div>
-          )}
 
-          {/* Navigation */}
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <ChronicleButton
-              text="Back"
-              onClick={() => navigate("/setup/costs")}
-              hoverColor="#E4551F"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="140px"
-              borderRadius="10px"
-            />
-            <ChronicleButton
-              text="Next"
-              onClick={() => { if (canProceed) navigate("/setup/pricing"); }}
-              hoverColor="#F46C3E"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="160px"
-              borderRadius="10px"
-              disabled={!canProceed}
-            />
-          </div>
-          <SaveStatus />
+            <StitchCard className="p-5 sm:p-6">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="h-5 w-5 text-sky-deep" />
+                <h2 className="text-xl font-extrabold text-navy">How we calculate this</h2>
+              </div>
+              <div className="mt-5 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 text-center">
+                <div className="rounded-xl bg-coral-softer p-3"><CircleDollarSign className="mx-auto h-5 w-5 text-coral-dark" /><p className="mt-1 text-[10px] font-bold text-muted">Pack price</p></div>
+                <Divide className="h-4 w-4 text-muted" />
+                <div className="rounded-xl bg-aqua p-3"><Package className="mx-auto h-5 w-5 text-sky-deep" /><p className="mt-1 text-[10px] font-bold text-muted">Pack units</p></div>
+                <span className="font-extrabold text-muted">×</span>
+                <div className="rounded-xl bg-coral-softer p-3"><ShoppingBag className="mx-auto h-5 w-5 text-coral-dark" /><p className="mt-1 text-[10px] font-bold text-muted">Amount used</p></div>
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-muted">We find the price of one pack unit, then multiply it by the amount one product uses.</p>
+            </StitchCard>
+
+            {breakdown.length > 0 && (
+              <StitchCard className="p-5 sm:p-6">
+                <div className="flex items-center gap-2">
+                  <PieChart className="h-5 w-5 text-sky-deep" />
+                  <h2 className="text-xl font-extrabold text-navy">Cost breakdown</h2>
+                </div>
+                <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-aqua">
+                  {breakdown.map(({ item, pct }, index) => (
+                    <span key={item.id} style={{ width: `${pct}%` }} className={index % 3 === 0 ? "bg-sky-deep" : index % 3 === 1 ? "bg-coral" : "bg-navy"} />
+                  ))}
+                </div>
+                <div className="mt-4 space-y-3">
+                  {breakdown.map(({ item, cost, pct }, index) => (
+                    <div key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 text-sm">
+                      <span className={`mt-1 h-2.5 w-2.5 rounded-full ${index % 3 === 0 ? "bg-sky-deep" : index % 3 === 1 ? "bg-coral" : "bg-navy"}`} />
+                      <span className="break-words font-semibold text-muted">{item.name}</span>
+                      <span className="font-extrabold tabular-nums text-ink">{pct.toFixed(0)}% · ${formatMoney(cost)}</span>
+                    </div>
+                  ))}
+                </div>
+              </StitchCard>
+            )}
+          </aside>
+        </div>
+
+        <div className="mt-10 flex flex-col gap-3 border-t border-[#E7D6D0] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={() => navigate("/setup/costs")} className={stitchSecondaryButtonClass}>
+            <ArrowLeft className="h-4 w-4" /> Back to fixed costs
+          </button>
+          <button type="button" onClick={() => canProceed && navigate("/setup/pricing")} disabled={!canProceed} className={stitchPrimaryButtonClass}>
+            Next: pricing <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       </main>
+
       {deleteCandidate && (
         <DeleteConfirmDialog
           itemName={deleteCandidate.name}
           itemType="variable cost"
           onCancel={() => setDeleteCandidateId(null)}
           onConfirm={() => {
-            const id = deleteCandidate.id;
+            deleteVariableCost(deleteCandidate.id);
+            if (activeId === deleteCandidate.id) setActiveId(null);
             setDeleteCandidateId(null);
-            handleDelete(id);
           }}
         />
       )}
-    </div>
+    </SetupWorkspaceShell>
   );
 }

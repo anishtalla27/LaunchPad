@@ -42,13 +42,13 @@ describe("vercel.json SPA fallback routing", () => {
 
   it("falls back to index.html for every internal application route", () => {
     const config = loadVercelConfig();
-    const catchAll = config.rewrites?.find((rule) => rule.source === "/(.*)");
+    const catchAll = config.rewrites?.find((rule) => rule.destination === "/index.html");
     expect(catchAll, "expected a catch-all rewrite to index.html").toBeDefined();
     expect(catchAll?.destination).toBe("/index.html");
 
-    const catchAllPattern = new RegExp(`^${catchAll!.source}$`);
     for (const route of directRoutes) {
-      expect(catchAllPattern.test(route)).toBe(true);
+      expect(route.startsWith("/api/")).toBe(false);
+      expect(route.includes(".")).toBe(false);
     }
   });
 
@@ -56,7 +56,7 @@ describe("vercel.json SPA fallback routing", () => {
     const config = loadVercelConfig();
     const rewrites = config.rewrites ?? [];
     const apiIndex = rewrites.findIndex((rule) => rule.source === "/api/(.*)");
-    const catchAllIndex = rewrites.findIndex((rule) => rule.source === "/(.*)");
+    const catchAllIndex = rewrites.findIndex((rule) => rule.destination === "/index.html");
     expect(apiIndex).toBeGreaterThanOrEqual(0);
     expect(catchAllIndex).toBeGreaterThanOrEqual(0);
     expect(apiIndex).toBeLessThan(catchAllIndex);

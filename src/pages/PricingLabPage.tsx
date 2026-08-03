@@ -1,59 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import { BadgeDollarSign, ClipboardCheck, TrendingUp } from "lucide-react";
-import { ChronicleButton } from "@/components/ui/chronicle-button";
-import { FieldCard } from "@/components/ui/field-card";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
-import { writeDraftCache } from "@/lib/supabase/draft-cache";
-import { ProgressSteps } from "@/components/ui/progress-steps";
-import { SaveStatus } from "@/components/ui/save-status";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  BarChart3,
+  Calculator,
+  CheckCircle2,
+  ClipboardCheck,
+  FlaskConical,
+  Lightbulb,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
+import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { SaveStatus } from "@/components/ui/save-status";
+import {
+  SetupWorkspaceShell,
+  StitchCard,
+  WorkspaceSectionNav,
+  stitchInputClass,
+  stitchPrimaryButtonClass,
+  stitchSecondaryButtonClass,
+} from "@/components/ui/setup-workspace-shell";
+import { writeDraftCache } from "@/lib/supabase/draft-cache";
 import { storageGetItem } from "@/lib/identity-storage";
-import type { FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
-import { unitsText } from "@/lib/format";
-import logo from "../../logo.png";
+import { PRICING_LAB_DRAFT_KEY } from "@/lib/saved-products";
+import {
+  calculatePricingMetrics,
+  formatMoney,
+  roundMoney,
+} from "@/lib/pricing-math";
 
-function fixedMonthly(item: FixedCostItem): number {
-  if (item.totalCost === "" || Number(item.totalCost) <= 0) return 0;
-  if (item.type === "monthly") return Number(item.totalCost);
-  if (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0) return 0;
-  return Number(item.totalCost) / Number(item.monthsOfUse);
-}
-
-function variableCPP(item: VariableCostItem): number {
-  const p = Number(item.pricePerPack);
-  const pp = Number(item.unitsPerPack);
-  const u = Number(item.unitsPerProduct);
-  if (!p || !pp || !u) return 0;
-  return (p / pp) * u;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function fmt(n: number): string {
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function roundMoney(n: number): number {
-  return Math.max(0, Math.round(n * 100) / 100);
-}
-
-function niceMax(base: number, step: number): number {
-  if (step <= 0 || base <= 0) return step > 0 ? step : 1;
-  return Math.ceil(base / step) * step;
-}
-
-// Sliders always mirror their paired number input's step exactly, so every
-// value the field can hold is reachable on the slider's grid — a coarser
-// tiered step is what caused the field/slider value mismatches from the QA
-// report (e.g. field showing 47, slider snapping to 46 or 51).
 const LAB_PRICE_STEP = 0.01;
 const EXPECTED_SALES_STEP = 1;
-
-const PRICING_LAB_DRAFT_KEY = "priceit_pricing_lab_draft_v1";
 
 interface PricingLabDraft {
   labPrice?: number;
@@ -65,390 +49,357 @@ function readPricingLabDraft(): PricingLabDraft {
   try {
     const parsed = JSON.parse(storageGetItem(PRICING_LAB_DRAFT_KEY) ?? "{}") as PricingLabDraft;
     return {
-      labPrice: typeof parsed.labPrice === "number" && Number.isFinite(parsed.labPrice) ? parsed.labPrice : undefined,
-      expectedSales: typeof parsed.expectedSales === "number" && Number.isFinite(parsed.expectedSales) ? parsed.expectedSales : undefined,
+      labPrice: typeof parsed.labPrice === "number" && Number.isFinite(parsed.labPrice) && parsed.labPrice >= 0 ? parsed.labPrice : undefined,
+      expectedSales: typeof parsed.expectedSales === "number" && Number.isFinite(parsed.expectedSales) && parsed.expectedSales > 0 ? Math.round(parsed.expectedSales) : undefined,
     };
   } catch {
     return {};
   }
 }
 
-function RangeInput({
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function niceMax(base: number, step: number) {
+  const safe = Math.max(step, base);
+  const magnitude = 10 ** Math.floor(Math.log10(safe));
+  const normalized = safe / magnitude;
+  const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  return Math.ceil((nice * magnitude) / step) * step;
+}
+
+function LabSlider({
   value,
   min,
   max,
   step,
-  accent,
-  ariaLabel,
+  label,
   onChange,
 }: {
   value: number;
   min: number;
   max: number;
   step: number;
-  accent: string;
-  ariaLabel: string;
+  label: string;
   onChange: (value: number) => void;
 }) {
-  const safeValue = clamp(value, min, max);
-  const pct = max > min ? ((safeValue - min) / (max - min)) * 100 : 0;
-
   return (
     <input
       type="range"
-      className="priceit-range"
+      className="priceit-range w-full"
+      value={clamp(value, min, Math.max(max, min + step))}
       min={min}
-      max={max}
+      max={Math.max(max, min + step)}
       step={step}
-      value={safeValue}
       onChange={(event) => onChange(Number(event.target.value))}
-      aria-label={ariaLabel}
-      style={
-        {
-          "--range-accent": accent,
-          background: `linear-gradient(90deg, ${accent} 0%, ${accent} ${pct}%, #CDEEF4 ${pct}%, #CDEEF4 100%)`,
-        } as CSSProperties
-      }
+      aria-label={label}
     />
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  helper,
-  accent = "#E4551F",
-  term,
-}: {
-  label: string;
-  value: string;
-  helper: string;
-  accent?: string;
-  term?: string;
-}) {
+function Delta({ value, format = "money" }: { value: number; format?: "money" | "percent" | "units" }) {
+  const positive = value > 0;
+  const negative = value < 0;
+  const absoluteValue = Math.abs(value);
+  const displayValue = format === "money"
+    ? `$${formatMoney(absoluteValue)}`
+    : format === "percent"
+      ? `${absoluteValue.toFixed(1)}%`
+      : Math.round(absoluteValue).toLocaleString();
+
   return (
-    <div className="rounded-2xl border border-sky-soft bg-white px-4 py-4 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
-          {label}
-          {term && <HelpTooltip term={term} />}
-        </p>
-        <span className="h-2.5 w-2.5 rounded-full" style={{ background: accent }} />
-      </div>
-      <p className="mt-2 text-2xl font-extrabold leading-tight text-ink">{value}</p>
-      <p className="mt-1 text-xs leading-relaxed text-muted">{helper}</p>
-    </div>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold ${positive ? "bg-success-soft text-success" : negative ? "bg-danger-soft text-danger" : "bg-aqua text-muted"}`}>
+      {positive ? <ArrowUp className="h-3 w-3" /> : negative ? <ArrowDown className="h-3 w-3" /> : null}
+      {positive ? "+" : negative ? "−" : ""}{displayValue}
+    </span>
   );
 }
 
 export default function PricingLabPage() {
   const navigate = useNavigate();
   const { state, updatePricing } = useAppState();
-  const { productInfo, pricing, fixedCosts, variableCosts } = state;
-  const mode = state.journeyMode ?? "create";
-
-  const currentPrice = Number(pricing.sellingPrice) || 0;
-  const currentUnits = Number(pricing.unitsPerMonth) || 0;
-  const fixedMonthlyTotal = fixedCosts.reduce((sum, item) => sum + fixedMonthly(item), 0);
-  const variableCost = variableCosts.reduce((sum, item) => sum + variableCPP(item), 0);
-  const fixedPerUnit = currentUnits > 0 ? fixedMonthlyTotal / currentUnits : 0;
-  const currentCostPerProduct = variableCost + fixedPerUnit;
-  const currentProfitPerProduct = currentPrice - currentCostPerProduct;
-  const currentMargin = currentPrice > 0 ? (currentProfitPerProduct / currentPrice) * 100 : 0;
-  const currentRevenue = currentPrice * currentUnits;
-  const currentMonthlyProfit = currentProfitPerProduct * currentUnits;
-  const currentBreakEven =
-    currentPrice > variableCost ? Math.ceil(fixedMonthlyTotal / (currentPrice - variableCost)) : null;
-
-  const [labPrice, setLabPrice] = useState(() => {
-    const draft = readPricingLabDraft();
-    return draft.labPrice ?? (currentPrice || Math.max(5, roundMoney(currentCostPerProduct + 2)));
-  });
-  const [expectedSales, setExpectedSales] = useState(() => {
-    const draft = readPricingLabDraft();
-    return draft.expectedSales ?? (currentUnits || 20);
+  const currentMetrics = calculatePricingMetrics(state);
+  const suggestedSales = 20;
+  const suggestedPrice = roundMoney(
+    Math.max(
+      5,
+      currentMetrics.variableCostPerUnit + currentMetrics.monthlyFixedCost / suggestedSales + 2
+    )
+  );
+  const initialDraft = useMemo(() => readPricingLabDraft(), []);
+  const [labPrice, setLabPrice] = useState(
+    initialDraft.labPrice ?? (currentMetrics.sellingPrice > 0 ? currentMetrics.sellingPrice : suggestedPrice)
+  );
+  const [expectedSales, setExpectedSales] = useState(
+    initialDraft.expectedSales ?? (currentMetrics.unitsPerMonth > 0 ? currentMetrics.unitsPerMonth : suggestedSales)
+  );
+  const labMetrics = calculatePricingMetrics({
+    fixedCosts: state.fixedCosts,
+    variableCosts: state.variableCosts,
+    pricing: { sellingPrice: labPrice, unitsPerMonth: expectedSales },
   });
 
   useEffect(() => {
-    writeDraftCache(
-      PRICING_LAB_DRAFT_KEY,
-      { labPrice, expectedSales }
-    );
+    writeDraftCache(PRICING_LAB_DRAFT_KEY, { labPrice, expectedSales });
   }, [expectedSales, labPrice]);
 
-  // Stable slider bounds — base computation never includes the current slider value so
-  // there's no feedback loop; the effective max (below, at the call site) is widened to
-  // always cover the current value so it's never silently clamped off the slider.
-  const labPriceMax = useMemo(
-    () => niceMax(Math.max(50, currentCostPerProduct * 5, variableCost * 5, currentPrice * 2), LAB_PRICE_STEP),
-    [currentCostPerProduct, variableCost, currentPrice]
+  const priceMax = useMemo(
+    () => niceMax(Math.max(50, currentMetrics.fullCostPerUnit * 5, currentMetrics.sellingPrice * 2), LAB_PRICE_STEP),
+    [currentMetrics.fullCostPerUnit, currentMetrics.sellingPrice]
   );
+  const priceSliderMax = Math.max(priceMax, labPrice);
+  const salesMax = useMemo(
+    () => niceMax(Math.max(200, currentMetrics.unitsPerMonth * 3, (currentMetrics.breakEvenUnits ?? 0) * 3), EXPECTED_SALES_STEP),
+    [currentMetrics.breakEvenUnits, currentMetrics.unitsPerMonth]
+  );
+  const salesSliderMax = Math.max(salesMax, expectedSales);
+  const canUseTestPrice = labPrice > 0 && (labMetrics.fullCostPerUnit <= 0 || labPrice >= labMetrics.fullCostPerUnit);
+  const testDiffers =
+    roundMoney(labPrice) !== roundMoney(currentMetrics.sellingPrice) ||
+    Math.round(expectedSales) !== Math.round(currentMetrics.unitsPerMonth);
+  const savedPlanCanShowResults =
+    currentMetrics.sellingPrice > 0 && currentMetrics.unitsPerMonth > 0;
 
-  const expectedSalesMax = useMemo(() => {
-    const be = currentBreakEven ?? 0;
-    return niceMax(Math.max(200, currentUnits * 3, be * 3), EXPECTED_SALES_STEP);
-  }, [currentBreakEven, currentUnits]);
+  const guidance = useMemo(() => {
+    if (labPrice <= currentMetrics.variableCostPerUnit) {
+      return {
+        title: "This test does not cover one product",
+        text: `Raise the price above the $${formatMoney(currentMetrics.variableCostPerUnit)} variable cost before using it.`,
+      };
+    }
+    if (labMetrics.monthlyProfit <= 0) {
+      return {
+        title: "The experiment is not profitable yet",
+        text: "Raise the test price, lower costs, or increase expected sales until monthly profit is above zero.",
+      };
+    }
+    if (labMetrics.marginPct >= 30) {
+      return {
+        title: "Strong price for growth",
+        text: "This test has a healthy cushion. Confirm that customers understand the product's value before applying it.",
+      };
+    }
+    if (labMetrics.marginPct >= 15) {
+      return {
+        title: "A workable test price",
+        text: "The experiment balances profit and a price you can test with a small group of customers.",
+      };
+    }
+    return {
+      title: "Profit is still thin",
+      text: "Try a small price increase or review the most expensive input before applying this test.",
+    };
+  }, [currentMetrics.variableCostPerUnit, labMetrics.marginPct, labMetrics.monthlyProfit, labPrice]);
 
-  const labPriceSliderMax = Math.max(labPriceMax, labPrice);
-  const expectedSalesSliderMax = Math.max(expectedSalesMax, expectedSales);
+  const warning = labPrice <= 0
+    ? "Set a test price above $0.00."
+    : !canUseTestPrice
+      ? `This test price is below the $${formatMoney(labMetrics.fullCostPerUnit)} full cost per sale.`
+      : null;
 
-  const revenue = labPrice * expectedSales;
-  const costPerUnitAtSales = variableCost + (expectedSales > 0 ? fixedMonthlyTotal / expectedSales : 0);
-  const profitPerSale = labPrice - costPerUnitAtSales;
-  const monthlyProfit = revenue - costPerUnitAtSales * expectedSales;
-  const margin = labPrice > 0 ? (profitPerSale / labPrice) * 100 : 0;
-  const breakEven = labPrice > variableCost ? Math.ceil(fixedMonthlyTotal / (labPrice - variableCost)) : null;
-  const canSaveTestPrice =
-    labPrice > 0 && (costPerUnitAtSales <= 0 || labPrice >= costPerUnitAtSales);
-  const saveTestPriceWarning =
-    labPrice <= 0
-      ? "Set a price above $0 before saving it to your plan."
-      : !canSaveTestPrice
-        ? `This test price is below your $${fmt(costPerUnitAtSales)} cost per sale. Raise it before saving.`
-        : null;
-
-  const feedback = useMemo(() => {
-    if (labPrice <= variableCost) return "Too low: this price does not cover the cost to make one product.";
-    if (margin >= 30) return "Strong profit. Make sure customers understand why it is worth the price.";
-    if (margin >= 15) return "Good balance. This price has room for profit and still feels testable.";
-    if (monthlyProfit > 0) return "Thin profit. A small price increase could make this healthier.";
-    return "Not profitable yet. Raise the price, lower costs, or sell more units.";
-  }, [labPrice, margin, monthlyProfit, variableCost]);
-
-  const currentDiagnosis = useMemo(() => {
-    if (currentPrice <= 0) return "Add a price first so the lab can judge your plan.";
-    if (currentProfitPerProduct <= 0) return "Your current price is below your full cost, so each sale loses money.";
-    if (currentMargin >= 30) return "Your current price has a strong profit cushion.";
-    if (currentMargin >= 15) return "Your current price looks workable, but it is still worth testing.";
-    return "Your current price makes money, but the profit is thin.";
-  }, [currentMargin, currentPrice, currentProfitPerProduct]);
+  const resetTest = () => {
+    setExpectedSales(suggestedSales);
+    setLabPrice(suggestedPrice);
+  };
 
   return (
-    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-6 py-4">
-        <button onClick={() => navigate("/setup/pricing")} className="min-h-11 rounded-xl bg-coral-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-coral">
-          Back
-        </button>
-        <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
-        <div className="w-16" />
-      </header>
+    <SetupWorkspaceShell activePage="lab">
+      <div className="mx-auto flex w-full max-w-[1280px]">
+        <WorkspaceSectionNav
+          productName={state.productInfo.productName}
+          links={[
+            { id: "lab-snapshot", label: "Saved plan", icon: BarChart3 },
+            { id: "lab-experiment", label: "Price experiment", icon: SlidersHorizontal },
+            { id: "lab-insights", label: "Pricing guidance", icon: Lightbulb },
+            { id: "lab-methods", label: "Pricing methods", icon: Calculator },
+          ]}
+        />
 
-      <main id="main-content" className="px-4 py-4 sm:py-5">
-        <div className="mx-auto w-full max-w-5xl">
-          <ProgressSteps currentStep={4} mode={mode} />
-
-          <div className="mb-5">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-deep">Pricing Lab</p>
-            <h1 className="mt-1 text-3xl font-extrabold leading-tight text-ink sm:text-[2.35rem]">
-              Understand your current price, then run a quick test.
-              <HelpTooltip term="Price test" />
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
-              This first screen focuses on what your current price does for {productInfo.productName || "your product"}. The next screen helps you choose a pricing method.
-            </p>
-          </div>
-
-          <section className="mb-4 rounded-3xl border border-sky-soft bg-white px-4 py-4 shadow-sm">
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <BadgeDollarSign className="h-6 w-6 text-sky-deep" />
-                  <h2 className="text-2xl font-extrabold text-ink">Current Pricing Snapshot</h2>
-                </div>
-                <p className="mt-1 text-base leading-relaxed text-muted">
-                  These numbers use your saved price, costs, and monthly sales estimate.
-                </p>
-              </div>
-              <p className="rounded-2xl border border-sky-soft bg-aqua px-4 py-3 text-base font-extrabold leading-snug text-ink sm:max-w-sm">
-                {currentDiagnosis}
+        <main id="main-content" className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+          <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <p className="inline-flex items-center gap-2 rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">
+                <FlaskConical className="h-4 w-4" /> Experimentation lab
+              </p>
+              <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
+                Pricing Lab <HelpTooltip term="Price test" />
+              </h1>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+                Simulate price and sales changes before making them part of your saved plan.
               </p>
             </div>
-
-            <div className="grid gap-4 lg:grid-cols-[1.08fr_0.92fr]">
-              <div className="rounded-3xl border border-sky-soft bg-aqua px-5 py-5 sm:px-6 sm:py-6">
-                <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">
-                  Main takeaway
-                </p>
-                <p className="mt-3 text-5xl font-extrabold leading-none text-ink sm:text-6xl">
-                  {currentProfitPerProduct >= 0 ? "+" : ""}${fmt(currentProfitPerProduct)}
-                </p>
-                <p className="mt-3 text-lg font-semibold leading-snug text-muted">
-                  profit each time you sell one at ${fmt(currentPrice)}.
-                </p>
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl bg-white px-4 py-4">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
-                      Monthly profit<HelpTooltip term="Monthly profit" />
-                    </p>
-                    <p className="mt-2 text-3xl font-extrabold leading-tight" style={{ color: currentMonthlyProfit >= 0 ? "#1F9D6B" : "#F46C3E" }}>
-                      {currentMonthlyProfit >= 0 ? "+" : ""}${fmt(currentMonthlyProfit)}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-white px-4 py-4">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-muted">
-                      Margin<HelpTooltip term="Profit margin" />
-                    </p>
-                    <p className="mt-2 text-3xl font-extrabold leading-tight text-coral-dark">
-                      {fmt(currentMargin)}%
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-3xl border border-sky-soft bg-white px-5 py-5 sm:px-6 sm:py-6">
-                <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-muted">
-                  Price check
-                </p>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-b border-sky-soft pb-4">
-                  <div>
-                    <p className="text-sm font-bold text-muted">Price</p>
-                    <p className="mt-1 text-3xl font-extrabold leading-tight text-ink">${fmt(currentPrice)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-muted">Cost</p>
-                    <p className="mt-1 text-3xl font-extrabold leading-tight text-ink">${fmt(currentCostPerProduct)}</p>
-                  </div>
-                </div>
-                <div className="mt-4 grid gap-3 text-base">
-                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                    <span className="text-muted">Monthly revenue</span>
-                    <strong className="text-ink">${fmt(currentRevenue)}</strong>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                    <span className="text-muted">Break-even</span>
-                    <strong className="text-ink">
-                      {currentBreakEven === null ? "Not yet" : unitsText(currentBreakEven)}
-                    </strong>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                    <span className="text-muted">Materials per item</span>
-                    <strong className="text-ink">${fmt(variableCost)}</strong>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-                    <span className="text-muted">Fixed costs/month</span>
-                    <strong className="text-ink">${fmt(fixedMonthlyTotal)}</strong>
-                  </div>
-                </div>
-                <p className="mt-4 rounded-2xl bg-aqua-faint px-4 py-3 text-sm leading-relaxed text-muted">
-                  Cost per product includes ${fmt(variableCost)} in materials plus about ${fmt(fixedPerUnit)} from fixed costs.
-                </p>
-              </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <button type="button" onClick={resetTest} className={stitchSecondaryButtonClass}>
+                <RotateCcw className="h-4 w-4" /> Reset test
+              </button>
+              <button
+                type="button"
+                disabled={!canUseTestPrice}
+                onClick={() => canUseTestPrice && updatePricing({ sellingPrice: roundMoney(labPrice), unitsPerMonth: Math.round(expectedSales) })}
+                className={stitchPrimaryButtonClass}
+              >
+                <CheckCircle2 className="h-4 w-4" /> Use test price
+              </button>
             </div>
-          </section>
+          </header>
 
-          <section className="mb-4 rounded-3xl border border-sky-soft bg-white px-4 py-4 shadow-sm">
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-coral-dark" />
-                  <h2 className="text-xl font-extrabold text-ink">Quick Price Test</h2>
+          <div className="grid gap-6 xl:grid-cols-2">
+            <StitchCard id="lab-snapshot" className="scroll-mt-28 p-5 sm:p-7">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-2xl font-extrabold text-navy">Current saved plan</h2>
+                <span className="rounded-full bg-[#F0EDEF] px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-muted">Before</span>
+              </div>
+              <div className="mt-8 text-center">
+                <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-muted">Selling price</p>
+                <p className="mt-3 text-5xl font-extrabold tabular-nums text-navy">${formatMoney(currentMetrics.sellingPrice)}</p>
+              </div>
+              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl bg-aqua-faint p-4 text-center">
+                  <p className="text-xs font-bold text-muted">Profit per unit</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">${formatMoney(currentMetrics.profitPerUnit)}</p>
                 </div>
-                <p className="mt-1 text-sm text-muted">Only two controls: price and expected monthly sales.</p>
-              </div>
-              <div className="rounded-2xl border border-sky-soft bg-aqua px-3 py-2 text-sm font-extrabold text-ink">
-                {feedback}
-              </div>
-            </div>
-
-            <div className="grid gap-3 lg:grid-cols-[0.95fr_1.05fr]">
-              <div className="grid gap-3">
-                <FieldCard label="Selling price" accentColor="#E4551F">
-                  <div className="grid gap-2">
-                    <input className="bauhaus-field-input" type="number" min="0" step={LAB_PRICE_STEP} value={labPrice} onChange={(event) => setLabPrice(roundMoney(Math.max(0, Number(event.target.value) || 0)))} />
-                    <RangeInput value={labPrice} min={0} max={labPriceSliderMax} step={LAB_PRICE_STEP} accent="#E4551F" ariaLabel="Lab selling price" onChange={(value) => setLabPrice(roundMoney(value))} />
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-muted">
-                      <span>$0</span>
-                      <span>${fmt(labPriceSliderMax)}</span>
-                    </div>
-                    {saveTestPriceWarning && (
-                      <p className="rounded-xl border border-coral/25 bg-coral-softer px-3 py-2 text-xs font-bold leading-relaxed text-coral-dark">
-                        {saveTestPriceWarning}
-                      </p>
-                    )}
-                  </div>
-                </FieldCard>
-                <FieldCard label="Expected sales per month" accentColor="#5AC8DB">
-                  <div className="grid gap-2">
-                    <input className="bauhaus-field-input" type="number" min="1" step={EXPECTED_SALES_STEP} value={expectedSales} onChange={(event) => setExpectedSales(Math.max(1, Math.round(Number(event.target.value) || 1)))} />
-                    <RangeInput value={expectedSales} min={1} max={expectedSalesSliderMax} step={EXPECTED_SALES_STEP} accent="#5AC8DB" ariaLabel="Expected sales volume" onChange={(value) => setExpectedSales(Math.round(value))} />
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-muted">
-                      <span>1</span>
-                      <span>{expectedSalesSliderMax.toLocaleString()} sales</span>
-                    </div>
-                  </div>
-                </FieldCard>
-              </div>
-
-              <div className="grid content-start gap-3 sm:grid-cols-2">
-                <MetricCard label="Monthly revenue" value={`$${fmt(revenue)}`} helper={`${expectedSales.toLocaleString()} sales x $${fmt(labPrice)}`} accent="#E4551F" term="Monthly revenue" />
-                <MetricCard label="Monthly profit" value={`${monthlyProfit >= 0 ? "+" : ""}$${fmt(monthlyProfit)}`} helper="Revenue minus monthly costs." accent={monthlyProfit >= 0 ? "#1F9D6B" : "#F46C3E"} term="Monthly profit" />
-                <MetricCard label="Profit per sale" value={`${profitPerSale >= 0 ? "+" : ""}$${fmt(profitPerSale)}`} helper="Average money kept per sale." accent={profitPerSale >= 0 ? "#1F9D6B" : "#F46C3E"} />
-                <MetricCard label="Break-even" value={breakEven === null ? "Not yet" : unitsText(breakEven)} helper="Sales needed before profit starts." accent="#5AC8DB" term="Break-even point" />
-              </div>
-            </div>
-          </section>
-
-          <section className="priceit-feature-cta mb-4 rounded-3xl bg-white px-4 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 flex-none items-center justify-center rounded-xl border-2 border-sky-soft bg-white text-sky-deep shadow-sm">
-                  <ClipboardCheck className="h-5 w-5" />
+                <div className="rounded-2xl bg-aqua-faint p-4 text-center">
+                  <p className="text-xs font-bold text-muted">Break-even</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{currentMetrics.breakEvenUnits === null ? "Not yet" : `${currentMetrics.breakEvenUnits} units`}</p>
                 </div>
+                <div className="rounded-2xl bg-aqua-faint p-4 text-center">
+                  <p className="text-xs font-bold text-muted">Monthly profit</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">${formatMoney(currentMetrics.monthlyProfit)}</p>
+                </div>
+                <div className="rounded-2xl bg-aqua-faint p-4 text-center">
+                  <p className="text-xs font-bold text-muted">Margin</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{currentMetrics.marginPct.toFixed(1)}%</p>
+                </div>
+              </div>
+            </StitchCard>
+
+            <StitchCard id="lab-experiment" className="relative scroll-mt-28 overflow-hidden border-2 border-sky p-5 sm:p-7">
+              <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-aqua blur-3xl" />
+              <div className="relative flex items-center justify-between gap-3">
+                <h2 className="text-2xl font-extrabold text-navy">Test price</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
+                  <Sparkles className="h-3 w-3" /> After
+                </span>
+              </div>
+
+              <div className="relative mt-7 space-y-8">
                 <div>
-                  <p className="priceit-cta-badge mb-1">Next screen</p>
-                  <h2 className="text-xl font-extrabold text-ink">Next: choose a pricing method</h2>
-                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                    After you understand the quick test, move to the next lab screen to compare cost-plus, market-based, and value-based pricing.
-                  </p>
+                  <label className="mb-3 block text-sm font-extrabold text-muted">Experimental selling price</label>
+                  <div className="relative mx-auto max-w-xs border-b-4 border-coral pb-2">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-3xl font-extrabold text-coral-dark">$</span>
+                    <input
+                      className="min-h-16 w-full bg-transparent pl-10 pr-3 text-center text-4xl font-extrabold tabular-nums text-coral-dark outline-none"
+                      type="number"
+                      min="0"
+                      step={LAB_PRICE_STEP}
+                      value={labPrice}
+                      onChange={(event) => setLabPrice(roundMoney(Math.max(0, Number(event.target.value) || 0)))}
+                    />
+                  </div>
+                  <LabSlider value={labPrice} min={0} max={priceSliderMax} step={LAB_PRICE_STEP} label="Lab selling price" onChange={(value) => setLabPrice(roundMoney(value))} />
+                  <div className="mt-2 flex justify-between text-xs font-bold text-muted"><span>$0</span><span>${formatMoney(priceSliderMax)}</span></div>
+                </div>
+
+                <div>
+                  <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                      <label className="block text-sm font-extrabold text-muted">Expected monthly sales</label>
+                      <p className="mt-1 text-xs font-semibold text-muted">This changes how fixed costs are spread per sale.</p>
+                    </div>
+                    <input
+                      className={`${stitchInputClass} min-h-14 text-right text-2xl font-extrabold tabular-nums text-sky-deep sm:w-36`}
+                      type="number"
+                      min="1"
+                      step={EXPECTED_SALES_STEP}
+                      value={expectedSales}
+                      onChange={(event) => setExpectedSales(Math.max(1, Math.round(Number(event.target.value) || 1)))}
+                    />
+                  </div>
+                  <LabSlider value={expectedSales} min={1} max={salesSliderMax} step={EXPECTED_SALES_STEP} label="Expected sales volume" onChange={(value) => setExpectedSales(Math.round(value))} />
+                  <div className="mt-2 flex justify-between text-xs font-bold text-muted"><span>1 sale</span><span>{salesSliderMax.toLocaleString()} sales</span></div>
+                </div>
+
+                {warning && <p className="rounded-xl border border-coral/30 bg-coral-softer px-4 py-3 text-sm font-bold text-coral-dark">{warning}</p>}
+              </div>
+            </StitchCard>
+          </div>
+
+          <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Experimental pricing results">
+            {[
+              ["Monthly revenue", `$${formatMoney(labMetrics.monthlyRevenue)}`, labMetrics.monthlyRevenue - currentMetrics.monthlyRevenue, "$"],
+              ["Monthly profit", `${labMetrics.monthlyProfit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(labMetrics.monthlyProfit))}`, labMetrics.monthlyProfit - currentMetrics.monthlyProfit, "$"],
+              ["Profit per sale", `${labMetrics.profitPerUnit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(labMetrics.profitPerUnit))}`, labMetrics.profitPerUnit - currentMetrics.profitPerUnit, "$"],
+              ["Profit margin", `${labMetrics.marginPct.toFixed(1)}%`, labMetrics.marginPct - currentMetrics.marginPct, "%"],
+            ].map(([label, value, delta, suffix]) => (
+              <div key={String(label)} className="rounded-2xl border border-[#E7D6D0] bg-white p-5">
+                <p className="text-xs font-bold text-muted">{String(label)}</p>
+                <p className="mt-2 break-words text-2xl font-extrabold tabular-nums text-navy">{String(value)}</p>
+                <div className="mt-3"><Delta value={Number(delta)} format={suffix === "%" ? "percent" : "money"} /></div>
+              </div>
+            ))}
+          </section>
+
+          <StitchCard id="lab-insights" className="mt-6 scroll-mt-28 p-5 sm:p-7">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-coral-dark" />
+              <h2 className="text-xl font-extrabold text-navy">Pricing guidance</h2>
+            </div>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <div className="rounded-2xl border-2 border-sky bg-aqua p-5">
+                <h3 className="font-extrabold text-navy">{guidance.title}</h3>
+                <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">{guidance.text}</p>
+              </div>
+              <div className="rounded-2xl border border-[#E7D6D0] bg-[#FCF8FB] p-5">
+                <h3 className="font-extrabold text-navy">Test with real customers</h3>
+                <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">Offer the experimental price to a small group before changing signs, listings, or packaging.</p>
+              </div>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Full cost per sale</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">${formatMoney(labMetrics.fullCostPerUnit)}</p></div>
+              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Break-even</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{labMetrics.breakEvenUnits === null ? "Not yet" : `${labMetrics.breakEvenUnits} units`}</p></div>
+              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Expected sales</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{expectedSales.toLocaleString()}</p></div>
+            </div>
+          </StitchCard>
+
+          <section id="lab-methods" className="mt-6 scroll-mt-28 rounded-3xl border border-sky-soft bg-aqua p-5 sm:p-7">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-deep"><ClipboardCheck className="h-6 w-6" /></div>
+                <div>
+                  <h2 className="text-xl font-extrabold text-navy">Choose a pricing method</h2>
+                  <p className="mt-1 max-w-2xl text-sm font-semibold leading-relaxed text-muted">Compare cost-plus, market-based, and value-based pricing using your real costs.</p>
                 </div>
               </div>
-              <ChronicleButton
-                text="Choose Method"
-                onClick={() => navigate("/setup/pricing-lab/strategies")}
-                hoverColor="#F46C3E"
-                customBackground="#E4551F"
-                customForeground="#ffffff"
-                hoverForeground="#ffffff"
-                width="175px"
-                borderRadius="10px"
-              />
+              <button type="button" onClick={() => navigate("/setup/pricing-lab/strategies")} className={stitchPrimaryButtonClass}>
+                Choose method <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </section>
 
-          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <ChronicleButton
-              text="Use Test Price"
-              onClick={() => {
-                if (!canSaveTestPrice) return;
-                updatePricing({ sellingPrice: roundMoney(labPrice), unitsPerMonth: Math.round(expectedSales) });
-              }}
-              hoverColor="#F46C3E"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="170px"
-              borderRadius="10px"
-              disabled={!canSaveTestPrice}
-            />
-            <ChronicleButton
-              text="See My Results"
-              onClick={() => navigate("/results")}
-              hoverColor="#F46C3E"
-              customBackground="#E4551F"
-              customForeground="#ffffff"
-              hoverForeground="#ffffff"
-              width="190px"
-              borderRadius="10px"
-            />
-          </div>
-          {saveTestPriceWarning && (
-            <p className="mb-3 rounded-2xl border border-coral/25 bg-white px-4 py-3 text-sm font-bold text-coral-dark">
-              {saveTestPriceWarning}
+          {testDiffers && (
+            <p className="mt-5 rounded-2xl border border-sky-soft bg-white px-4 py-3 text-sm font-bold text-muted">
+              Results still use the saved plan. Select <strong className="text-ink">Use test price</strong> to apply this experiment first.
             </p>
           )}
+
+          <div className="mt-6 flex flex-col gap-3 border-t border-[#E7D6D0] pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={() => navigate("/setup/pricing")} className={stitchSecondaryButtonClass}>
+              <ArrowLeft className="h-4 w-4" /> Back to pricing
+            </button>
+            <button
+              type="button"
+              onClick={() => savedPlanCanShowResults && navigate("/results")}
+              disabled={!savedPlanCanShowResults}
+              title={!savedPlanCanShowResults ? "Save a positive price and monthly sales plan first" : undefined}
+              className={stitchPrimaryButtonClass}
+            >
+              See my results <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
           <SaveStatus />
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </SetupWorkspaceShell>
   );
 }

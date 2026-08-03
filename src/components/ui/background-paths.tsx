@@ -2,9 +2,18 @@
 
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, FlaskConical, Lightbulb, Package, TrendingUp } from "lucide-react";
+import { ArrowRight, Calculator, ClipboardList, FlaskConical, Lightbulb, TrendingUp } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
+import { useTracker } from "@/context/TrackerContext";
 import type { JourneyMode } from "@/context/AppStateContext";
+import { enqueueProductSave } from "@/lib/supabase/product-repository";
+import { readSavedProducts, writeSavedProducts } from "@/lib/saved-products";
+import {
+    buildSampleSavedProducts,
+    buildSampleTrackerData,
+    mergeSampleSavedProducts,
+    mergeSampleTrackerData,
+} from "@/lib/sample-business";
 import logo from "../../../logo.png";
 
 function FloatingPaths({
@@ -61,10 +70,23 @@ function FloatingPaths({
     );
 }
 
+/** Reusable ambient layer used on the home screen and setup flow pages. */
+export function HomeBackgroundAnimation() {
+    return (
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            <div className="absolute -left-16 -top-16 h-72 w-72 rounded-full bg-sky/35 blur-3xl motion-safe:animate-float" />
+            <div className="absolute -bottom-20 -right-16 h-72 w-72 rounded-full bg-coral/15 blur-3xl motion-safe:animate-float [animation-delay:2s]" />
+            <FloatingPaths position={1} colorClass="text-sky" />
+            <FloatingPaths position={-1} colorClass="text-coral" />
+        </div>
+    );
+}
+
 export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
     const words = title.split(" ");
     const navigate = useNavigate();
     const { beginJourney, loadTestProject } = useAppState();
+    const { data: trackerData, hydrateData } = useTracker();
 
     const start = (mode: JourneyMode) => {
         beginJourney(mode);
@@ -72,6 +94,15 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
     };
 
     const startTestProject = () => {
+        loadTestProject();
+        const sampleProducts = buildSampleSavedProducts();
+        writeSavedProducts(mergeSampleSavedProducts(readSavedProducts(), sampleProducts));
+        sampleProducts.forEach((product) => enqueueProductSave(product));
+        hydrateData(mergeSampleTrackerData(trackerData, buildSampleTrackerData()));
+        navigate("/tracker?sample=loaded");
+    };
+
+    const startSetupSample = () => {
         loadTestProject();
         navigate("/setup/pricing");
     };
@@ -87,20 +118,25 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
             <div className="absolute right-4 top-4 z-20 rounded-xl border border-sky-soft bg-white p-2 shadow-sm sm:right-8 sm:top-6">
                 <img src={logo} alt="LaunchPad logo" className="h-10 w-auto sm:h-12" />
             </div>
-            <button
-                type="button"
-                onClick={startTestProject}
-                className="absolute left-4 top-4 z-20 inline-flex items-center gap-2 rounded-xl bg-coral-dark px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-coral sm:left-8 sm:top-6"
-            >
-                <FlaskConical className="h-4 w-4" />
-                Sample
-            </button>
-            <div className="absolute inset-0">
-                <div className="absolute -left-16 -top-16 h-72 w-72 rounded-full bg-sky/35 blur-3xl motion-safe:animate-float" />
-                <div className="absolute -bottom-20 -right-16 h-72 w-72 rounded-full bg-coral/15 blur-3xl motion-safe:animate-float [animation-delay:2s]" />
-                <FloatingPaths position={1} colorClass="text-sky" />
-                <FloatingPaths position={-1} colorClass="text-coral" />
+            <div className="absolute left-4 top-4 z-20 flex flex-col items-start gap-2 sm:left-8 sm:top-6 sm:flex-row">
+                <button
+                    type="button"
+                    onClick={startTestProject}
+                    className="inline-flex items-center gap-2 rounded-xl bg-coral-dark px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-coral active:scale-[0.98]"
+                >
+                    <FlaskConical className="h-4 w-4" />
+                    Business sample
+                </button>
+                <button
+                    type="button"
+                    onClick={startSetupSample}
+                    className="inline-flex items-center gap-2 rounded-xl border border-sky-soft bg-white px-3 py-2 text-xs font-bold text-sky-deep shadow-sm transition hover:border-coral hover:text-coral-dark active:scale-[0.98]"
+                >
+                    <Calculator className="h-4 w-4" />
+                    Setup sample
+                </button>
             </div>
+            <HomeBackgroundAnimation />
 
             <div id="main-content" className="relative z-10 container mx-auto px-4 text-center md:px-6">
                 <motion.div
@@ -109,10 +145,6 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                     transition={{ duration: 1 }}
                     className="mx-auto max-w-4xl"
                 >
-                    <span className="mb-5 inline-flex items-center gap-2 rounded-full border-2 border-sky-soft bg-white/80 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-sky-deep backdrop-blur-sm">
-                        <span className="h-1.5 w-1.5 rounded-full bg-coral" />
-                        A pricing coach for young founders
-                    </span>
                     <h1 className="mb-4 text-6xl font-bold leading-[0.92] tracking-tight text-ink sm:text-7xl md:text-8xl">
                         {words.map((word, wordIndex) => (
                             <span
@@ -183,24 +215,24 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
 
                     <button
                         type="button"
-                        onClick={() => navigate("/products")}
+                        onClick={() => navigate("/tracker")}
                         className="priceit-feature-cta mx-auto mt-5 flex w-full max-w-3xl items-center justify-between gap-4 rounded-3xl bg-white px-5 py-4 text-left transition-all"
                     >
                         <div className="flex items-center gap-4">
                             <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl border-2 border-sky-soft bg-white text-sky-deep shadow-sm">
-                                <Package className="h-6 w-6" />
+                                <ClipboardList className="h-6 w-6" />
                             </span>
                             <span>
-                                <span className="priceit-cta-badge mb-1">Saved products</span>
+                                <span className="priceit-cta-badge mb-1">Business dashboard</span>
                                 <span className="block text-lg font-extrabold text-ink">
-                                    See all products in your business
+                                    Track My Business
                                 </span>
                                 <span className="mt-1 block text-sm leading-relaxed text-muted">
-                                    Open saved plans, keep editing, duplicate an idea, or start another product.
+                                    Manage products, inventory, sales, expenses, and goals in one place.
                                 </span>
                             </span>
                         </div>
-                        <span className="priceit-cta-arrow">View →</span>
+                        <span className="priceit-cta-arrow">Open →</span>
                     </button>
                 </motion.div>
             </div>

@@ -54,14 +54,12 @@ export function ImprovementWizard({ initialValues, onChange, onComplete }: Impro
     setJustSaved(key);
     window.setTimeout(() => setJustSaved((current) => (current === key ? null : current)), 1200);
 
-    setCommittedKeys((prev) => {
-      const nextCommitted = new Set(prev);
-      nextCommitted.add(key);
-      if (nextCommitted.size === IMPROVEMENT_FIELDS.length) {
-        onComplete(next);
-      }
-      return nextCommitted;
-    });
+    const nextCommitted = new Set(committedKeys);
+    nextCommitted.add(key);
+    setCommittedKeys(nextCommitted);
+    if (nextCommitted.size === IMPROVEMENT_FIELDS.length) {
+      onComplete(next);
+    }
   };
 
   const setDraft = (rawValue: string) => {

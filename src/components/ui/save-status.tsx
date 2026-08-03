@@ -4,7 +4,7 @@ import {
   subscribeToPersistence,
 } from "@/lib/supabase/sync-status";
 
-export function SaveStatus() {
+export function SaveStatus({ className = "mt-2" }: { className?: string }) {
   const snapshot = useSyncExternalStore(
     subscribeToPersistence,
     getPersistenceSnapshot,
@@ -17,7 +17,7 @@ export function SaveStatus() {
       : "Saved on this device";
 
   return (
-    <p className="text-center text-[11px] text-muted-soft mt-2 select-none transition-all duration-300">
+    <p className={`text-center text-[11px] text-muted-soft select-none transition-all duration-300 ${className}`}>
       {label}
     </p>
   );

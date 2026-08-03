@@ -1,4 +1,3 @@
-import { PRODUCT_NAME_MAX_LENGTH } from "@/lib/product-name";
 import type { ImprovementDraft, ProductInfo } from "@/context/AppStateContext";
 
 // Deterministic field list for the "Improve a Current Product" interview.
@@ -123,7 +122,7 @@ export function isValidIntakeValue(key: ImprovementFieldKey, rawValue: string): 
     return Number.isFinite(n) && n >= 0;
   }
 
-  if (key === "productName") return value.length <= PRODUCT_NAME_MAX_LENGTH;
+  if (key === "productName") return true;
 
   return value.length >= 2;
 }

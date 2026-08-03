@@ -14,6 +14,7 @@ import {
 } from "@/lib/supabase/product-repository";
 import { removeDraftCache, writeDraftCache } from "@/lib/supabase/draft-cache";
 import { storageGetItem } from "@/lib/identity-storage";
+import { calculatePricingMetrics } from "@/lib/pricing-math";
 
 export const SAVED_PRODUCTS_STORAGE_KEY = "launchpad_saved_products_v1";
 
@@ -74,21 +75,6 @@ function makeId(): string {
   return `saved-product-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function fixedMonthly(item: FixedCostItem): number {
-  if (item.totalCost === "" || Number(item.totalCost) <= 0) return 0;
-  if (item.type === "monthly") return Number(item.totalCost);
-  if (item.monthsOfUse === "" || Number(item.monthsOfUse) <= 0) return 0;
-  return Number(item.totalCost) / Number(item.monthsOfUse);
-}
-
-function variableCostPerUnit(item: VariableCostItem): number {
-  const pricePerPack = Number(item.pricePerPack);
-  const unitsPerPack = Number(item.unitsPerPack);
-  const unitsPerProduct = Number(item.unitsPerProduct);
-  if (!pricePerPack || !unitsPerPack || !unitsPerProduct) return 0;
-  return (pricePerPack / unitsPerPack) * unitsPerProduct;
-}
-
 function readJson(key: string): unknown {
   if (typeof window === "undefined") return undefined;
   try {
@@ -109,28 +95,16 @@ function removeKey(key: string) {
 }
 
 export function calculateSavedProductSummary(state: Pick<AppState, "fixedCosts" | "variableCosts" | "pricing">): SavedProductSummary {
-  const sellingPrice = Number(state.pricing.sellingPrice) || 0;
-  const unitsPerMonth = Number(state.pricing.unitsPerMonth) || 0;
-  const monthlyFixed = state.fixedCosts.reduce((sum, item) => sum + fixedMonthly(item), 0);
-  const variablePerUnit = state.variableCosts.reduce((sum, item) => sum + variableCostPerUnit(item), 0);
-  const fixedPerUnit = unitsPerMonth > 0 ? monthlyFixed / unitsPerMonth : 0;
-  const costPerUnit = variablePerUnit + fixedPerUnit;
-  const profitPerUnit = sellingPrice - costPerUnit;
-  const monthlyRevenue = sellingPrice * unitsPerMonth;
-  const monthlyProfit = profitPerUnit * unitsPerMonth;
-  const profitMargin = sellingPrice > 0 ? (profitPerUnit / sellingPrice) * 100 : 0;
-  const breakEvenUnits = sellingPrice > variablePerUnit
-    ? Math.ceil(monthlyFixed / (sellingPrice - variablePerUnit))
-    : null;
+  const metrics = calculatePricingMetrics(state);
 
   return {
-    sellingPrice,
-    costPerUnit,
-    profitPerUnit,
-    monthlyRevenue,
-    monthlyProfit,
-    profitMargin,
-    breakEvenUnits,
+    sellingPrice: metrics.sellingPrice,
+    costPerUnit: metrics.fullCostPerUnit,
+    profitPerUnit: metrics.profitPerUnit,
+    monthlyRevenue: metrics.monthlyRevenue,
+    monthlyProfit: metrics.monthlyProfit,
+    profitMargin: metrics.marginPct,
+    breakEvenUnits: metrics.breakEvenUnits,
   };
 }
 

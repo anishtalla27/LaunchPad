@@ -6,14 +6,15 @@ import ResultsPage from "@/pages/ResultsPage";
 
 const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
 
+const aiMocks = vi.hoisted(() => ({
+  generateAI: vi.fn(),
+}));
+
 // Avoid any real network call — resolve every AI request with its own
 // deterministic template fallback, exactly like the app's built-in
 // "template" provider mode.
 vi.mock("@/lib/ai-provider", () => ({
-  generateAI: async (options: { template: () => string }) => ({
-    text: options.template(),
-    provider: "template",
-  }),
+  generateAI: aiMocks.generateAI,
 }));
 
 function seedImproveResultsState() {
@@ -71,6 +72,10 @@ function renderResults() {
 describe("ResultsPage — Improve journey before/after comparison", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    aiMocks.generateAI.mockReset().mockImplementation(async (options: { template: () => string }) => ({
+      text: options.template(),
+      provider: "template",
+    }));
   });
 
   it("shows a before/after/difference comparison using the captured current-product data", async () => {
@@ -108,5 +113,28 @@ describe("ResultsPage — Improve journey before/after comparison", () => {
 
     expect(screen.getByText(/fictional scenario/i)).toBeInTheDocument();
     expect(screen.getAllByText("Fictional").length).toBeGreaterThan(0);
+  });
+
+  it("grounds the analysis request in the real product, cost, price, sales, and profit plan", async () => {
+    seedImproveResultsState();
+    renderResults();
+
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+
+    const prompts = aiMocks.generateAI.mock.calls
+      .flatMap(([options]) => options.messages ?? [])
+      .map((message: { content: string }) => message.content)
+      .join("\n");
+
+    expect(prompts).toContain("Product: PocketPlan Cards");
+    expect(prompts).toContain("Description: Cards that help kids plan their allowance");
+    expect(prompts).toContain("Materials/ingredients already included: Cardstock");
+    expect(prompts).toContain("Fixed costs already included: Craft table");
+    expect(prompts).toContain("Fixed costs (monthly total): $20.00");
+    expect(prompts).toContain("Variable cost per unit: $0.20");
+    expect(prompts).toContain("Selling price: $8.00");
+    expect(prompts).toContain("Profit per unit: $7.30");
+    expect(prompts).toContain("Profit margin: 91.3%");
+    expect(prompts).toContain("Estimated units per month: 40");
   });
 });

@@ -1,5 +1,4 @@
 import { askOpenRouterText } from "@/lib/openrouter-ai";
-import { AIServiceError } from "@/lib/ai-service-error";
 
 export type AIProvider = "openrouter" | "template";
 export const AI_PROVIDER: AIProvider =
@@ -44,10 +43,11 @@ export async function generateAI(options: GenerateAIOptions): Promise<GenerateAI
       signal: options.signal,
     });
     return { text, provider: "openrouter" };
-  } catch (error) {
-    if (error instanceof AIServiceError && ["AUTH_FAILED", "SERVICE_UNAVAILABLE", "MISSING_API_KEY"].includes(error.code)) {
-      return { text: options.template(), provider: "template" };
-    }
-    throw error;
+  } catch {
+    // The template is a complete, grounded response—not a placeholder. Any
+    // upstream failure should degrade to it. Do not depend on `instanceof`
+    // here: errors crossing a hot-reload or bundle boundary can have the right
+    // code but a different class identity.
+    return { text: options.template(), provider: "template" };
   }
 }
