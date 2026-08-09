@@ -95,4 +95,39 @@ describe("Tracker inventory & sales form guards (H5, H6)", () => {
     expect(screen.queryByText(/only have 25 pieces of Glow cord/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /add made products/i })).toBeEnabled();
   });
+
+  it("blocks negative inventory and supply values with visible guidance", () => {
+    renderTab("inventory");
+
+    fireEvent.click(screen.getByRole("button", { name: /add product/i }));
+    fireEvent.change(screen.getByPlaceholderText(/friendship bracelet/i), { target: { value: "Negative product" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. 20"), { target: { value: "-3" } });
+    expect(screen.getByText(/whole numbers of 0 or more/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save product/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /buy supplies/i })[0]);
+    fireEvent.change(screen.getByPlaceholderText(/beads, paper bags/i), { target: { value: "Bad beads" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. 50"), { target: { value: "5" } });
+    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "-9" } });
+    expect(screen.getByText(/total cost of \$0 or more/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save supplies/i })).toBeDisabled();
+  });
+
+  it("resets quantity and price when switching from inventory to another product", () => {
+    seedTracker({
+      inventory: [
+        { id: "inv-1", savedProductId: null, name: "NovaKnots", quantityMade: 20, quantitySold: 0, costPerItem: 1, sellingPrice: 8.5, lowStockAt: "" },
+      ],
+    });
+    renderTab("sales");
+
+    const product = screen.getByRole("combobox");
+    fireEvent.change(product, { target: { value: "inv:inv-1" } });
+    fireEvent.change(screen.getByPlaceholderText("1"), { target: { value: "999" } });
+    fireEvent.change(product, { target: { value: "other" } });
+
+    expect(screen.getByPlaceholderText("1")).toHaveValue(1);
+    expect(screen.getByPlaceholderText("0.00")).toHaveValue(null);
+  });
 });

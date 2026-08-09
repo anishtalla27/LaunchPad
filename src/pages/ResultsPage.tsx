@@ -71,7 +71,7 @@ function cacheKeyForContext(context: string): string {
   for (let index = 0; index < context.length; index += 1) {
     hash = (hash * 31 + context.charCodeAt(index)) | 0;
   }
-  return `${context.length}:${(hash >>> 0).toString(36)}`;
+  return `v3:${context.length}:${(hash >>> 0).toString(36)}`;
 }
 
 function readCachedResults(contextKey: string): ResultsAnalysisCache | null {
@@ -111,26 +111,35 @@ function buildNextStepsFallback(productName: string, targetCustomer: string, pro
   return steps.slice(0, 4);
 }
 
+function contradictsPhysicalProduct(text: string, isPhysicalPlan: boolean): boolean {
+  return isPhysicalPlan && /\b(?:digital product|downloadable|print[- ]at[- ]home|mobile app|website product)\b/i.test(text);
+}
+
 function feedbackFallbackFor(
   productName: string,
   targetCustomer: string,
   specialFeature: string,
   sellingPrice: number,
   profitPerUnit: number,
-  marginPct: number
+  marginPct: number,
+  costsRecorded: boolean
 ): AIFeedbackSummary {
   return {
     praises: [
       `${productName} has a clear target customer in “${targetCustomer},” which gives the plan a focused starting point.`,
-      profitPerUnit > 0
+      !costsRecorded
+        ? `You entered a $${sellingPrice.toFixed(2)} price, which gives the plan a starting point for testing.`
+        : profitPerUnit > 0
         ? `At $${sellingPrice.toFixed(2)}, each planned sale earns about $${profitPerUnit.toFixed(2)} after the full cost of the item.`
         : "You included the product costs and expected sales needed to see that the current price needs more work.",
       specialFeature
-        ? `The special feature—${specialFeature}—gives customers a specific reason to consider the product.`
+        ? `The special feature, ${specialFeature}, gives customers a specific reason to consider the product.`
         : "The product description gives customers a clear idea of what they would receive.",
     ],
     improvements: [
-      profitPerUnit <= 0
+      !costsRecorded
+        ? "Add every material, fee, and other cost before treating the profit estimate as real."
+        : profitPerUnit <= 0
         ? "The planned price does not cover the full cost per item. Lower a real cost or test a higher price before selling."
         : marginPct < 20
           ? `The ${marginPct.toFixed(1)}% margin leaves little room for unexpected costs. Test a small price increase or find one input to reduce.`
@@ -147,6 +156,10 @@ export default function ResultsPage() {
   const { productInfo, fixedCosts, variableCosts, pricing, improvementDraft } = state;
   const mode: JourneyMode = state.journeyMode ?? "create";
   const metrics = calculatePricingMetrics(state);
+  const costsRecorded = fixedCosts.length > 0 || variableCosts.length > 0;
+  const isPhysicalPlan = /physical/i.test(productInfo.category) ||
+    (/\b(?:kit|box|card|token|bracelet|food|drink|cup|seed|craft|package)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`) &&
+      !/\b(?:digital|app|website|download)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`));
 
   const productInfoComplete =
     productInfo.productName.trim() !== "" &&
@@ -202,6 +215,7 @@ Inspiration: ${productInfo.inspiration || "Not provided"}
 Materials/ingredients already included: ${existingMaterialNames.length > 0 ? existingMaterialNames.join(", ") : "None listed"}
 Fixed costs already included: ${existingFixedCostNames.length > 0 ? existingFixedCostNames.join(", ") : "None listed"}
 Fixed costs (monthly total): $${metrics.monthlyFixedCost.toFixed(2)}
+Cost entries recorded: ${costsRecorded ? "Yes" : "No. Profitability cannot be confirmed yet."}
 Variable cost per unit: $${metrics.variableCostPerUnit.toFixed(2)}
 Cost per unit (total): $${metrics.fullCostPerUnit.toFixed(2)}
 Selling price: $${metrics.sellingPrice.toFixed(2)}
@@ -214,7 +228,7 @@ Current (before) cost to make one: ${improvementDraft.currentCosts === "" ? "Not
 Current problem: ${improvementDraft.currentProblem || "Not provided"}
 Proposed change: ${improvementDraft.proposedChange || "Not provided"}
 Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provided"}` : ""}
-`.trim(), [existingFixedCostNames, existingMaterialNames, improvementDraft, metrics, mode, productInfo]);
+`.trim(), [costsRecorded, existingFixedCostNames, existingMaterialNames, improvementDraft, metrics, mode, productInfo]);
 
   useEffect(() => {
     if (missingPricing) {
@@ -226,21 +240,17 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
     }
   }, [missingPricing, navigate, productInfoComplete]);
 
-  const setSectionStatus = useCallback((section: AnalysisSection, status: AnalysisStatus) => {
-    setAnalysisStatuses((current) => ({ ...current, [section]: status }));
-  }, []);
-
   const runAnalysis = useCallback(async () => {
     setAnalysisStatuses({ ...initialStatuses });
     const context = buildContext();
     const alreadyHaveRule = alreadyHaveList.length > 0
       ? `\n- The user ALREADY has these materials/costs: ${alreadyHaveList.join(", ")}. Do not recommend adding, buying, or including them again.`
       : "";
+    const formatRule = isPhysicalPlan
+      ? "\n- This is a physical product. Never call it digital, downloadable, an app, a website, or print-at-home."
+      : "";
 
-    const ratingPrompt = `You are a friendly business mentor for kids aged 8-14. Evaluate this ${mode === "improve" ? "improvement plan" : "new business plan"} honestly and encouragingly. Base the rating only on the supplied facts and numbers.\n\nBusiness data:\n${context}\n\nReturn ONLY valid JSON: {"rating": <0 to 5 in 0.5 increments>, "verdict": "<2-3 clear sentences>"}`;
-    const feedbackPrompt = `You are a business mentor for kids aged 8-14. Analyze this business plan.\n\nBusiness data:\n${context}\n\nReturn ONLY valid JSON: {"praises": ["...", "...", "..."], "improvements": ["...", "...", "..."]}\n\nRules:\n- Give exactly 3 specific strengths and 3 concrete improvements.\n- Reference real product details and numbers.\n- Do not invent facts.${alreadyHaveRule}\n- Use short, age-appropriate language.`;
-    const reviewPrompt = `Generate exactly 10 FICTIONAL, hypothetical customer reactions to help a student think through this plan. These are not real reviews.\n\nBusiness data:\n${context}\n\nGrounding rules:\n- Use only supplied facts. Do not invent materials, features, sales history, or completed experiences.${alreadyHaveRule}\n- Use 6-7 positive and 3-4 constructive reactions.\n- Phrase untested outcomes as expectations, never completed facts.\n\nReturn ONLY valid JSON: {"reviews": [{"name":"string","age":number,"rating":number,"text":"2-3 natural sentences","tag":"Love it ❤️" or "Needs work 🔧"}]}`;
-    const nextStepsPrompt = `You are a business mentor for kids aged 8-14. Give 4 specific next steps for this plan.\n\nBusiness data:\n${context}\n\nRules:\n- Start every step with a verb.\n- Use the product, customer, or numbers directly.\n- Address profitability first when profit is negative.\n- Do not invent facts.\n\nReturn ONLY valid JSON: {"steps":["...","...","...","..."]}`;
+    const analysisPrompt = `You are a friendly business mentor for kids aged 8-14. Build one internally consistent coaching report for this ${mode === "improve" ? "improvement plan" : "new business plan"}. Base every section only on the supplied facts and numbers. LaunchPad calculates the numeric business rating separately with a fixed rubric, so never create or discuss a numeric rating.\n\nBusiness data:\n${context}\n\nReturn ONLY valid JSON in this exact shape:\n{"feedback":{"praises":["...","...","..."],"improvements":["...","...","..."]},"reviews":[{"name":"string","age":number,"rating":number,"text":"2-3 natural sentences","tag":"Love it ❤️" or "Needs work 🔧"}],"nextSteps":["...","...","...","..."]}\n\nRules:\n- Give exactly 3 specific strengths, 3 concrete improvements, 10 fictional reactions, and 4 next steps.\n- Use 6-7 positive and 3-4 constructive reactions. Reactions are hypothetical, not real reviews.\n- Phrase untested outcomes as expectations, never completed facts.\n- Start every next step with a verb.\n- Address missing costs or negative profit before less important advice.\n- Reference real product details and numbers. Do not invent facts.${alreadyHaveRule}${formatRule}\n- Use short, age-appropriate language.`;
 
     const templateInput = {
       productName: productInfo.productName,
@@ -249,114 +259,86 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
       costPerUnit: metrics.fullCostPerUnit,
       profitPerUnit: metrics.profitPerUnit,
       marginPct: metrics.marginPct,
+      costsRecorded,
     };
     const ratingFallback = businessRatingTemplate(templateInput);
+    // The score is always calculated by LaunchPad's fixed financial rubric.
+    // AI may vary its coaching language, but identical inputs must never receive
+    // a different numeric rating because of model sampling or provider changes.
+    setBusinessRating(ratingFallback);
+    setAnalysisStatuses((current) => ({ ...current, rating: "success" }));
     const feedbackFallback = feedbackFallbackFor(
       productInfo.productName,
       productInfo.targetCustomer,
       productInfo.specialFeature,
       metrics.sellingPrice,
       metrics.profitPerUnit,
-      metrics.marginPct
+      metrics.marginPct,
+      costsRecorded
     );
     const reviewsFallback = customerReviewsTemplate(templateInput).filter(isCustomerReview);
     const stepsFallback = buildNextStepsFallback(productInfo.productName, productInfo.targetCustomer, metrics.profitPerUnit, metrics.marginPct);
 
-    const ratingTask = generateAI({
-      messages: [{ role: "user", content: ratingPrompt }],
-      template: () => JSON.stringify(ratingFallback),
-      maxTokens: 300,
-      temperature: 0.2,
-      jsonMode: true,
-    }).then((result) => {
-      const data = extractJsonObject(result.text);
-      const rawRating = Number(data?.rating);
-      const verdict = data?.verdict;
-      const value = Number.isFinite(rawRating) && typeof verdict === "string"
-        ? { rating: Math.max(0, Math.min(5, Math.round(rawRating * 2) / 2)), verdict }
-        : ratingFallback;
-      setBusinessRating(value);
-      setSectionStatus("rating", result.provider === "template" || value === ratingFallback ? "fallback" : "success");
-      return value;
-    }).catch(() => {
+    const combinedFallback = {
+      feedback: feedbackFallback,
+      reviews: reviewsFallback,
+      nextSteps: stepsFallback,
+    };
+
+    try {
+      const result = await generateAI({
+        messages: [{ role: "user", content: analysisPrompt }],
+        template: () => JSON.stringify(combinedFallback),
+        maxTokens: 2600,
+        temperature: 0.1,
+        seed: 314159,
+        jsonMode: true,
+      });
+      const parsed = extractJsonObject(result.text);
+
+      const feedbackData = parsed?.feedback && typeof parsed.feedback === "object" && !Array.isArray(parsed.feedback)
+        ? parsed.feedback as Record<string, unknown>
+        : null;
+      const praises = Array.isArray(feedbackData?.praises) ? feedbackData.praises.filter((item): item is string => typeof item === "string") : [];
+      const improvements = Array.isArray(feedbackData?.improvements) ? feedbackData.improvements.filter((item): item is string => typeof item === "string") : [];
+      const feedbackValid = praises.length >= 2 && improvements.length >= 2 && !contradictsPhysicalProduct([...praises, ...improvements].join(" "), isPhysicalPlan);
+      const nextFeedback = feedbackValid ? { praises, improvements } : feedbackFallback;
+
+      const validReviews = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview) : [];
+      const reviewsValid = validReviews.length >= 10 && !validReviews.some((review) => contradictsPhysicalProduct(review.text, isPhysicalPlan));
+      const nextReviews = reviewsValid ? validReviews.slice(0, 10) : reviewsFallback;
+
+      const validSteps = Array.isArray(parsed?.nextSteps) ? parsed.nextSteps.filter((item): item is string => typeof item === "string") : [];
+      const stepsValid = validSteps.length >= 3 && !validSteps.some((step) => contradictsPhysicalProduct(step, isPhysicalPlan));
+      const nextActions = stepsValid ? validSteps.slice(0, 4) : stepsFallback;
+      const providerFallback = result.provider === "template";
+
       setBusinessRating(ratingFallback);
-      setSectionStatus("rating", "fallback");
-      return ratingFallback;
-    });
-
-    const feedbackTask = generateAI({
-      messages: [{ role: "user", content: feedbackPrompt }],
-      template: () => JSON.stringify(feedbackFallback),
-      maxTokens: 600,
-      temperature: 0.3,
-      jsonMode: true,
-    }).then((result) => {
-      const data = extractJsonObject(result.text);
-      const praises = Array.isArray(data?.praises) ? data.praises.filter((item): item is string => typeof item === "string") : [];
-      const improvements = Array.isArray(data?.improvements) ? data.improvements.filter((item): item is string => typeof item === "string") : [];
-      const value = praises.length >= 2 && improvements.length >= 2 ? { praises, improvements } : feedbackFallback;
-      setFeedbackSummary(value);
-      setSectionStatus("feedback", result.provider === "template" || value === feedbackFallback ? "fallback" : "success");
-      return value;
-    }).catch(() => {
+      setFeedbackSummary(nextFeedback);
+      setReviews(nextReviews);
+      setNextSteps(nextActions);
+      setAnalysisStatuses({
+        rating: "success",
+        feedback: providerFallback || !feedbackValid ? "fallback" : "success",
+        reviews: providerFallback || !reviewsValid ? "fallback" : "success",
+        nextSteps: providerFallback || !stepsValid ? "fallback" : "success",
+      });
+      writeCachedResults({
+        contextKey: cacheKeyForContext(context),
+        businessRating: ratingFallback,
+        feedbackSummary: nextFeedback,
+        reviews: nextReviews,
+        nextSteps: nextActions,
+        cachedAt: Date.now(),
+      });
+    } catch {
+      setBusinessRating(ratingFallback);
       setFeedbackSummary(feedbackFallback);
-      setSectionStatus("feedback", "fallback");
-      return feedbackFallback;
-    });
-
-    const reviewsTask = generateAI({
-      messages: [{ role: "user", content: reviewPrompt }],
-      template: () => JSON.stringify({ reviews: reviewsFallback }),
-      maxTokens: 1400,
-      temperature: 0.5,
-      jsonMode: true,
-    }).then((result) => {
-      const parsed = extractJsonObject(result.text);
-      const valid = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview) : [];
-      const value = valid.length >= 10 ? valid.slice(0, 10) : reviewsFallback;
-      setReviews(value);
-      setSectionStatus("reviews", result.provider === "template" || value === reviewsFallback ? "fallback" : "success");
-      return value;
-    }).catch(() => {
       setReviews(reviewsFallback);
-      setSectionStatus("reviews", "fallback");
-      return reviewsFallback;
-    });
-
-    const stepsTask = generateAI({
-      messages: [{ role: "user", content: nextStepsPrompt }],
-      template: () => JSON.stringify({ steps: stepsFallback }),
-      maxTokens: 400,
-      temperature: 0.4,
-      jsonMode: true,
-    }).then((result) => {
-      const parsed = extractJsonObject(result.text);
-      const valid = Array.isArray(parsed?.steps) ? parsed.steps.filter((item): item is string => typeof item === "string") : [];
-      const value = valid.length >= 3 ? valid.slice(0, 4) : stepsFallback;
-      setNextSteps(value);
-      setSectionStatus("nextSteps", result.provider === "template" || value === stepsFallback ? "fallback" : "success");
-      return value;
-    }).catch(() => {
       setNextSteps(stepsFallback);
-      setSectionStatus("nextSteps", "fallback");
-      return stepsFallback;
-    });
-
-    const [nextRating, nextFeedback, nextReviews, nextActions] = await Promise.all([
-      ratingTask,
-      feedbackTask,
-      reviewsTask,
-      stepsTask,
-    ]);
-    writeCachedResults({
-      contextKey: cacheKeyForContext(context),
-      businessRating: nextRating,
-      feedbackSummary: nextFeedback,
-      reviews: nextReviews,
-      nextSteps: nextActions,
-      cachedAt: Date.now(),
-    });
-  }, [alreadyHaveList, buildContext, metrics, mode, productInfo, setSectionStatus]);
+      setAnalysisStatuses({ rating: "success", feedback: "fallback", reviews: "fallback", nextSteps: "fallback" });
+    }
+  }, [alreadyHaveList, buildContext, costsRecorded, isPhysicalPlan, metrics, mode, productInfo]);
 
   useEffect(() => {
     if (missingPricing || !productInfoComplete || hasRunRef.current) return;
@@ -401,7 +383,8 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
         ],
         template: () => "I could not reach the live mentor, so here is a safe next move: compare this question with your price, full cost per item, and target customer before changing the plan.",
         maxTokens: 220,
-        temperature: 0.5,
+        temperature: 0.1,
+        seed: 161803,
       });
       setChatMessages((current) => [...current, { role: "assistant", content: result.text }]);
       setLastFailedChat(result.provider === "template" ? text : null);
@@ -478,7 +461,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
             product={productInfo}
             metrics={metrics}
             rating={businessRating}
-            ratingStatus={analysisStatuses.rating}
+            costsRecorded={costsRecorded}
             onPricing={() => navigate("/setup/pricing")}
           />
           <AnalysisNotice statuses={Object.values(analysisStatuses)} onRetry={() => void runAnalysis()} />

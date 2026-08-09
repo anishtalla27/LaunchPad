@@ -19,6 +19,7 @@ export interface GenerateAIOptions {
   template: () => string;
   maxTokens?: number;
   temperature?: number;
+  seed?: number;
   jsonMode?: boolean;
   onProgress?: (progress: AIProgress) => void;
   signal?: AbortSignal;
@@ -39,6 +40,7 @@ export async function generateAI(options: GenerateAIOptions): Promise<GenerateAI
       messages: options.messages,
       maxTokens: options.maxTokens,
       temperature: options.temperature,
+      seed: options.seed,
       jsonMode: options.jsonMode,
       signal: options.signal,
     });

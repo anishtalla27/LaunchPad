@@ -219,7 +219,7 @@ export default function PricingLabPage() {
         <main id="main-content" className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
           <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
             <div>
-              <p className="inline-flex items-center gap-2 rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">
+              <p className="inline-flex items-center gap-2 rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">
                 <FlaskConical className="h-4 w-4" /> Experimentation lab
               </p>
               <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
@@ -261,7 +261,7 @@ export default function PricingLabPage() {
                 </div>
                 <div className="rounded-2xl bg-aqua-faint p-4 text-center">
                   <p className="text-xs font-bold text-muted">Break-even</p>
-                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{currentMetrics.breakEvenUnits === null ? "Not yet" : `${currentMetrics.breakEvenUnits} units`}</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{currentMetrics.breakEvenUnits === null ? "Not yet" : `${currentMetrics.breakEvenUnits} ${currentMetrics.breakEvenUnits === 1 ? "unit" : "units"}`}</p>
                 </div>
                 <div className="rounded-2xl bg-aqua-faint p-4 text-center">
                   <p className="text-xs font-bold text-muted">Monthly profit</p>
@@ -278,17 +278,18 @@ export default function PricingLabPage() {
               <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-aqua blur-3xl" />
               <div className="relative flex items-center justify-between gap-3">
                 <h2 className="text-2xl font-extrabold text-navy">Test price</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-sky px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-deep px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
                   <Sparkles className="h-3 w-3" /> After
                 </span>
               </div>
 
               <div className="relative mt-7 space-y-8">
                 <div>
-                  <label className="mb-3 block text-sm font-extrabold text-muted">Experimental selling price</label>
+                  <label htmlFor="lab-selling-price" className="mb-3 block text-sm font-extrabold text-muted">Experimental selling price</label>
                   <div className="relative mx-auto max-w-xs border-b-4 border-coral pb-2">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-3xl font-extrabold text-coral-dark">$</span>
                     <input
+                      id="lab-selling-price"
                       className="min-h-16 w-full bg-transparent pl-10 pr-3 text-center text-4xl font-extrabold tabular-nums text-coral-dark outline-none"
                       type="number"
                       min="0"
@@ -304,10 +305,11 @@ export default function PricingLabPage() {
                 <div>
                   <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                      <label className="block text-sm font-extrabold text-muted">Expected monthly sales</label>
+                      <label htmlFor="lab-expected-sales" className="block text-sm font-extrabold text-muted">Expected monthly sales</label>
                       <p className="mt-1 text-xs font-semibold text-muted">This changes how fixed costs are spread per sale.</p>
                     </div>
                     <input
+                      id="lab-expected-sales"
                       className={`${stitchInputClass} min-h-14 text-right text-2xl font-extrabold tabular-nums text-sky-deep sm:w-36`}
                       type="number"
                       min="1"
@@ -357,7 +359,7 @@ export default function PricingLabPage() {
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Full cost per sale</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">${formatMoney(labMetrics.fullCostPerUnit)}</p></div>
-              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Break-even</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{labMetrics.breakEvenUnits === null ? "Not yet" : `${labMetrics.breakEvenUnits} units`}</p></div>
+              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Break-even</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{labMetrics.breakEvenUnits === null ? "Not yet" : `${labMetrics.breakEvenUnits} ${labMetrics.breakEvenUnits === 1 ? "unit" : "units"}`}</p></div>
               <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Expected sales</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{expectedSales.toLocaleString()}</p></div>
             </div>
           </StitchCard>

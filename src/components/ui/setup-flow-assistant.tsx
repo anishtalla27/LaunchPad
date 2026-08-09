@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Bot, MessageCircle, Send, X } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
+import { AssistantSafety, type AssistantActivityItem } from "@/components/ui/assistant-safety";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
 import { AI_PROVIDER, generateAI, type AIProgress } from "@/lib/ai-provider";
 import { setupAssistantTemplate } from "@/lib/ai-templates";
@@ -46,6 +47,15 @@ interface ToastMessage {
   text: string;
 }
 
+interface SetupActivity {
+  id: string;
+  label: string;
+  createdAt: number;
+  status: "active" | "undone";
+  before: AppState;
+  after: AppState;
+}
+
 interface ToolOutcomeSuccess {
   ok: true;
   result: string;
@@ -61,6 +71,7 @@ type ToolOutcome = ToolOutcomeSuccess | ToolOutcomeError;
 
 const MAX_AGENT_STEPS = 4;
 const API_TIMEOUT_MS = 10000;
+const ASSISTANT_SEED = 271828;
 const FIXED_COST_CATEGORIES: FixedCostCategory[] = [
   "Equipment",
   "Facility Rental",
@@ -90,7 +101,7 @@ const JS_TOOLS = [
     type: "function",
     function: {
       name: "add_fixed_cost",
-      description: "Add a new fixed cost item or update an existing one by name",
+      description: "Add a fixed cost or update one with the same name. Monthly costs do not use months. One-time costs require months of use.",
       parameters: {
         type: "object",
         properties: {
@@ -134,6 +145,21 @@ const JS_TOOLS = [
           price: { type: "number" },
         },
         required: ["price"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "update_monthly_sales",
+      description: "Update the expected number of products sold per month",
+      parameters: {
+        type: "object",
+        properties: {
+          units: { type: "number" },
+        },
+        required: ["units"],
         additionalProperties: false,
       },
     },
@@ -208,6 +234,18 @@ function formatMoney(value: number): string {
   return value.toFixed(2);
 }
 
+function cloneAppState(state: AppState): AppState {
+  return JSON.parse(JSON.stringify(state)) as AppState;
+}
+
+function sameAppState(left: AppState, right: AppState): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function activityLabel(message: string): string {
+  return message.trim().replace(/[.]$/, "");
+}
+
 function buildStateSystemNote(state: AppState): string {
   const visibleState = {
     journeyMode: state.journeyMode,
@@ -279,6 +317,7 @@ export function SetupFlowAssistant() {
     addVariableCost,
     updateVariableCost,
     updatePricing,
+    hydrateState,
   } = useAppState();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -289,6 +328,7 @@ export function SetupFlowAssistant() {
   const [conversation, setConversation] = useState<ChatMessage[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [localAIProgress, setLocalAIProgress] = useState<AIProgress | null>(null);
+  const [activities, setActivities] = useState<SetupActivity[]>([]);
 
   const stateRef = useRef(state);
   const conversationRef = useRef(conversation);
@@ -296,10 +336,29 @@ export function SetupFlowAssistant() {
   const toastTimeoutsRef = useRef<number[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastInputRef = useRef("");
+  const productIdRef = useRef(state.productInfo.id);
+  const requestVersionRef = useRef(0);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    if (productIdRef.current === state.productInfo.id) return;
+    productIdRef.current = state.productInfo.id;
+    requestVersionRef.current += 1;
+    conversationRef.current = [];
+    lastInputRef.current = "";
+    setConversation([]);
+    setInputValue("");
+    setRetryInput(null);
+    setUnreadCount(0);
+    setIsResponding(false);
+    setIsOpen(false);
+    setLocalAIProgress(null);
+    setToasts([]);
+    setActivities([]);
+  }, [state.productInfo.id]);
 
   useEffect(() => {
     conversationRef.current = conversation;
@@ -354,6 +413,8 @@ export function SetupFlowAssistant() {
         messages,
         tools: JS_TOOLS,
         toolChoice: "auto",
+        temperature: 0,
+        seed: ASSISTANT_SEED,
         signal: controller.signal,
       });
       return {
@@ -365,8 +426,29 @@ export function SetupFlowAssistant() {
     }
   };
 
+  const recordActivity = (label: string, before: AppState, after: AppState) => {
+    if (sameAppState(before, after)) return;
+    const createdAt = Date.now();
+    setActivities((items) => [
+      {
+        id: `setup-activity-${createdAt}-${Math.random().toString(36).slice(2, 7)}`,
+        label: activityLabel(label),
+        createdAt,
+        status: "active",
+        before,
+        after,
+      },
+      ...items,
+    ]);
+  };
+
   const executeTool = (toolName: string, args: Record<string, unknown> | null): ToolOutcome => {
     if (!args) return { ok: false, error: "Invalid tool arguments JSON." };
+    const beforeState = cloneAppState(stateRef.current);
+    const finishChange = (outcome: ToolOutcomeSuccess): ToolOutcomeSuccess => {
+      recordActivity(outcome.result, beforeState, cloneAppState(stateRef.current));
+      return outcome;
+    };
 
     if (toolName === "add_fixed_cost") {
       const name = getNonEmptyString(args.name);
@@ -439,11 +521,11 @@ export function SetupFlowAssistant() {
           ? `${action} ${name} - $${formatMoney(amount)} one-time over ${monthsOfUse} months.`
           : `${action} ${name} - $${formatMoney(amount)} per month.`;
 
-      return {
+      return finishChange({
         ok: true,
         result: details,
         toast: details,
-      };
+      });
     }
 
     if (toolName === "add_variable_cost") {
@@ -499,11 +581,11 @@ export function SetupFlowAssistant() {
       emitStateHighlight("variableCosts");
 
       const details = `${action} ${name} - $${formatMoney(pricePerPack)} for a pack of ${unitsPerPack}, uses ${unitsPerProduct} per product.`;
-      return {
+      return finishChange({
         ok: true,
         result: details,
         toast: details,
-      };
+      });
     }
 
     if (toolName === "update_selling_price") {
@@ -520,11 +602,28 @@ export function SetupFlowAssistant() {
       };
       const details = `Updated selling price to $${formatMoney(price)}.`;
       emitStateHighlight("pricing");
-      return {
+      return finishChange({
         ok: true,
         result: details,
         toast: details,
+      });
+    }
+
+    if (toolName === "update_monthly_sales") {
+      const units = getPositiveNumber(args.units);
+      if (!units || !Number.isInteger(units)) return { ok: false, error: "units must be a positive whole number." };
+
+      updatePricing({ unitsPerMonth: units });
+      stateRef.current = {
+        ...stateRef.current,
+        pricing: {
+          ...stateRef.current.pricing,
+          unitsPerMonth: units,
+        },
       };
+      const details = `Updated expected monthly sales to ${units} products.`;
+      emitStateHighlight("pricing");
+      return finishChange({ ok: true, result: details, toast: details });
     }
 
     if (toolName === "set_product_info") {
@@ -568,17 +667,17 @@ export function SetupFlowAssistant() {
 
       const details = `Updated ${fieldLabels[field as keyof typeof fieldLabels]} to "${value}".`;
       emitStateHighlight("productInfo");
-      return {
+      return finishChange({
         ok: true,
         result: details,
         toast: details,
-      };
+      });
     }
 
     return { ok: false, error: `Unknown tool: ${toolName}` };
   };
 
-  const runLocalOrTemplateTurn = async (userInput: string, priorHistory: ChatMessage[]) => {
+  const runLocalOrTemplateTurn = async (userInput: string, priorHistory: ChatMessage[], requestVersion: number) => {
     const fallback = setupAssistantTemplate(userInput);
     const prompt = `${SYSTEM_PROMPT}
 
@@ -587,8 +686,9 @@ To make a change: {"tool":"tool_name","args":{...}}
 To ask a question or explain: {"response":"short kid-friendly message"}
 Allowed tools and arguments:
 - update_selling_price: {"price": number}
+- update_monthly_sales: {"units": positive whole number}
 - set_product_info: {"field":"name|description|targetCustomer|specialFeature|category","value": string}
-- add_fixed_cost: {"name": string,"amount": number,"type":"one-time|monthly","months": number when one-time,"category":"Equipment|Rent|Supplies|Packaging|Other"}
+- add_fixed_cost: {"name": string,"amount": number,"type":"one-time|monthly","months": number only when one-time,"category":"Equipment|Facility Rental|Instructor Fee|Rent|Supplies|Packaging|Other"}
 - add_variable_cost: {"name": string,"pricePerPack": number,"unitsPerPack": number,"unitsPerProduct": number}
 
 ${buildStateSystemNote(stateRef.current)}
@@ -599,9 +699,11 @@ User request: ${userInput}`;
       template: () => JSON.stringify(fallback),
       maxTokens: 250,
       temperature: 0.2,
+      seed: ASSISTANT_SEED,
       jsonMode: true,
       onProgress: setLocalAIProgress,
     });
+    if (requestVersion !== requestVersionRef.current) return null;
     setLocalAIProgress(null);
 
     const parsed: Record<string, unknown> =
@@ -626,9 +728,20 @@ User request: ${userInput}`;
     return outcome.result;
   };
 
-  const runAgentTurn = async (userInput: string, priorHistory: ChatMessage[]) => {
+  const runAgentTurn = async (userInput: string, priorHistory: ChatMessage[], requestVersion: number) => {
+    const groundedAction = setupAssistantTemplate(userInput);
+    if ("tool" in groundedAction) {
+      const outcome = executeTool(groundedAction.tool, groundedAction.args);
+      if (!outcome.ok) return `I couldn't make that change yet: ${outcome.error}`;
+      addToast(outcome.toast);
+      return outcome.result;
+    }
+    if (/\bfixed cost\b/i.test(userInput) && "response" in groundedAction) {
+      return groundedAction.response;
+    }
+
     if (AI_PROVIDER !== "openrouter") {
-      return runLocalOrTemplateTurn(userInput, priorHistory);
+      return runLocalOrTemplateTurn(userInput, priorHistory, requestVersion);
     }
 
     let workingMessages: ApiMessage[] = [
@@ -643,6 +756,7 @@ User request: ${userInput}`;
 
     for (let step = 0; step < MAX_AGENT_STEPS; step += 1) {
       const assistantMessage = await callApi(workingMessages);
+      if (requestVersion !== requestVersionRef.current) return null;
       const toolCalls = extractToolCalls(assistantMessage);
 
       if (toolCalls.length === 0) {
@@ -728,6 +842,7 @@ User request: ${userInput}`;
     if (!text) return;
 
     const priorHistory = conversationRef.current;
+    const requestVersion = requestVersionRef.current;
     const userMessage: ChatMessage = { role: "user", content: text };
     setConversation((prev) => [...prev, userMessage]);
     setInputValue("");
@@ -736,29 +851,67 @@ User request: ${userInput}`;
     setIsResponding(true);
 
     try {
-      const assistantText = await runAgentTurn(text, priorHistory);
-      addAssistantMessage(assistantText);
+      const assistantText = await runAgentTurn(text, priorHistory, requestVersion);
+      if (assistantText && requestVersion === requestVersionRef.current) addAssistantMessage(assistantText);
     } catch {
-      addAssistantMessage("Error with AI. Please try again.");
-      setRetryInput(text);
+      if (requestVersion === requestVersionRef.current) {
+        addAssistantMessage("Error with AI. Please try again.");
+        setRetryInput(text);
+      }
     } finally {
-      setIsResponding(false);
+      if (requestVersion === requestVersionRef.current) setIsResponding(false);
     }
   };
 
   const handleRetry = async () => {
     if (!retryInput || isResponding) return;
     const priorHistory = conversationRef.current;
+    const requestVersion = requestVersionRef.current;
     setIsResponding(true);
     try {
-      const assistantText = await runAgentTurn(retryInput, priorHistory);
-      addAssistantMessage(assistantText);
-      setRetryInput(null);
+      const assistantText = await runAgentTurn(retryInput, priorHistory, requestVersion);
+      if (assistantText && requestVersion === requestVersionRef.current) {
+        addAssistantMessage(assistantText);
+        setRetryInput(null);
+      }
     } catch {
-      addAssistantMessage("Error with AI. Please try again.");
+      if (requestVersion === requestVersionRef.current) addAssistantMessage("Error with AI. Please try again.");
     } finally {
-      setIsResponding(false);
+      if (requestVersion === requestVersionRef.current) setIsResponding(false);
     }
+  };
+
+  const latestActiveActivity = activities.find((item) => item.status === "active");
+  const safetyActivities: AssistantActivityItem[] = activities.map((activity) => {
+    const isLatest = activity.id === latestActiveActivity?.id;
+    const matchesCurrentState = sameAppState(state, activity.after);
+    return {
+      id: activity.id,
+      label: activity.label,
+      createdAt: activity.createdAt,
+      status: activity.status,
+      canUndo: activity.status === "active" && isLatest && matchesCurrentState,
+      undoUnavailableLabel:
+        activity.status === "active" && (!isLatest || !matchesCurrentState)
+          ? "Undo the newest AI change first. Manual edits made later are protected."
+          : undefined,
+    };
+  });
+
+  const handleUndoActivity = (activityId: string) => {
+    const activity = activities.find((item) => item.id === activityId);
+    const newest = activities.find((item) => item.status === "active");
+    if (!activity || activity.status !== "active" || newest?.id !== activity.id) return;
+    if (!sameAppState(stateRef.current, activity.after)) return;
+
+    const restored = cloneAppState(activity.before);
+    hydrateState(restored);
+    stateRef.current = restored;
+    setActivities((items) => items.map((item) => (
+      item.id === activity.id ? { ...item, status: "undone" } : item
+    )));
+    addAssistantMessage(`Undid: ${activity.label}.`);
+    addToast(`Undid: ${activity.label}.`);
   };
 
   if (!isSetupRoute) return null;
@@ -802,11 +955,13 @@ User request: ${userInput}`;
             </button>
           </div>
 
+          <AssistantSafety activities={safetyActivities} onUndo={handleUndoActivity} />
+
           <div className="h-[340px] overflow-y-auto px-3 py-3 bg-white">
             {localAIProgress && (
               <div className="mb-2 rounded-xl border border-sky-soft bg-aqua px-3 py-2 text-xs text-ink">
                 <p className="font-semibold">
-                  {`${Math.round(localAIProgress.progress * 100)}% — ${localAIProgress.text}`}
+                  {`${Math.round(localAIProgress.progress * 100)}% - ${localAIProgress.text}`}
                 </p>
               </div>
             )}

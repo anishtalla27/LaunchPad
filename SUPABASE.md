@@ -2,13 +2,13 @@
 
 ## Optional accounts
 
-LaunchPad starts every configured browser with an anonymous Supabase session. A user can keep that guest identity and continue locally, or create a permanent account when opening **Track My Business**. Email/password signup requires email confirmation; Google uses Supabase OAuth. Existing-account sign-in imports guest products and tracker records with remapped IDs so neither data set is overwritten.
+LaunchPad starts every configured browser with an anonymous Supabase session. A user can keep that guest identity and continue locally, or create a permanent account when opening **Track My Business**. Email/password signup requires email confirmation. Google sign-in uses Supabase OAuth when it is explicitly enabled. Existing-account sign-in imports guest products and tracker records with remapped IDs so neither data set is overwritten.
 
 In the Supabase dashboard:
 
 1. Keep Anonymous Sign-Ins enabled.
 2. Enable Email and require email confirmation.
-3. Enable Google and add the Google OAuth client ID/secret.
+3. To offer Google sign-in, enable Google, add the Google OAuth client ID/secret, and set `VITE_GOOGLE_AUTH_ENABLED=true`. Leave the flag false until the provider is ready.
 4. Add `https://YOUR_DOMAIN/auth/callback` plus local and Vercel preview callback URLs to the allowed redirect URLs.
 5. Apply both migrations, including `202608010001_ai_rate_limits.sql`.
 
@@ -85,6 +85,7 @@ Add these locally and to Vercel:
 ```text
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+VITE_GOOGLE_AUTH_ENABLED=false
 ```
 
 These are browser-safe identifiers. Never add a Supabase secret or service-role key to a `VITE_` variable.

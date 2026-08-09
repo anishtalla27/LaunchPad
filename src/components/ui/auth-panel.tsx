@@ -8,10 +8,15 @@ export function AuthPanel({ onSuccess }: { onSuccess?: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const googleAuthEnabled = import.meta.env.VITE_GOOGLE_AUTH_ENABLED === "true";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setNotice(null);
+    if (mode === "signup" && password.length < 8) {
+      setNotice("Use at least 8 characters for your password.");
+      return;
+    }
     const result = mode === "login"
       ? await auth.signInWithPassword(email, password)
       : await auth.signUpWithEmail(email, password);
@@ -51,7 +56,7 @@ export function AuthPanel({ onSuccess }: { onSuccess?: () => void }) {
           Password
           <span className="mt-1 flex items-center gap-2 rounded-xl border-2 border-sky-soft bg-white px-3 focus-within:border-coral">
             <LockKeyhole className="h-4 w-4 text-sky-deep" />
-            <input type="password" required minLength={8} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-11 w-full outline-none" placeholder="At least 8 characters" />
+            <input type="password" required minLength={mode === "signup" ? 8 : undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-11 w-full outline-none" placeholder={mode === "signup" ? "At least 8 characters" : "Your password"} />
           </span>
         </label>
         <button disabled={auth.busy || unavailable} className="min-h-11 w-full rounded-xl bg-coral-dark px-4 font-extrabold text-white hover:bg-coral-deeper disabled:cursor-not-allowed disabled:opacity-50">
@@ -61,10 +66,12 @@ export function AuthPanel({ onSuccess }: { onSuccess?: () => void }) {
 
       {mode === "login" && <button type="button" onClick={reset} disabled={auth.busy || unavailable} className="w-full text-sm font-bold text-sky-deep underline-offset-4 hover:underline">Forgot password?</button>}
 
-      <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-muted-soft"><span className="h-px flex-1 bg-muted-line" />or<span className="h-px flex-1 bg-muted-line" /></div>
-      <button type="button" disabled={auth.busy || unavailable} onClick={() => void auth.continueWithGoogle()} className="min-h-11 w-full rounded-xl border-2 border-muted-line bg-white px-4 font-extrabold text-ink hover:bg-aqua disabled:cursor-not-allowed disabled:opacity-50">
-        Continue with Google
-      </button>
+      {googleAuthEnabled && <>
+        <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-muted-soft"><span className="h-px flex-1 bg-muted-line" />or<span className="h-px flex-1 bg-muted-line" /></div>
+        <button type="button" disabled={auth.busy || unavailable} onClick={() => void auth.continueWithGoogle()} className="min-h-11 w-full rounded-xl border-2 border-muted-line bg-white px-4 font-extrabold text-ink hover:bg-aqua disabled:cursor-not-allowed disabled:opacity-50">
+          Continue with Google
+        </button>
+      </>}
 
       {mode === "signup" && <p className="text-xs leading-relaxed text-muted">We’ll email you a confirmation link. Your work keeps saving on this device while you verify your address.</p>}
       {unavailable && <p role="status" className="rounded-xl bg-aqua px-3 py-2 text-sm font-semibold text-muted">Accounts are unavailable right now. You can still continue without an account and save on this device.</p>}

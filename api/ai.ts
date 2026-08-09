@@ -11,7 +11,7 @@ export const config = {
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = "google/gemini-3.1-flash-lite";
-const MAX_TOKENS_CAP = 2000;
+const MAX_TOKENS_CAP = 3000;
 const DEFAULT_MAX_TOKENS = 600;
 const TIMEOUT_MS = 20_000;
 
@@ -79,6 +79,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // an unexpectedly expensive OpenRouter model.
   const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
   const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
+  const seed = typeof body.seed === "number" && Number.isSafeInteger(body.seed)
+    ? body.seed
+    : undefined;
   const maxTokens = typeof body.max_tokens === "number"
     ? Math.min(body.max_tokens, MAX_TOKENS_CAP)
     : DEFAULT_MAX_TOKENS;
@@ -101,10 +104,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         model,
         max_tokens: maxTokens,
         ...(temperature !== undefined ? { temperature } : {}),
+        ...(seed !== undefined ? { seed } : {}),
         ...(responseFormat ? { response_format: responseFormat } : {}),
         messages,
         ...(tools ? { tools } : {}),
         ...(toolChoice !== undefined ? { tool_choice: toolChoice } : {}),
+        ...(tools ? { parallel_tool_calls: false } : {}),
       }),
       signal: controller.signal,
     });

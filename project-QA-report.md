@@ -1,401 +1,344 @@
-LaunchPad QA Report
+# LaunchPad exhaustive manual QA report
+
+**Test date:** August 9, 2026
+
+**Application:** LaunchPad
+
+**Test target:** Local full-stack Vercel development server at `http://127.0.0.1:4173`
+
+**Tester perspective:** An 11-year-old first-time entrepreneur who is excited, impatient, unfamiliar with accounting vocabulary, and likely to enter strange values or click controls out of order
+**Final verdict:** **PASS WITH FIXES.** No known user-blocking defect remains in the manually exercised flows. All automated verification is green. The main remaining engineering concern is performance from the large initial JavaScript bundle.
+
+## Executive summary
+
+I manually drove the application through both product journeys, every setup stage, all pricing tools, results, authentication states, and every tracker tab. I used real pointer clicks and keyboard-style field entry in the in-app browser rather than treating unit tests as a substitute for manual QA. I repeated important AI prompts, used several unrelated product concepts, forced invalid numbers, exercised confirmation and cancellation states, tested aliases and error routes, changed to a 390 x 844 mobile viewport, and checked a clean browser tab for runtime errors.
+
+The first pass found real defects. The most serious were:
+
+- The floating tracker assistant could physically intercept a material Delete click.
+- Inventory accepted negative quantities and money values.
+- A physical puppy-training kit received advice for a digital print-at-home product.
+- A physical product with no costs was labeled profitable with a 100% margin.
+- Rapid product switching left old AI-helper conversation state attached to the new product.
+- Google sign-in was displayed even though the configured Supabase project did not have Google enabled.
+
+Those issues were fixed during this audit and manually replayed. The frontend changes preserve the existing playful LaunchPad brand and information architecture. The relevant design-taste guidance was used for spacing, error copy, responsive clearance, and child-readable feedback rather than redesigning the product.
+
+Final verification:
+
+- `npm test`: **34 files, 137 tests passed**
+- `npm run lint`: **passed with no errors**
+- `npm run build`: **passed with route chunks and no size warning**
+- Shared entry JS: **489.14 kB minified / 141.14 kB gzip**, down from 1,417.84 kB / 405.32 kB gzip
+- Results AI requests per uncached report: **1**, down from 4
+- Audited landing, setup, fixed cost, variable cost, pricing, pricing lab, strategy, Results, tracker, and settings screens: **0 definite WCAG A/AA axe violations after fixes**
+- Clean browser-tab console after final navigation: **0 errors, 0 warnings**
+- Desktop manual regression: **passed**
+- Mobile manual regression at 390 x 844: **passed**
+
+## What was manually tested
+
+### Route and navigation coverage
+
+| Route or state | Manual coverage | Result |
+| --- | --- | --- |
+| `/` | Hero, sample-business entry, sample-setup entry, Create, Improve, tracker entry, keyboard skip-link presence | Pass |
+| `/create` | New-product journey entry and product-state reset | Pass |
+| `/improve` | Existing-product journey entry and deterministic interview | Pass |
+| `/setup` | Full AI-guided creation, saved-product restoration, quick answers, free text, helper panel | Pass after fixes |
+| `/setup/costs` | Add, edit, cancel, save, frequency changes, delete confirm/cancel, navigation | Pass |
+| `/setup/variable-costs` | Add, edit, cancel, save, validation, delete, navigation | Pass |
+| `/setup/pricing` and `/pricing` | Inputs, sliders, zero state, errors, navigation, alias | Pass after fixes |
+| `/setup/pricing-lab` and `/pricing-lab` | Price and volume experiments, reset, apply, draft persistence, alias | Pass |
+| Pricing strategies index | Cost-plus, competitor, and value-based cards and navigation | Pass |
+| Cost-plus strategy | Markup input/slider, calculated recommendation, apply | Pass |
+| Competitor strategy | Add/edit values, invalid ordering, recommendation, apply | Pass |
+| Value strategy | Choice buttons, value inputs, recommendation, apply | Pass |
+| `/results` | Financial report, four AI sections, caching, retry/fallback, save, reactions, mentor, print control | Pass after fixes |
+| `/tracker?tab=overview` | Summary cards, activity, current goal, new sale, export backup | Pass |
+| `/tracker?tab=products` | Details, edit, results, duplicate, delete/cancel, Add product | Pass after fixes |
+| `/tracker?tab=inventory` | Products, materials, supplies, manufacturing, search, filter, pagination, CSV | Pass after fixes |
+| `/tracker?tab=sales` | Inventory sale, custom sale, oversell, validation, history, delete, chart | Pass after fixes |
+| `/tracker?tab=expenses` | Add, edit, validation, cancel, delete confirm/cancel, show all | Pass |
+| `/tracker?tab=goals` | Money, units, custom, edit, manual progress, past/active, delete, share control | Pass after fixes |
+| `/settings` | Login, signup, forgot password, local-only messaging, Google visibility | Pass after fixes |
+| `/auth/callback` error state | Error explanation and return navigation | Pass |
+| `/products`, `/my-products` | Legacy redirect to tracker Products | Pass |
+| Unknown route | 404 messaging and both recovery buttons | Pass |
+
+### Product concepts used
+
+The AI and financial tools were not evaluated with only one happy-path product.
+
+1. **Sunshine Friendship Bracelets** - sample physical accessory with fixed and variable costs.
+2. **Puppy Quest Training Kit** - invented physical card/token/box kit created through the AI help-me-invent branch.
+3. **Glitter Garden Seed Bombs** - physical garden craft deliberately completed with no cost entries to test incomplete financial guidance.
+4. **Lemon Pop Drink Cups** - existing-product improvement flow with a before/after price and cost comparison.
+5. Temporary tracker products, supplies, expenses, goals, and custom sales used for validation and cleanup checks.
+
+### Every major control family exercised
+
+- Primary, secondary, ghost, destructive, previous, next, back, close, cancel, save, and retry buttons
+- Tabs, mobile bottom navigation, sidebar navigation, route aliases, and error-recovery navigation
+- Text, email, password, date, number, money, range, textarea, select, and checkbox inputs
+- Product suggestion chips, journey choices, AI chat sends, assistant open/close controls, and mentor sends
+- Add/edit/delete/duplicate operations and their confirmation/cancellation branches
+- Search, filters, pagination, CSV export, tracker backup export, print launch, and share launch
+- Empty, valid, invalid, zero, negative, fractional, oversized, and missing-value states
+- Desktop and 390 x 844 mobile layouts
+
+## Detailed manual results
+
+### Landing and entry flows
+
+- The main Create, Improve, sample business, sample setup, and tracker actions all navigated correctly.
+- Sample data loaded without overwriting existing records and displayed a dismissible notice.
+- The tracker account gate allowed guest continuation and remembered that choice on the device.
+- Direct internal-route navigation worked under the Vercel development server.
+- The skip-link is present and targets `#main-content`. Browser automation could not conclusively prove the visible focus treatment after activation, so a keyboard-only human pass remains a worthwhile accessibility follow-up.
+
+### Create a product
+
+- Both "I already have an idea" and "Help me create an idea" paths were completed.
+- Free-text answers and suggestion buttons were mixed in the same journey.
+- Product type, audience, name, demand reason, differentiator, and inspiration all advanced correctly.
+- An earlier live AI brainstorm ended mid-sentence because setup responses were limited to 140 tokens. The limit is now 320 tokens.
+- Generic description examples that did not describe a product were removed from the new-product description stage.
+- Generated descriptions now remove trailing punctuation before joining sentences, preventing `dogs..` in new plans.
+- The setup helper now clears its conversation, retry, unread, and progress state when the product ID changes. In-flight stale requests are versioned so an old answer cannot mutate a new product.
+
+### Improve a product
+
+- All eight deterministic questions were completed with original free text.
+- Previously answered fields could be reopened and edited without losing later answers.
+- A one-character text answer showed the intended "continue anyway" escape hatch.
+- Negative money input no longer offers that escape hatch. It now shows a direct non-negative-number error and cannot silently become `$0`.
+- The Lemon Pop comparison correctly showed before price `$4.00`, before cost `$1.75`, after price `$5.00`, after cost `$1.75`, and a 65% after margin.
+
+### Costs and pricing
+
+- Fixed costs: one-time and monthly frequencies, months of use, add, edit, cancel, delete, and restored saved data passed.
+- Variable costs: pack price, pack quantity, units used, computed per-item total, add, edit, cancel, and delete passed.
+- Pricing input and slider values stayed synchronized.
+- Zero planned sales keeps the page in a needs-attention state instead of saying "Looking good."
+- One-unit break-even results now use singular grammar.
+- All three strategy paths accepted valid data and prevented the invalid ordering/value cases tested.
+- Pricing-lab drafts survived navigation and could be reset or applied.
+
+### Results and AI
+
+Each uncached results report now sends one structured request containing rating, feedback, fictional reactions, and next steps. Each section is still validated and can fall back independently if its part of the response is invalid.
+
+Manual observations:
+
+- The sample bracelet plan produced four successful structured sections.
+- The same mentor question was asked twice. The factual core stayed consistent while the wording varied naturally. Neither answer invented a new price or changed tracker data.
+- The initial Puppy Quest result incorrectly said, "Since this is a digital product, consider print-at-home," despite physical cards, tokens, and a box.
+- Prompts now state the physical format explicitly. Generated rating, feedback, reactions, and next-step strings are also rejected if they contain obvious digital-format contradictions.
+- A fresh live AI run after the fix completed without fallback and contained **no** `digital product`, `print-at-home`, or `downloadable` language.
+- The fresh Puppy Quest feedback referred to its training game, challenge cards, reward tokens, materials, price, and margin. The advice was coherent with a physical kit.
+- Glitter Garden Seed Bombs, with no recorded costs, originally showed "Profitable plan" and 100% margin. It now shows **Costs missing**, a 2.5 fallback ceiling, and instructions to add costs before trusting profit.
+- Saved-product cards also show **Add costs** instead of fake profit figures, and a missing-cost plan is excluded from "Ready to sell."
+- Fictional reactions were clearly labeled fictional and not presented as evidence of real customers or sales.
+- When the AI provider was unavailable, the report and mentor used grounded fallback guidance rather than crashing or losing the financial report.
+- A fresh consolidated live report used exactly one successful `/api/ai` request. Reloading the same report reused the cache and made zero requests.
+
+### Tracker
+
+#### Overview
+
+- Revenue, expenses, net result, inventory, activity, and goal information matched the underlying records.
+- Backup export and New Sale navigation triggered correctly.
+
+#### Products
+
+- Every saved product opened details, editor, and results correctly.
+- A duplicate originally kept exactly the same title. Duplicates now append `Copy` and were manually created and deleted.
+- Delete confirmation and cancellation worked.
+- The missing-cost product is no longer counted as ready to sell.
+
+#### Inventory and materials
+
+- Add-product originally accepted negative made quantity, cost, price, and low-stock threshold. UI and context-layer validation now reject invalid, fractional, and non-finite values.
+- Buy-supplies originally left Save enabled for a negative cost and then failed silently. It now disables Save and explains the required quantity, cost, and warning values.
+- Make Product rejects fractional product counts and material shortages.
+- Product edit, material edit, search, stock filters, pagination, importing saved products, and CSV export passed.
+- Material deletion now has a confirmation step.
+- The floating assistant previously sat over the last material Delete button. Clicking Delete opened the assistant instead. Content clearance was increased for desktop and mobile. The exact QA Sparkles deletion was replayed successfully, including confirmation.
+- The same destructive-control reachability passed at 390 x 844 using a delete-then-cancel check on a real material.
+
+#### Sales
+
+- Inventory-backed sales require a positive whole-number quantity.
+- Overselling shows the remaining count and requires explicit confirmation.
+- Custom products/services allow their own name and price.
+- Switching from an inventory product to "Another product or service" originally retained quantity `999` and price `$8.50`. The switch now resets quantity to `1`, price to blank, custom name to blank, and oversell consent to false.
+- Sale history, total revenue, unit count, average transaction, delete confirmation, and chart passed.
+
+#### Expenses
+
+- Positive expense creation, category, note, edit, cancel, show-all, delete confirmation, and cancellation passed.
+- Zero and negative amounts were rejected in both the UI and state layer.
+
+#### Goals
+
+- Money, unit, and custom goals passed.
+- Invalid target values showed a target-specific message.
+- A blank goal name originally failed silently. It now displays "Give your goal a name" and marks the field invalid.
+- Manual custom progress, completed/past filtering, active filtering, edit, delete, and share-launch passed.
+
+### Authentication and persistence
+
+- Anonymous Supabase session initialization and local persistence worked.
+- Product and tracker state survived navigation and a development-server restart.
+- Invalid login displayed a safe generic credentials message.
+- Forgot password returned the expected anti-enumeration success wording for an unrecognized address.
+- Signup now consistently communicates an eight-character password rule. Login does not incorrectly block existing six- or seven-character accounts at the browser layer.
+- The actual configured Supabase project returned `Unsupported provider: provider is not enabled` for Google.
+- Google is now controlled by `VITE_GOOGLE_AUTH_ENABLED` and hidden by default. The separator and account-gate Google promise are also hidden until the provider is actually enabled.
+- The locally connected Supabase administration tool pointed to a different project than the app configuration. I did not mutate the wrong project. App authentication and quota endpoints were checked against the app's configured project instead.
+- A documented `npm run dev:full` command now launches local development with Vercel environment variables, so `/api/ai` receives its server-side credentials.
 
-Tested the live LaunchPad app through both product workflows using original manual inputs. I did not use Sample, Demo, Skip, example-answer, or shortcut controls.
+## Defects found and fixed
 
-Overall verdict
+| ID | Severity | Defect | Resolution | Manual regression |
+| --- | --- | --- | --- | --- |
+| LP-01 | High | Tracker assistant intercepted bottom material Delete clicks | Increased content clearance on desktop/mobile | Exact QA Sparkles delete and confirmation passed |
+| LP-02 | High | Negative inventory values saved | Shared validation in UI and TrackerContext | Negative quantity disabled Save with visible error |
+| LP-03 | High | Negative supply cost failed silently | Complete supply validity and inline guidance | Negative `$9` disabled Save |
+| LP-04 | Medium | Sale product switch retained stale quantity/price | Reset product-dependent sale fields on every switch | `999`/`8.50` reset to `1`/blank |
+| LP-05 | Medium | Blank goal name had no field error | Added inline name error and `aria-invalid` | Blank name plus valid target showed the name error |
+| LP-06 | Medium | Duplicate product had identical name | Append `Copy` | Duplicate appeared once and cleanup delete passed |
+| LP-07 | High | Physical product received digital advice | Format prompt rules plus output contradiction rejection | Fresh live Puppy Quest AI run had no digital terms |
+| LP-08 | High | No-cost physical product called profitable | Added Costs missing state and rating ceiling | Seed Bomb result had no Profitable headline |
+| LP-09 | High | Missing-cost product counted ready and showed fake profit | Ready count now requires profitable status; cards say Add costs | Products screen showed Ready 6, not 7 |
+| LP-10 | Medium | Setup AI answer truncated mid-sentence | Raised setup AI response budget from 140 to 320 tokens | Compile/tests passed; original failed response documented |
+| LP-11 | Low | Generated descriptions could contain `..` | Strip terminal punctuation before joining | Regression test passes; saved QA product corrected through UI |
+| LP-12 | Medium | Irrelevant new-product description examples | Removed generic examples for that stage | Regression test passes |
+| LP-13 | Medium | Invalid negative Improve money could be forced through | Force-continue limited to text answers | Negative price had no continue-anyway button |
+| LP-14 | Medium | Setup helper leaked conversation across products | Reset on product ID; cancel stale in-flight turns | State/race guard implemented and verified by full suite |
+| LP-15 | Medium | Google button shown for disabled provider | Feature flag with default hidden state | Settings showed zero Google buttons |
+| LP-16 | Low | Login/signup password copy and constraints disagreed | Mode-specific rules and placeholders | Login says Your password; signup says at least 8 |
+| LP-17 | Low | Incomplete pricing could say Looking good | Heading now requires complete valid price and units | Zero state stays needs-attention |
+| LP-18 | Low | `1 units` grammar | Singular/plural handling | Build/test verification passed |
+| LP-19 | Low | Responsive chart logged invalid dimensions during transition | Added minimum-width protection | Clean final browser tab had no warnings |
+| LP-20 | Low | Local `vite` command could not exercise server AI route | Added `dev:full` and corrected docs | Full-stack AI returned live responses |
+| LP-21 | Medium | Material delete was immediate while other destructive actions confirmed | Added Delete?/No state | Confirm and cancel both passed |
+| LP-22 | High | Every route was bundled into one 1,417.84 kB script | Added route-level lazy loading with a branded accessible skeleton | Production preview loaded pricing, Results, charts, and tracker only on their routes |
+| LP-23 | High | One Results report consumed four of twenty AI quota calls | Consolidated all four sections into one validated JSON response | Live report made one request; cached reload made zero |
+| LP-24 | High | Pricing still showed fake profit and 100% margin when costs were missing | Added a six-part cost checkpoint and replaced profit, margin, and break-even values with Add costs | No-cost desktop/mobile states showed Costs need checking and no 100% margin |
+| LP-25 | Medium | The setup helper initially overlapped the new mobile cost-review action | Reserved a mobile action rail beside the fixed helper | Button and helper bounding boxes no longer overlap at 390 x 844 |
+| LP-26 | Medium | Shared coral/success tokens, setup chips, tracker buttons, and summary blocks failed small-text contrast; stars used unsupported span labeling | Darkened semantic tokens, corrected affected fills, and exposed stars as one labeled image | All ten audited route families now have 0 definite axe WCAG A/AA violations |
+| LP-27 | High | Pricing Lab number inputs had visible labels that were not programmatically associated | Added stable input IDs and matching `htmlFor` labels | Axe critical label violation cleared; label-based regression assertions pass |
 
-Not ready for broad classroom use. Core calculations are accurate, but routing, saved-product editing, tracker validation, accessibility, and the existing-product AI interview require significant fixes.
+## Regression against the previous QA report
 
-Critical
+The report that existed before this run described the app as not ready. Those historical blockers were rechecked rather than assumed fixed.
 
-C1. Refreshing any internal page produces a Vercel 404 and can lose an unfinished plan
+- Internal-route refresh/Vercel routing: fixed and covered by routing tests.
+- Saved-product Open/Edit loading blank: fixed; complete product state restored.
+- Improvement interview loops: fixed with deterministic fields.
+- Negative expenses: fixed at UI and data layers.
+- Invalid cost rows: fixed.
+- Material-shortage production: fixed.
+- Fractional inventory sales: fixed.
+- Invalid goal targets: fixed.
+- Date handling and strategy validation issues: fixed.
+- Mobile tracker and pricing controls: passed current manual check.
 
-Flow: Setup and business tracker.
+## Resolved follow-up risks
 
-Steps: Manually create NovaKnots, enter fixed costs, then refresh /setup/costs. Separately refresh /tracker?tab=overview.
+### R1. Large initial JavaScript bundle - resolved
 
-Expected: The current screen reloads with saved progress.
+The production build now emits route chunks without a size warning:
 
-Actual: Both routes display 404: NOT_FOUND. Returning to the homepage did not expose or recover the unfinished NovaKnots draft, despite previously showing “Progress saved on this device.”
+- Shared entry: **489.14 kB minified / 141.14 kB gzip**
+- Results page: **121.94 kB / 35.07 kB gzip**, loaded only on `/results`
+- Chart library: **310.68 kB / 94.51 kB gzip**, loaded with Results instead of the landing route
+- Tracker gate and tracker: **86.71 kB / 21.33 kB gzip**, loaded only on `/tracker`
+- Pricing routes: approximately **5-16.5 kB each**, loaded only when opened
+- Setup assistant: **15.54 kB / 5.16 kB gzip**, scoped to setup routes
 
-Impact: A child can lose a long AI interview and all entered costs by refreshing, reopening a bookmark, or returning through browser history.
+Production-preview network inspection confirmed these are real deferred requests. Opening the landing route did not fetch Results, charts, tracker, pricing, or setup-assistant chunks.
 
-Fix: Configure Vercel SPA fallback routing so every application path serves index.html. Persist drafts under stable IDs and show a “Resume your unfinished product” option on the homepage.
+The shared entry is just below the 500 kB threshold, so a formal slow-network performance budget is still useful, but the monolithic-bundle release blocker is fixed.
 
-C2. “Open / Edit” does not load the saved product
+### R2. AI quota consumption during reports - resolved
 
-Flow: My Products.
+One uncached Results load now uses one AI request, so the current twenty-call window can support up to twenty uncached reports instead of five. A matching cached report uses zero requests.
 
-Steps: Save NovaKnots, open My Products, select NovaKnots, then click Open / Edit.
+The server output cap was raised from 2,000 to 3,000 tokens so the consolidated schema is not truncated. The client requests 2,600 tokens, comparable to the old combined section budgets.
 
-Expected: NovaKnots opens with its product information, costs, price, and sales estimate populated.
+## Remaining risks and limitations
 
-Actual: LaunchPad opens a completely blank new-product AI interview at /setup.
+### R3. Google remains an external configuration task
 
-Impact: Saved plans are effectively not editable. A child may assume their product was erased or accidentally create a second plan.
+Google is safely hidden now, but it is not operational until the provider, OAuth credentials, redirect URLs, and `VITE_GOOGLE_AUTH_ENABLED=true` are configured together.
 
-Fix: Load the selected saved-product ID into editing state before navigating. Add an automated save, reopen, edit, save, and reopen regression test.
+### R4. Real permanent-account end-to-end coverage needs a test identity
 
-High priority
+Invalid login, signup validation, reset behavior, anonymous sessions, and local/cloud-ready states were tested. A real email-confirmation loop and cross-device merge were not completed because no dedicated permanent test account was supplied.
 
-H1. Improvement interview repeatedly loops on customer questions
+Recommendation: maintain a non-production QA user and run guest creation, signup, confirmation, guest-data import, logout, login, and second-browser hydration before each release.
 
-Flow: Improve a current product.
+### R5. Native browser/OS surfaces have limited automation evidence
 
-Steps: Enter PocketPlan Cards, a full product description, audience, buyers, and current users.
+- Print control opened the browser print path, but no physical/PDF print was confirmed.
+- Share Progress invoked the native share path where available; the final external share target was not completed.
+- Download buttons were activated; final file content is also covered by export unit tests.
 
-Expected: The interview recognizes each complete answer and moves to the product problem and desired outcome.
+### R6. CAPTCHA/abuse protection before broad public launch
 
-Actual: It asked five variations of “Who are your customers?” It only advanced after I manually typed the exact chip wording Students and teachers. It also repeated the product-quality challenge. The interview required 11 answers before reaching costs.
+Anonymous Supabase auth is intentional and working. Before a public classroom rollout, add the documented CAPTCHA/Turnstile client flow, retention cleanup, and monitoring. Do not enable CAPTCHA only in the dashboard without first passing the token from the client.
 
-Impact: Children may think they answered incorrectly, become frustrated, or never complete the improvement flow.
+## Recommended product additions
 
-Fix: Use deterministic required fields and have AI extract structured values once. Display an editable summary and a clear fallback such as “That answers this question, continue.”
+### Highest value
 
-H2. Negative expenses are accepted and reduce “Total Spent”
+1. **Cost-completeness checkpoint**
 
-Flow: Tracker → Expenses.
+   **Implemented.** Pricing now checks materials, packaging, selling fees, travel/delivery, tools, and time/helper costs. Missing-cost profit, margin, and break-even values say Add costs.
 
-Steps: Add an expense named “Negative test expense” for -$5.
+2. **One-click first-sale mode**
 
-Expected: Save is disabled with an explanation that expenses must be greater than zero.
+   Give a child a simple sequence: make 5, sell 1, record what happened, ask one customer. This turns the app from a calculator into an action plan.
 
-Actual: Save remained enabled. The expense was recorded as $-5.00, reducing Total Spent from $34.25 to $29.25.
+3. **Undo or recently deleted**
 
-Impact: Revenue, expenses, net profit, goals, and insights become financially incorrect.
+   Confirmations are safer now, but a short recoverable trash/undo window would be even better for young users.
 
-Fix: Reject nonfinite and <= 0 expense amounts in both UI validation and the state update function.
+4. **AI evidence labels**
 
-H3. Invalid cost rows can be finalized
+   Display which product facts and numbers each AI recommendation used. This helps children learn why advice changed and makes invented details easier to spot.
 
-Flow: Fixed Costs and Variable Costs.
+5. **Consolidated results AI request**
 
-Steps: Enter a named fixed cost with cost 0 and months 0, or a variable input with pack price, pack units, and usage all 0. Click Done.
+   **Implemented.** One schema now returns rating, feedback, next steps, and reactions, with per-section validation and grounded fallbacks.
 
-Expected: Done remains disabled until every required numeric value is valid.
+### Strong follow-ups
 
-Actual: Done was enabled. The app created finalized rows showing zero values and an undefined monthly or per-product cost. Next remained disabled, leaving the child in a confusing dead end.
+6. **Route-level code splitting implemented.** A repeatable slow-network loading budget remains a useful follow-up.
+7. A sandbox/test-data mode so educators can demonstrate without mixing examples into a real business.
+8. A parent/teacher summary export with inputs, assumptions, risks, and the child's next experiment.
+9. Automated accessibility testing plus a human keyboard and screen-reader pass. Ten audited route families now have zero definite axe violations; decorative/gradient contrast remains a manual-review item where axe cannot determine the final background.
+10. Error monitoring and product analytics for AI fallback rate, abandoned setup stage, and validation hot spots.
+11. A persistent "Resume your draft" card on the landing page with product name and last edited time.
+12. Clear distinction between estimated profit and verified real profit after tracker sales/expenses exist.
 
-Impact: Invalid data appears saved even though the workflow cannot progress.
+## Test data and cleanup
 
-Fix: Make row-level validity the single source of truth for Done and Next. Keep invalid rows in edit mode and focus the first invalid field.
+Intentionally retained because they are useful evidence of the requested multi-product test:
 
-H4. Number fields and linked sliders disagree
+- Puppy Quest Training Kit
+- Glitter Garden Seed Bombs
+- Lemon Pop Drink Cups improvement plan
+- Sample Sunshine business records
+- One AI-recorded sample sale totaling `$13.00`
 
-Flow: Pricing and Pricing Lab.
+Temporary negative products, temporary expenses, temporary goals, a duplicate product, temporary supply purchases, and QA Sparkles were removed. The Puppy Quest description created before the punctuation fix was corrected and saved through the UI.
 
-Reproductions:
+## Final release recommendation
 
-Enter 47 monthly sales, slider displays 46.
+LaunchPad is suitable for continued pilot use after these fixes. Core calculations, product persistence, tracker CRUD, AI fallbacks, mobile navigation, and child-facing validation are functioning. There is no known critical or high-severity open application defect from this test pass.
 
-Pricing Lab opens with 47 in the field and 51 in its slider.
-
-Enter 52, slider remains 51.
-
-Improvement pricing shows 20 while its slider shows 21.
-
-Cost-plus accepts 125.5% while its slider shows 125.
-
-Expected: Both controls always represent the same value.
-
-Actual: Slider step sequences start at 1 and cannot represent many values accepted by the number field.
-
-Impact: Children cannot tell which value calculations use. This directly undermines trust in the pricing lesson.
-
-Fix: Store one numeric value and derive both controls from it. Align minimums and steps, or round the typed value visibly before committing it.
-
-H5. Products can be manufactured using more material than exists
-
-Flow: Tracker → Inventory → Make Product.
-
-Steps: Buy 25 pieces of Glow cord, then make five products while specifying 30 pieces used.
-
-Expected: Block production or require an explicit override explaining the five-piece shortage.
-
-Actual: Add Made Products stayed enabled. Five products were added and material inventory was silently clamped to zero.
-
-Impact: Inventory no longer reflects what could physically have been made.
-
-Fix: Validate usage against available inventory and block the transaction unless stock is increased.
-
-H6. Fractional quantities can be sold for countable products
-
-Flow: Tracker → Sales.
-
-Steps: Select NovaKnots, enter quantity 1.5, and save.
-
-Expected: Countable product quantity must be a positive integer.
-
-Actual: The sale saved successfully. Units Sold became 1.5 and inventory became 15.5.
-
-Impact: Inventory, best-seller insights, and unit goals show nonsensical fractional bracelets.
-
-Fix: Enforce integer quantities for inventory-backed products. Permit decimals only for explicitly configured weight, time, or service units.
-
-H7. A valid event could not be saved
-
-Flow: Tracker → Events → New Event.
-
-Steps: Enter “Moonlight Makers Market,” July 20, 2026, a location, $12.50 booth fee, and a goal.
-
-Expected: Add Event becomes enabled.
-
-Actual: The date visibly contained 2026-07-20, but Add Event remained disabled. The event could not be completed.
-
-Impact: The Events feature is blocked for this valid input path.
-
-Fix: Verify the date field updates React state correctly across keyboard entry and the date picker. Show the specific field preventing submission.
-
-H8. Improvement results do not provide a before-and-after comparison
-
-Flow: Improve a current product → Improvement Plan.
-
-Steps: Complete the PocketPlan Cards improvement workflow.
-
-Expected: Compare current price, costs, profit, materials, and problem against the proposed version.
-
-Actual: The interview never requested the old price or old costs separately. Results were essentially another new-product report.
-
-Impact: The app cannot demonstrate whether the proposed improvement actually improves the existing business.
-
-Fix: Capture “current” and “proposed” states separately and show a delta table for cost, price, profit, margin, and expected benefit.
-
-H9. Major accessibility gaps in forms and destructive controls
-
-Flow: Costs, pricing, tracker forms, charts, sales, expenses, and feedback.
-
-Actual:
-
-Many spinbuttons and comboboxes have no semantic label.
-
-Tracker delete buttons are completely unnamed.
-
-Charts expose generic application roles with limited context.
-
-Decorative “Background Paths” images are announced twice.
-
-Multiple visible and helper-chat buttons share “Send message.”
-
-Impact: Screen-reader users cannot reliably identify inputs or destructive actions.
-
-Fix: Use <label for>, distinct accessible names, named delete controls such as “Delete Neighborhood fair table,” aria-hidden on decorative art, and accessible chart summaries.
-
-Medium priority
-
-M1. AI interactions are consistently slow without meaningful progress
-
-Every AI response took about six seconds. The improvement result took more than ten seconds. The helper also opened with a disabled input for roughly six seconds.
-
-Fix: Stream responses, show progress stages, or provide an immediate deterministic next question while AI enrichment runs separately.
-
-M2. AI advice contradicts data already entered
-
-PocketPlan Cards included a “Metal locking ring” variable cost and explicitly described a locking ring in the redesign. Results still recommended adding a ring or clip. The helper recognized it only after being directly challenged.
-
-Fix: Ground result generation in a compact structured summary of product inputs and require the model to check proposed advice against existing materials.
-
-M3. Hypothetical reviews describe unverified outcomes as completed facts
-
-Several reviews stated that the redesign had already lasted a month without peeling, even though this was only the testing goal.
-
-Fix: Phrase these as expectations, such as “I would hope it lasts,” or clearly label them as scenario simulations rather than implied evidence.
-
-M4. Market pricing accepts contradictory competitor ordering
-
-Entering Low $15, Average $10, and High $5 produced “Budget $15” and “Premium $5” without warning.
-
-Fix: Enforce low <= average <= high, or automatically reorder values after confirmation.
-
-M5. “Use This Price” is ambiguous in value-based pricing
-
-A range of $4.42–$8.02 was shown, but the singular button silently applied $4.42.
-
-Fix: Let users select low, middle, or high, or rename the button to “Use $4.42.”
-
-M6. Custom goals cannot receive a target
-
-Selecting Custom removes the target field. After saving, the goal says “Set your target and start tracking,” but no control exists to do so.
-
-Fix: Add target, unit name, current progress, and update controls for custom goals.
-
-M7. Negative goal targets are treated as valid
-
-With a goal name and target -100, Save Goal remained enabled.
-
-Fix: Require targets greater than zero and reject invalid values in the data layer.
-
-M8. Tracker dates use UTC instead of the user’s local date
-
-At approximately 11 PM Eastern on July 14, new sales, expenses, and feedback defaulted to July 15.
-
-Impact: Late-evening activity is recorded on the wrong day.
-
-Fix: Generate defaults from the browser’s local calendar date, not toISOString().
-
-M9. Duplicating a product creates an indistinguishable copy
-
-The duplicate PocketPlan Cards entry had the exact same name, values, and date. There was no “Copy” suffix or confirmation.
-
-Fix: Name it “PocketPlan Cards Copy,” open it for editing, and show a confirmation.
-
-M10. “Add Saved Products” silently imports every saved product
-
-The tracker immediately added all saved products, including duplicate Sunshine products, rather than letting the user choose.
-
-Fix: Present a checklist and prevent duplicate tracker entries.
-
-M11. Pricing screens still display “PriceIt logo”
-
-The rest of the app uses LaunchPad branding.
-
-Fix: Replace remaining PriceIt assets and accessible names.
-
-M12. Cost-plus messaging is mathematically inaccurate at zero markup
-
-At 0%, the calculated price equaled cost, but the page said the price was “below” cost.
-
-Fix: Use “This price covers costs but earns no profit.”
-
-M13. Settings are not reachable
-
-No Settings entry was present on the homepage, setup, results, My Products, or tracker pages. Settings therefore could not be tested.
-
-Fix: Add a consistently placed Settings entry or remove it from the intended feature set.
-
-Low priority
-
-Break-even text says “1 units” instead of “1 unit.”
-
-Results navigation often takes roughly one second after the clicked button receives focus, making clicks briefly appear ineffective.
-
-Chart code logged warnings that width and height were -1; charts initially exposed empty application regions before later rendering.
-
-Help buttons become part of heading accessible names, producing names such as “Set your price What is Pricing?”
-
-The Sample button is the first keyboard focus target on the homepage, ahead of the real workflows.
-
-Calculation accuracy
-
-All independently checked core calculations were correct.
-
-Calculation
-
-Expected
-
-LaunchPad
-
-NovaKnots variable cost
-
-$0.7899, shown as $0.79
-
-$0.79
-
-NovaKnots monthly fixed costs
-
-$9.00
-
-$9.00
-
-Revenue, 52 × $8.25
-
-$429.00
-
-$429.00
-
-Monthly cost
-
-$50.0748
-
-$50.07, summarized as $50
-
-Monthly profit
-
-$378.9252
-
-$378.93
-
-Profit margin
-
-88.33%
-
-88.33%
-
-Break-even
-
-2 units
-
-2 units
-
-PocketPlan variable cost
-
-$3.568
-
-$3.57
-
-PocketPlan monthly profit
-
-$156.64
-
-$156.64
-
-Tracker sale, 1.5 × $8.25
-
-$12.375
-
-$12.38
-
-Tracker net profit
-
-$12.375 − $34.25 = −$21.875
-
-−$21.88
-
-Persistence
-
-Saved products survived returning to the homepage and reopening My Products.
-
-Tracker activity also remained after navigating away.
-
-View Results correctly reopened NovaKnots.
-
-Direct refreshes of internal routes failed with 404.
-
-Unfinished drafts were not recoverable from the interface.
-
-Open / Edit did not restore saved product data.
-
-Child-friendly UX
-
-Positive aspects include friendly language, good explanations of pack math, clear overselling warnings, and useful descriptions of revenue, margin, and break-even.
-
-The biggest child-facing problems are the repetitive AI interview, long silent waits, confusing slider disagreements, invalid rows that appear saved, and overly confident AI statements about untested products.
-
-Mobile usability
-
-The controlled browser exposed a 1363-pixel desktop viewport and did not provide reliable mobile viewport emulation. Desktop pages did not horizontally overflow. True phone-width layout, touch targets, mobile navigation, and on-screen keyboard behavior could not be conclusively verified and should receive a separate physical-device pass.
-
-Features that worked correctly
-
-Manual new-product AI interview completed.
-
-Long product-name correction and whitespace-only input handling worked.
-
-Fixed and variable decimal calculations worked.
-
-Pricing Lab quick test and all three pricing-method pages were reachable.
-
-Overselling displayed the correct stock warning and required an explicit override.
-
-Supply purchases automatically created matching expenses.
-
-Sales updated revenue and inventory.
-
-Money and unit goals updated from recorded sales.
-
-Expense, inventory, overview, and insight calculations updated consistently.
-
-AI helper eventually loaded and answered with relevant product context.
-
-Homepage keyboard Tab navigation reached all primary workflow controls.
-
-Product duplication and deletion both functioned.
+Before a broad classroom or public launch, prioritize a permanent-account/cross-device test, Google OAuth configuration if the button is desired, CAPTCHA/abuse protection, monitoring, and a human keyboard/screen-reader pass. Bundle splitting and the lower-quota AI report architecture are complete.

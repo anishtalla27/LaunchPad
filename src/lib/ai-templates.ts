@@ -10,6 +10,7 @@ export interface BusinessTemplateInput {
   costPerUnit: number;
   profitPerUnit: number;
   marginPct: number;
+  costsRecorded?: boolean;
 }
 
 export interface TemplateReview {
@@ -187,7 +188,7 @@ export function getSetupExamples(
   if (stage === "description") {
     return mode === "improve"
       ? ["I make handmade bracelets", "I tutor kids in math", "I sell baked goods at local markets"]
-      : ["Helps kids stay organized", "Makes a gift feel special and personal", "Cheaper and cuter than store brands"];
+      : [];
   }
   if (stage === "targetCustomer") {
     return ["Kids my age (8–12)", "Parents and families", "Students and teachers", "Pet owners"];
@@ -283,7 +284,8 @@ export function setupConversationTemplate(history: TemplateChatMessage[], mode: 
     if (!answers.demandReason) return "Why do you think people would want it?";
     if (!answers.specialFeature) return "What makes it different from other options?";
 
-    const description = `${answers.selectedIdea}. ${answers.demandReason}`;
+    const selectedIdea = answers.selectedIdea.replace(/[.!?]+\s*$/, "");
+    const description = `${selectedIdea}. ${answers.demandReason}`;
     const completion = {
       name: answers.name,
       description,
@@ -340,6 +342,12 @@ export function setupConversationTemplate(history: TemplateChatMessage[], mode: 
 }
 
 export function businessRatingTemplate(input: BusinessTemplateInput) {
+  if (input.costsRecorded === false) {
+    return {
+      rating: 2.5,
+      verdict: `Add the materials, fees, and other costs for ${input.productName} before trusting this profit estimate. Your price is entered, but the plan is not ready for a profitability rating yet.`,
+    };
+  }
   const profitable = input.profitPerUnit > 0;
   const healthyMargin = input.marginPct >= 25;
   const rating = !profitable ? 2 : healthyMargin ? 4.5 : input.marginPct >= 10 ? 3.5 : 3;
@@ -368,13 +376,73 @@ export function customerReviewsTemplate(input: BusinessTemplateInput): TemplateR
 
 export type AssistantTemplateAction =
   | { tool: "update_selling_price"; args: { price: number } }
+  | { tool: "update_monthly_sales"; args: { units: number } }
   | { tool: "set_product_info"; args: { field: string; value: string } }
+  | { tool: "add_fixed_cost"; args: { name: string; amount: number; type: "one-time" | "monthly"; months?: number; category: "Equipment" | "Facility Rental" | "Instructor Fee" | "Rent" | "Supplies" | "Packaging" | "Other" } }
   | { response: string };
 
+export type TrackerTemplateAction =
+  | { tool: "add_expense"; args: { name: string; amount: number; category: "Materials" | "Packaging" | "Booth Fee" | "Marketing" | "Tools" | "Other"; date: string; note: string } }
+  | { response: string };
+
+export function trackerAssistantTemplate(input: string, today: string): TrackerTemplateAction {
+  if (!/\b(?:add|record|spent|paid)\b/i.test(input) || !/\b(?:expense|spent|paid)\b/i.test(input)) {
+    return { response: "I could not reach the live helper. Try again when you are online, or add this in the tracker form." };
+  }
+
+  const amountMatch = input.match(/\$\s*([0-9]+(?:\.[0-9]{1,2})?)/);
+  const category = (["Materials", "Packaging", "Booth Fee", "Marketing", "Tools", "Other"] as const)
+    .find((candidate) => new RegExp(`\\b${candidate.replace(" ", "\\s+")}\\b`, "i").test(input)) ?? null;
+  const explicitDate = input.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1] ?? null;
+  const date = /\btoday\b/i.test(input) ? today : explicitDate;
+  const named = input.match(/\bexpense\s+(?:named|called)\s+(.+?)(?=\s+today\b|\s+on\s+20\d{2}-\d{2}-\d{2}\b|$)/i)?.[1]?.trim();
+  const spentOn = input.match(/\b(?:spent|paid)\s+\$\s*[0-9]+(?:\.[0-9]{1,2})?\s+(?:on|for)\s+(.+?)(?=\s+(?:for|in)\s+(?:Materials|Packaging|Booth Fee|Marketing|Tools|Other)\b|\s+today\b|\s+on\s+20\d{2}-\d{2}-\d{2}\b|$)/i)?.[1]?.trim();
+  const name = named ?? spentOn ?? null;
+
+  if (!name || !amountMatch || !category || !date) {
+    const needed = [!name && "the expense name", !amountMatch && "the amount", !category && "the category", !date && "today or a YYYY-MM-DD date"].filter(Boolean);
+    return { response: `I need ${needed.join(", ")} before I can record that expense.` };
+  }
+
+  return { tool: "add_expense", args: { name, amount: Number(amountMatch[1]), category, date, note: "" } };
+}
+
 export function setupAssistantTemplate(input: string): AssistantTemplateAction {
+  const monthlySalesMatch = input.match(/(?:sell|sales|units)(?:\s+(?:to|is|at|of))?\s+([0-9]+)\s+(?:products?|items?|units?)?\s*(?:per|a)\s+month/i)
+    ?? input.match(/(?:monthly sales|units per month)(?:\s+(?:to|is|at|of))?\s+([0-9]+)/i);
+  if (monthlySalesMatch) {
+    return { tool: "update_monthly_sales", args: { units: Number(monthlySalesMatch[1]) } };
+  }
+
   const priceMatch = input.match(/(?:price|selling price)(?:\s+(?:to|is|at))?\s*\$?([0-9]+(?:\.[0-9]{1,2})?)/i);
   if (priceMatch) {
     return { tool: "update_selling_price", args: { price: Number(priceMatch[1]) } };
+  }
+
+  if (/\bfixed cost\b/i.test(input)) {
+    const amountMatch = input.match(/\$\s*([0-9]+(?:\.[0-9]{1,2})?)/);
+    const type: "one-time" | "monthly" | null = /\bone[- ]time\b/i.test(input)
+      ? "one-time"
+      : /\bmonthly\b/i.test(input) ? "monthly" : null;
+    const category = (["Equipment", "Facility Rental", "Instructor Fee", "Rent", "Supplies", "Packaging", "Other"] as const)
+      .find((candidate) => new RegExp(`\\b${candidate.replace(" ", "\\s+")}\\b`, "i").test(input)) ?? null;
+    const nameMatch = input.match(/(?:add|record)\s+(.+?)(?:\s+as\s+(?:a\s+)?(?:monthly|one[- ]time)|\s+(?:monthly|one[- ]time)\s+fixed cost|\s+as\s+(?:a\s+)?fixed cost|\s+fixed cost)/i);
+    const monthsMatch = input.match(/(?:over|for)\s+([0-9]+)\s+months?/i);
+    const name = nameMatch?.[1]?.trim();
+    if (!name || !amountMatch || !type || !category || (type === "one-time" && !monthsMatch)) {
+      const needed = [!name && "the cost name", !amountMatch && "the amount", !type && "monthly or one-time", !category && "the category", type === "one-time" && !monthsMatch && "months of use"].filter(Boolean);
+      return { response: `I need ${needed.join(", ")} before I can add that fixed cost.` };
+    }
+    return {
+      tool: "add_fixed_cost",
+      args: {
+        name,
+        amount: Number(amountMatch[1]),
+        type,
+        ...(monthsMatch ? { months: Number(monthsMatch[1]) } : {}),
+        category,
+      },
+    };
   }
 
   const fields = [

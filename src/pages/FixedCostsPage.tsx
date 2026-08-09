@@ -235,7 +235,7 @@ function FixedCostEditor({
           {complete ? "This entry is ready to use in your pricing." : "Complete the required fields to save this entry."}
         </p>
         <button type="button" onClick={revealErrors} disabled={!complete} className={stitchPrimaryButtonClass}>
-          <Save className="h-4 w-4" /> Done — save cost
+          <Save className="h-4 w-4" /> Done - save cost
         </button>
       </div>
     </StitchCard>
@@ -282,7 +282,7 @@ export default function FixedCostsPage() {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,0.9fr)] lg:gap-10">
           <div className="min-w-0 space-y-8">
             <header>
-              <p className="inline-flex rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">
+              <p className="inline-flex rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">
                 Step 2 of 5
               </p>
               <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
@@ -333,7 +333,7 @@ export default function FixedCostsPage() {
                   <p className="font-bold text-ink">No fixed costs added.</p>
                   <p className="mt-1 text-sm text-muted">That is okay for a business with no regular overhead.</p>
                   <button type="button" onClick={() => navigate("/setup/variable-costs")} className="mt-4 text-sm font-extrabold text-coral-dark underline-offset-4 hover:underline">
-                    I have no fixed costs — skip this step
+                    I have no fixed costs. Skip this step
                   </button>
                 </div>
               ) : (
@@ -343,7 +343,7 @@ export default function FixedCostsPage() {
                     const complete = isFixedCostComplete(item);
                     return (
                       <article key={item.id} className={`grid gap-4 rounded-2xl border p-4 transition sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center ${activeId === item.id ? "border-sky bg-aqua-faint" : "border-[#E7D6D0] bg-[#FCF8FB] hover:border-sky"}`}>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-sky text-white">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-deep text-white">
                           <Icon className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
@@ -387,8 +387,8 @@ export default function FixedCostsPage() {
               </div>
               <p className="mt-1 text-sm text-muted">Your monthly business baseline</p>
 
-              <div className="mt-5 rounded-2xl bg-coral px-5 py-6 text-white">
-                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/80">Total monthly fixed costs</p>
+              <div className="mt-5 rounded-2xl bg-coral-dark px-5 py-6 text-white">
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white">Total monthly fixed costs</p>
                 <p className="mt-2 break-words text-4xl font-extrabold tabular-nums">${formatMoney(total)}</p>
               </div>
 
@@ -403,7 +403,7 @@ export default function FixedCostsPage() {
                 </div>
               </div>
 
-              <div className="mt-4 rounded-2xl bg-sky px-5 py-5 text-white">
+              <div className="mt-4 rounded-2xl bg-sky-deep px-5 py-5 text-white">
                 <Boxes className="h-6 w-6" />
                 <p className="mt-3 text-sm font-bold leading-relaxed">
                   One-time purchases are spread over their useful life so your monthly plan stays realistic.

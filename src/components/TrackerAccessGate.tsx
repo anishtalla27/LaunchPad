@@ -36,7 +36,7 @@ export default function TrackerAccessGate() {
           </div>
           <div className="p-7 sm:p-10">
             <h2 className="font-display text-2xl font-bold text-ink">Save across devices</h2>
-            <p className="mb-5 mt-1 text-sm text-muted">Log in, create an account, or use Google.</p>
+            <p className="mb-5 mt-1 text-sm text-muted">Log in or create an account.</p>
             <AuthPanel />
             <button type="button" onClick={() => { window.localStorage.setItem(TRACKER_GUEST_ACCESS_KEY, "1"); setGuestAllowed(true); }} className="mt-5 min-h-11 w-full rounded-xl bg-aqua px-4 font-extrabold text-ink hover:bg-sky-soft">
               Continue without an account

@@ -4,7 +4,7 @@ import type { VariableCostItem } from "@/context/AppStateContext";
 
 export const PROFIT_EPSILON = 0.005;
 
-export type ProfitabilityKind = "profitable" | "break-even" | "loss";
+export type ProfitabilityKind = "profitable" | "break-even" | "loss" | "missing-costs";
 
 export interface ProfitabilityStatus {
   kind: ProfitabilityKind;
@@ -29,7 +29,14 @@ export interface UnitCostSegment {
 
 const COST_COLORS = ["#F46C3E", "#5AC8DB", "#17758A", "#D8A326", "#8BA7AD"];
 
-export function profitabilityStatus(profitPerUnit: number): ProfitabilityStatus {
+export function profitabilityStatus(profitPerUnit: number, costsRecorded = true): ProfitabilityStatus {
+  if (!costsRecorded) {
+    return {
+      kind: "missing-costs",
+      label: "Costs missing",
+      summary: "Add the costs for one item before trusting this profit estimate.",
+    };
+  }
   if (profitPerUnit > PROFIT_EPSILON) {
     return {
       kind: "profitable",

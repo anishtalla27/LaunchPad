@@ -17,7 +17,7 @@ export function SaveStatus({ className = "mt-2" }: { className?: string }) {
       : "Saved on this device";
 
   return (
-    <p className={`text-center text-[11px] text-muted-soft select-none transition-all duration-300 ${className}`}>
+    <p className={`text-center text-[11px] text-muted select-none transition-all duration-300 ${className}`}>
       {label}
     </p>
   );

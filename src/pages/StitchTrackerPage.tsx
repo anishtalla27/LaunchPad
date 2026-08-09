@@ -42,7 +42,12 @@ import {
   type TrackerData,
 } from "@/context/TrackerContext";
 import { localDateString, localToday } from "@/lib/date-utils";
-import { isValidCountableQuantity, isValidExpenseAmount } from "@/lib/tracker-validation";
+import {
+  isValidCountableQuantity,
+  isValidExpenseAmount,
+  isValidNonNegativeInteger,
+  isValidOptionalNonNegativeAmount,
+} from "@/lib/tracker-validation";
 import {
   deleteSavedProduct,
   duplicateSavedProduct,
@@ -101,7 +106,7 @@ function Button({
   type?: "button" | "submit";
 }) {
   const styles = {
-    primary: "bg-[#f46c3e] text-white hover:bg-[#e4551f] shadow-[0_4px_12px_rgba(47,48,69,0.10)]",
+    primary: "bg-[#c6440f] text-white hover:bg-[#9c3208] shadow-[0_4px_12px_rgba(47,48,69,0.10)]",
     secondary: "border border-[#2f3045] bg-white text-[#2f3045] hover:bg-[#f2fafb]",
     ghost: "border border-[#e3ebec] bg-white text-[#3a3b45] hover:bg-[#f2fafb]",
     danger: "border border-[#f0b8b4] bg-[#fbebe9] text-[#ba1a1a] hover:bg-[#ffdad6]",
@@ -174,7 +179,7 @@ function StatCard({ label, value, tone = "plain", icon }: { label: string; value
         <p className={`text-[11px] font-bold ${tone === "navy" ? "text-white/70" : "text-[#5b6472]"}`}>{label}</p>
         {icon}
       </div>
-      <p className="mt-3 min-h-7 font-display text-2xl font-bold tabular-nums tracking-[-0.02em]">{value ?? "—"}</p>
+      <p className="mt-3 min-h-7 font-display text-2xl font-bold tabular-nums tracking-[-0.02em]">{value ?? "Not yet"}</p>
     </div>
   );
 }
@@ -245,9 +250,9 @@ function OverviewTab({ onNewSale }: { onNewSale: () => void }) {
             <span className="rounded-md bg-[#e4f5f6] px-2 py-1 text-[10px] font-bold text-[#17758a]">This month</span>
           </div>
           <div className="mt-5 grid grid-cols-3 divide-x divide-[#e3ebec]">
-            <div className="pr-3"><p className="text-[10px] font-bold text-[#5b6472]">Revenue</p><p className="mt-1 min-h-6 text-lg font-semibold tabular-nums text-[#2b2b2b]">{monthSales.length ? money(revenue) : "—"}</p></div>
-            <div className="px-3"><p className="text-[10px] font-bold text-[#5b6472]">Expenses</p><p className="mt-1 min-h-6 text-lg font-semibold tabular-nums text-[#2b2b2b]">{monthExpenses.length ? money(expenses) : "—"}</p></div>
-            <div className="pl-3"><p className="text-[10px] font-bold text-[#5b6472]">Net profit</p><p className={`mt-1 min-h-6 text-lg font-semibold tabular-nums ${hasFinancialData && revenue - expenses < 0 ? "text-[#ba1a1a]" : "text-[#c6440f]"}`}>{hasFinancialData ? money(revenue - expenses) : "—"}</p></div>
+            <div className="pr-3"><p className="text-[10px] font-bold text-[#5b6472]">Revenue</p><p className="mt-1 min-h-6 text-lg font-semibold tabular-nums text-[#2b2b2b]">{monthSales.length ? money(revenue) : "Not yet"}</p></div>
+            <div className="px-3"><p className="text-[10px] font-bold text-[#5b6472]">Expenses</p><p className="mt-1 min-h-6 text-lg font-semibold tabular-nums text-[#2b2b2b]">{monthExpenses.length ? money(expenses) : "Not yet"}</p></div>
+            <div className="pl-3"><p className="text-[10px] font-bold text-[#5b6472]">Net profit</p><p className={`mt-1 min-h-6 text-lg font-semibold tabular-nums ${hasFinancialData && revenue - expenses < 0 ? "text-[#ba1a1a]" : "text-[#c6440f]"}`}>{hasFinancialData ? money(revenue - expenses) : "Not yet"}</p></div>
           </div>
         </Panel>
         <StatCard label="Units sold" value={monthSales.length ? String(unitsSold) : undefined} tone="sky" icon={<ShoppingCart className="h-5 w-5" />} />
@@ -284,6 +289,7 @@ function OverviewTab({ onNewSale }: { onNewSale: () => void }) {
 function savedProductStatusClasses(status: ReturnType<typeof getSavedProductStatus>): string {
   if (status === "Profitable") return "bg-[#e4f5ec] text-[#14724e]";
   if (status === "Needs work") return "bg-[#fff3ed] text-[#c6440f]";
+  if (status === "Missing costs") return "bg-[#fff8dc] text-[#775a00]";
   return "bg-[#e4f5f6] text-[#0f5566]";
 }
 
@@ -303,7 +309,7 @@ function ProductsTab() {
   useEffect(() => subscribeToSavedProductCache(() => setProducts(readSavedProducts())), []);
 
   const profitableCount = products.filter((product) => getSavedProductStatus(product) === "Profitable").length;
-  const pricedCount = products.filter((product) => product.summary.sellingPrice > 0).length;
+  const readyCount = products.filter((product) => getSavedProductStatus(product) === "Profitable").length;
 
   function addProduct() {
     const saved = saveCurrentProduct(state, { existingId: state.activeSavedProductId });
@@ -345,7 +351,7 @@ function ProductsTab() {
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Saved products" value={products.length ? String(products.length) : undefined} />
         <StatCard label="Profitable" value={products.length ? String(profitableCount) : undefined} tone="sky" />
-        <StatCard label="Ready to sell" value={products.length ? String(pricedCount) : undefined} tone="coral" />
+        <StatCard label="Ready to sell" value={products.length ? String(readyCount) : undefined} tone="coral" />
       </div>
 
       {products.length ? <div className="mt-4 grid gap-4">{products.map((product) => {
@@ -374,10 +380,10 @@ function ProductsTab() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="rounded-lg bg-[#e4f5f6] px-3 py-3"><p className="text-[10px] font-bold text-[#17758a]">Selling price</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.sellingPrice > 0 ? money(product.summary.sellingPrice) : "—"}</p></div>
-              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Cost per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.costPerUnit > 0 ? money(product.summary.costPerUnit) : "—"}</p></div>
-              <div className="rounded-lg bg-[#fff3ed] px-3 py-3"><p className="text-[10px] font-bold text-[#c6440f]">Profit per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.sellingPrice > 0 ? money(product.summary.profitPerUnit) : "—"}</p></div>
-              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Monthly profit</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{Number(product.pricing.unitsPerMonth) > 0 ? money(product.summary.monthlyProfit) : "—"}</p></div>
+              <div className="rounded-lg bg-[#e4f5f6] px-3 py-3"><p className="text-[10px] font-bold text-[#17758a]">Selling price</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.sellingPrice > 0 ? money(product.summary.sellingPrice) : "Not set"}</p></div>
+              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Cost per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.costPerUnit > 0 ? money(product.summary.costPerUnit) : "Not set"}</p></div>
+              <div className="rounded-lg bg-[#fff3ed] px-3 py-3"><p className="text-[10px] font-bold text-[#c6440f]">Profit per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? "Add costs" : product.summary.sellingPrice > 0 ? money(product.summary.profitPerUnit) : "Not set"}</p></div>
+              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Monthly profit</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? "Add costs" : Number(product.pricing.unitsPerMonth) > 0 ? money(product.summary.monthlyProfit) : "Not set"}</p></div>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -444,6 +450,7 @@ function InventoryTab() {
   const [editMaterialId, setEditMaterialId] = useState<string | null>(null);
   const [editMaterialForm, setEditMaterialForm] = useState<SupplyFormState>(emptySupplyForm());
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteMaterialId, setDeleteMaterialId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "in" | "low" | "out">("all");
   const [page, setPage] = useState(1);
@@ -464,6 +471,24 @@ function InventoryTab() {
   const shortage = selectedMaterial && materialUsed > selectedMaterial.quantityAvailable
     ? `You only have ${selectedMaterial.quantityAvailable} ${selectedMaterial.unitType} of ${selectedMaterial.name}. Buy more before using ${materialUsed}.`
     : "";
+  const productQuantity = productForm.quantityMade === "" ? 0 : Number(productForm.quantityMade);
+  const productCost = productForm.costPerItem === "" ? "" : Number(productForm.costPerItem);
+  const productPrice = productForm.sellingPrice === "" ? "" : Number(productForm.sellingPrice);
+  const productLowStock = productForm.lowStockAt === "" ? "" : Number(productForm.lowStockAt);
+  const productFormValid = Boolean(productForm.name.trim()) &&
+    isValidNonNegativeInteger(productQuantity) &&
+    isValidOptionalNonNegativeAmount(productCost) &&
+    isValidOptionalNonNegativeAmount(productPrice) &&
+    isValidOptionalNonNegativeAmount(productLowStock) &&
+    (productLowStock === "" || Number.isInteger(productLowStock));
+  const supplyQuantity = Number(supplyForm.quantity);
+  const supplyCost = Number(supplyForm.cost);
+  const supplyLowStock = supplyForm.lowStockAt === "" ? "" : Number(supplyForm.lowStockAt);
+  const supplyFormValid = Boolean(supplyForm.materialId || supplyForm.name.trim()) &&
+    Number.isFinite(supplyQuantity) && supplyQuantity > 0 &&
+    supplyForm.cost !== "" && Number.isFinite(supplyCost) && supplyCost >= 0 &&
+    isValidOptionalNonNegativeAmount(supplyLowStock) &&
+    (supplyLowStock === "" || Number.isInteger(supplyLowStock));
 
   function selectSavedProduct(id: string) {
     const saved = savedProducts.find((item) => item.id === id);
@@ -477,14 +502,14 @@ function InventoryTab() {
   }
 
   function saveProduct() {
-    if (!productForm.name.trim()) return;
+    if (!productFormValid) return;
     tracker.addInventoryItem({
       savedProductId: productForm.savedProductId || null,
       name: productForm.name.trim(),
-      quantityMade: Number.parseInt(productForm.quantityMade, 10) || 0,
-      costPerItem: productForm.costPerItem === "" ? "" : Number(productForm.costPerItem),
-      sellingPrice: productForm.sellingPrice === "" ? "" : Number(productForm.sellingPrice),
-      lowStockAt: productForm.lowStockAt === "" ? "" : Number.parseInt(productForm.lowStockAt, 10) || "",
+      quantityMade: productQuantity,
+      costPerItem: productCost,
+      sellingPrice: productPrice,
+      lowStockAt: productLowStock,
     });
     setProductForm(emptyInventoryForm());
     setShowForm(null);
@@ -504,9 +529,9 @@ function InventoryTab() {
   function saveSupplies() {
     const existing = data.materials.find((item) => item.id === supplyForm.materialId);
     const name = existing?.name ?? supplyForm.name.trim();
-    const quantity = Number(supplyForm.quantity);
-    const cost = Number(supplyForm.cost);
-    if (!name || quantity <= 0 || supplyForm.cost === "" || cost < 0) return;
+    const quantity = supplyQuantity;
+    const cost = supplyCost;
+    if (!supplyFormValid || !name) return;
     const linkedProduct = data.inventory.find((item) => item.id === supplyForm.usedForProductId);
     tracker.buySupplies({ date: today(), materialId: existing?.id ?? null, name, quantityAdded: quantity, unitType: existing?.unitType ?? supplyForm.unitType, cost, supplier: supplyForm.supplier, usedForProductId: linkedProduct?.id ?? null, usedForProductName: linkedProduct?.name ?? "" });
     if (existing && supplyForm.lowStockAt !== "") tracker.updateMaterialItem(existing.id, { lowStockAt: Number(supplyForm.lowStockAt) || "" });
@@ -515,8 +540,8 @@ function InventoryTab() {
   }
 
   function saveMadeProduct() {
-    const quantity = Number.parseInt(makeForm.quantityMade, 10) || 0;
-    if (quantity <= 0 || shortage) return;
+    const quantity = Number(makeForm.quantityMade);
+    if (!isValidCountableQuantity(quantity) || shortage) return;
     const inventory = makeForm.productChoice.startsWith("inv:") ? data.inventory.find((item) => item.id === makeForm.productChoice.slice(4)) : null;
     const saved = makeForm.productChoice.startsWith("saved:") ? savedProducts.find((item) => item.id === makeForm.productChoice.slice(6)) : null;
     const name = inventory?.name ?? saved?.productInfo.productName ?? makeForm.customProductName.trim();
@@ -533,8 +558,12 @@ function InventoryTab() {
   }
 
   function saveProductEdit(id: string) {
-    if (!editProductForm.name.trim()) return;
-    tracker.updateInventoryItem(id, { name: editProductForm.name.trim(), quantityMade: Number.parseInt(editProductForm.quantityMade, 10) || 0, costPerItem: editProductForm.costPerItem === "" ? "" : Number(editProductForm.costPerItem), sellingPrice: editProductForm.sellingPrice === "" ? "" : Number(editProductForm.sellingPrice), lowStockAt: editProductForm.lowStockAt === "" ? "" : Number(editProductForm.lowStockAt) || "" });
+    const quantityMade = Number(editProductForm.quantityMade);
+    const costPerItem = editProductForm.costPerItem === "" ? "" : Number(editProductForm.costPerItem);
+    const sellingPrice = editProductForm.sellingPrice === "" ? "" : Number(editProductForm.sellingPrice);
+    const lowStockAt = editProductForm.lowStockAt === "" ? "" : Number(editProductForm.lowStockAt);
+    if (!editProductForm.name.trim() || !isValidNonNegativeInteger(quantityMade) || !isValidOptionalNonNegativeAmount(costPerItem) || !isValidOptionalNonNegativeAmount(sellingPrice) || !isValidOptionalNonNegativeAmount(lowStockAt) || (lowStockAt !== "" && !Number.isInteger(lowStockAt))) return;
+    tracker.updateInventoryItem(id, { name: editProductForm.name.trim(), quantityMade, costPerItem, sellingPrice, lowStockAt });
     setEditProductId(null);
   }
 
@@ -565,7 +594,8 @@ function InventoryTab() {
           <Field label="Cost to make (per item)"><MoneyInput value={productForm.costPerItem} onChange={(value) => setProductForm((form) => ({ ...form, costPerItem: value }))} /></Field>
           <Field label="Selling price"><MoneyInput value={productForm.sellingPrice} onChange={(value) => setProductForm((form) => ({ ...form, sellingPrice: value }))} /></Field>
           <Field label="Low stock warning"><input type="number" min="0" className={fieldClass} value={productForm.lowStockAt} onChange={(event) => setProductForm((form) => ({ ...form, lowStockAt: event.target.value }))} placeholder="e.g. 3" /></Field>
-          <div className="flex gap-2 md:col-span-2"><Button disabled={!productForm.name.trim()} onClick={saveProduct}>Save product</Button><Button variant="ghost" onClick={() => setShowForm(null)}>Cancel</Button></div>
+          {!productFormValid && (productForm.quantityMade !== "" || productForm.costPerItem !== "" || productForm.sellingPrice !== "" || productForm.lowStockAt !== "") && <p className="text-xs font-bold text-[#93000a] md:col-span-2">Use whole numbers of 0 or more for stock fields, and prices of $0 or more.</p>}
+          <div className="flex gap-2 md:col-span-2"><Button disabled={!productFormValid} onClick={saveProduct}>Save product</Button><Button variant="ghost" onClick={() => setShowForm(null)}>Cancel</Button></div>
         </div>}
         {showForm === "supplies" && <div className="grid gap-3 md:grid-cols-2">
           {data.materials.length > 0 && <Field label="Add to existing material"><select className={fieldClass} value={supplyForm.materialId} onChange={(event) => setSupplyForm((form) => ({ ...form, materialId: event.target.value }))}><option value="">Create a new material</option>{data.materials.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>}
@@ -576,7 +606,8 @@ function InventoryTab() {
           <Field label="Store (optional)"><input className={fieldClass} value={supplyForm.supplier} onChange={(event) => setSupplyForm((form) => ({ ...form, supplier: event.target.value }))} placeholder="e.g. Craft store" /></Field>
           <Field label="Used for product (optional)"><select className={fieldClass} value={supplyForm.usedForProductId} onChange={(event) => setSupplyForm((form) => ({ ...form, usedForProductId: event.target.value }))}><option value="">Not linked</option>{data.inventory.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
           <Field label="Low stock warning"><input type="number" min="0" className={fieldClass} value={supplyForm.lowStockAt} onChange={(event) => setSupplyForm((form) => ({ ...form, lowStockAt: event.target.value }))} placeholder="e.g. 5" /></Field>
-          <div className="flex gap-2 md:col-span-2"><Button disabled={!(supplyForm.materialId || supplyForm.name.trim()) || Number(supplyForm.quantity) <= 0 || supplyForm.cost === ""} onClick={saveSupplies}>Save supplies</Button><Button variant="ghost" onClick={() => setShowForm(null)}>Cancel</Button></div>
+          {!supplyFormValid && (supplyForm.quantity !== "" || supplyForm.cost !== "" || supplyForm.lowStockAt !== "") && <p className="text-xs font-bold text-[#93000a] md:col-span-2">Enter a quantity above 0, a total cost of $0 or more, and a whole-number stock warning.</p>}
+          <div className="flex gap-2 md:col-span-2"><Button disabled={!supplyFormValid} onClick={saveSupplies}>Save supplies</Button><Button variant="ghost" onClick={() => setShowForm(null)}>Cancel</Button></div>
         </div>}
         {showForm === "make" && <div className="grid gap-3 md:grid-cols-2">
           <Field label="Which product did you make?"><select className={fieldClass} value={makeForm.productChoice} onChange={(event) => setMakeForm((form) => ({ ...form, productChoice: event.target.value }))}><option value="">Choose a product</option>{data.inventory.map((item) => <option key={item.id} value={`inv:${item.id}`}>{item.name}</option>)}{missingSavedProducts.map((item) => <option key={item.id} value={`saved:${item.id}`}>{item.productInfo.productName}</option>)}<option value="custom">Another product</option></select></Field>
@@ -584,7 +615,8 @@ function InventoryTab() {
           <Field label="How many did you make?"><input type="number" min="1" className={fieldClass} value={makeForm.quantityMade} onChange={(event) => setMakeForm((form) => ({ ...form, quantityMade: event.target.value }))} placeholder="e.g. 10" /></Field>
           {data.materials.length > 0 && <><Field label="Material used (optional)"><select className={fieldClass} value={makeForm.supplyId} onChange={(event) => setMakeForm((form) => ({ ...form, supplyId: event.target.value }))}><option value="">No material selected</option>{data.materials.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label="Amount used"><input type="number" min="0" className={fieldClass} value={makeForm.supplyQty} onChange={(event) => setMakeForm((form) => ({ ...form, supplyQty: event.target.value }))} placeholder="e.g. 10" /></Field></>}
           {shortage && <p className="rounded-lg bg-[#ffdad6] px-3 py-2 text-xs font-bold text-[#93000a] md:col-span-2">{shortage}</p>}
-          <div className="flex gap-2 md:col-span-2"><Button disabled={!makeForm.productChoice || Number.parseInt(makeForm.quantityMade, 10) <= 0 || (makeForm.productChoice === "custom" && !makeForm.customProductName.trim()) || Boolean(shortage)} onClick={saveMadeProduct}>Add Made Products</Button><Button variant="ghost" onClick={() => setShowForm(null)}>Cancel</Button></div>
+          {makeForm.quantityMade !== "" && !isValidCountableQuantity(Number(makeForm.quantityMade)) && <p className="text-xs font-bold text-[#93000a] md:col-span-2">Enter a whole number of products greater than 0.</p>}
+          <div className="flex gap-2 md:col-span-2"><Button disabled={!makeForm.productChoice || !isValidCountableQuantity(Number(makeForm.quantityMade)) || (makeForm.productChoice === "custom" && !makeForm.customProductName.trim()) || Boolean(shortage)} onClick={saveMadeProduct}>Add Made Products</Button><Button variant="ghost" onClick={() => setShowForm(null)}>Cancel</Button></div>
         </div>}
         </div>
       </Panel>}
@@ -596,12 +628,12 @@ function InventoryTab() {
           <Button variant="ghost" onClick={() => downloadInventoryCsv(data)}><Download className="h-3.5 w-3.5" /> Export</Button>
           {missingSavedProducts.length > 0 && <Button variant="secondary" onClick={importSavedProducts}>Add saved products</Button>}
         </div>
-        {visibleProducts.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] border-collapse text-left"><thead className="bg-[#f2fafb] text-[10px] font-bold uppercase tracking-[0.06em] text-[#5b6472]"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Stock status</th><th className="px-4 py-3 text-right">Selling price</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-[#e3ebec]">{visibleProducts.map((item) => editProductId === item.id ? <tr key={item.id}><td colSpan={5} className="p-4"><div className="grid gap-3 md:grid-cols-5"><Field label="Product name"><input className={fieldClass} value={editProductForm.name} onChange={(event) => setEditProductForm((form) => ({ ...form, name: event.target.value }))} /></Field><Field label="Made"><input type="number" className={fieldClass} value={editProductForm.quantityMade} onChange={(event) => setEditProductForm((form) => ({ ...form, quantityMade: event.target.value }))} /></Field><Field label="Cost / item"><MoneyInput value={editProductForm.costPerItem} onChange={(value) => setEditProductForm((form) => ({ ...form, costPerItem: value }))} /></Field><Field label="Sell price"><MoneyInput value={editProductForm.sellingPrice} onChange={(value) => setEditProductForm((form) => ({ ...form, sellingPrice: value }))} /></Field><Field label="Low stock warning"><input type="number" className={fieldClass} value={editProductForm.lowStockAt} onChange={(event) => setEditProductForm((form) => ({ ...form, lowStockAt: event.target.value }))} /></Field></div><div className="mt-3 flex gap-2"><Button onClick={() => saveProductEdit(item.id)}>Save changes</Button><Button variant="ghost" onClick={() => setEditProductId(null)}>Cancel</Button></div></td></tr> : <tr key={item.id} className="hover:bg-[#f2fafb]"><td className="px-4 py-3 text-sm font-bold">{item.name}</td><td className="px-4 py-3"><Status value={productStatus(item)} /></td><td className="px-4 py-3 text-right text-sm tabular-nums">{item.sellingPrice === "" ? "—" : money(item.sellingPrice)}</td><td className="px-4 py-3 text-right text-sm tabular-nums">{Math.max(0, item.quantityMade - item.quantitySold)}</td><td className="px-4 py-3"><div className="flex justify-end gap-1.5">{deleteId === item.id ? <DeleteConfirm onDelete={() => { tracker.deleteInventoryItem(item.id); setDeleteId(null); }} onCancel={() => setDeleteId(null)} /> : <><Button variant="ghost" ariaLabel={`Edit ${item.name}`} onClick={() => startProductEdit(item)}><Edit3 className="h-3.5 w-3.5" /></Button><Button variant="danger" ariaLabel={`Delete ${item.name}`} onClick={() => setDeleteId(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></>}</div></td></tr>)}</tbody></table></div> : <div className="p-4"><EmptyState title={data.inventory.length ? "No products match" : "No products yet"} description={data.inventory.length ? "Try a different search or stock filter." : "Add a product, import a saved product, or record what you made."} action={!data.inventory.length ? <Button onClick={() => setShowForm("product")}>Add your first product</Button> : undefined} /></div>}
-        <div className="flex items-center justify-between border-t border-[#e3ebec] px-4 py-3 text-xs text-[#5b6472]"><span>{filteredProducts.length ? `Showing ${(Math.min(page, pageCount) - 1) * 8 + 1}–${Math.min(Math.min(page, pageCount) * 8, filteredProducts.length)} of ${filteredProducts.length}` : "No items"}</span><div className="flex gap-1"><Button variant="ghost" ariaLabel="Previous inventory page" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft className="h-3.5 w-3.5" /></Button><Button variant="ghost" ariaLabel="Next inventory page" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}><ChevronRight className="h-3.5 w-3.5" /></Button></div></div>
+        {visibleProducts.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] border-collapse text-left"><thead className="bg-[#f2fafb] text-[10px] font-bold uppercase tracking-[0.06em] text-[#5b6472]"><tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Stock status</th><th className="px-4 py-3 text-right">Selling price</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-[#e3ebec]">{visibleProducts.map((item) => editProductId === item.id ? <tr key={item.id}><td colSpan={5} className="p-4"><div className="grid gap-3 md:grid-cols-5"><Field label="Product name"><input className={fieldClass} value={editProductForm.name} onChange={(event) => setEditProductForm((form) => ({ ...form, name: event.target.value }))} /></Field><Field label="Made"><input type="number" className={fieldClass} value={editProductForm.quantityMade} onChange={(event) => setEditProductForm((form) => ({ ...form, quantityMade: event.target.value }))} /></Field><Field label="Cost / item"><MoneyInput value={editProductForm.costPerItem} onChange={(value) => setEditProductForm((form) => ({ ...form, costPerItem: value }))} /></Field><Field label="Sell price"><MoneyInput value={editProductForm.sellingPrice} onChange={(value) => setEditProductForm((form) => ({ ...form, sellingPrice: value }))} /></Field><Field label="Low stock warning"><input type="number" className={fieldClass} value={editProductForm.lowStockAt} onChange={(event) => setEditProductForm((form) => ({ ...form, lowStockAt: event.target.value }))} /></Field></div><div className="mt-3 flex gap-2"><Button onClick={() => saveProductEdit(item.id)}>Save changes</Button><Button variant="ghost" onClick={() => setEditProductId(null)}>Cancel</Button></div></td></tr> : <tr key={item.id} className="hover:bg-[#f2fafb]"><td className="px-4 py-3 text-sm font-bold">{item.name}</td><td className="px-4 py-3"><Status value={productStatus(item)} /></td><td className="px-4 py-3 text-right text-sm tabular-nums">{item.sellingPrice === "" ? "Not set" : money(item.sellingPrice)}</td><td className="px-4 py-3 text-right text-sm tabular-nums">{Math.max(0, item.quantityMade - item.quantitySold)}</td><td className="px-4 py-3"><div className="flex justify-end gap-1.5">{deleteId === item.id ? <DeleteConfirm onDelete={() => { tracker.deleteInventoryItem(item.id); setDeleteId(null); }} onCancel={() => setDeleteId(null)} /> : <><Button variant="ghost" ariaLabel={`Edit ${item.name}`} onClick={() => startProductEdit(item)}><Edit3 className="h-3.5 w-3.5" /></Button><Button variant="danger" ariaLabel={`Delete ${item.name}`} onClick={() => setDeleteId(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></>}</div></td></tr>)}</tbody></table></div> : <div className="p-4"><EmptyState title={data.inventory.length ? "No products match" : "No products yet"} description={data.inventory.length ? "Try a different search or stock filter." : "Add a product, import a saved product, or record what you made."} action={!data.inventory.length ? <Button onClick={() => setShowForm("product")}>Add your first product</Button> : undefined} /></div>}
+        <div className="flex items-center justify-between border-t border-[#e3ebec] px-4 py-3 text-xs text-[#5b6472]"><span>{filteredProducts.length ? `Showing ${(Math.min(page, pageCount) - 1) * 8 + 1}-${Math.min(Math.min(page, pageCount) * 8, filteredProducts.length)} of ${filteredProducts.length}` : "No items"}</span><div className="flex gap-1"><Button variant="ghost" ariaLabel="Previous inventory page" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft className="h-3.5 w-3.5" /></Button><Button variant="ghost" ariaLabel="Next inventory page" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}><ChevronRight className="h-3.5 w-3.5" /></Button></div></div>
       </Panel>
 
       <div className="mt-6 flex items-end justify-between"><div><h2 className="font-display text-xl font-bold">Raw materials & supplies</h2><p className="mt-1 text-sm text-[#5b6472]">Track the materials used for production.</p></div><Button variant="ghost" onClick={() => setShowForm("supplies")}><Plus className="h-3.5 w-3.5" /> Add supplies</Button></div>
-      {data.materials.length ? <div className="mt-3 grid gap-3 lg:grid-cols-2">{data.materials.map((item) => editMaterialId === item.id ? <Panel key={item.id} className="p-4"><div className="grid gap-3 sm:grid-cols-2"><Field label="Material name"><input className={fieldClass} value={editMaterialForm.name} onChange={(event) => setEditMaterialForm((form) => ({ ...form, name: event.target.value }))} /></Field><Field label="Available"><input type="number" className={fieldClass} value={editMaterialForm.quantity} onChange={(event) => setEditMaterialForm((form) => ({ ...form, quantity: event.target.value }))} /></Field><Field label="Unit type"><input className={fieldClass} value={editMaterialForm.unitType} onChange={(event) => setEditMaterialForm((form) => ({ ...form, unitType: event.target.value }))} /></Field><Field label="Cost"><MoneyInput value={editMaterialForm.cost} onChange={(value) => setEditMaterialForm((form) => ({ ...form, cost: value }))} /></Field><Field label="Store"><input className={fieldClass} value={editMaterialForm.supplier} onChange={(event) => setEditMaterialForm((form) => ({ ...form, supplier: event.target.value }))} /></Field><Field label="Used for product"><select className={fieldClass} value={editMaterialForm.usedForProductId} onChange={(event) => setEditMaterialForm((form) => ({ ...form, usedForProductId: event.target.value }))}><option value="">Not linked</option>{data.inventory.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></Field><Field label="Low stock warning"><input type="number" className={fieldClass} value={editMaterialForm.lowStockAt} onChange={(event) => setEditMaterialForm((form) => ({ ...form, lowStockAt: event.target.value }))} /></Field></div><div className="mt-3 flex gap-2"><Button onClick={() => saveMaterialEdit(item.id)}>Save changes</Button><Button variant="ghost" onClick={() => setEditMaterialId(null)}>Cancel</Button></div></Panel> : <Panel key={item.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="flex gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#e4f5f6] text-[#17758a]"><Boxes className="h-4 w-4" /></span><div><p className="text-sm font-bold text-[#2b2b2b]">{item.name}</p><p className="mt-0.5 text-xs text-[#5b6472]">{item.quantityAvailable} {item.unitType} remaining</p>{item.usedForProductName && <p className="mt-1 text-[10px] text-[#5b6472]">Used for {item.usedForProductName}</p>}</div></div><Status value={materialStatus(item)} /></div><div className="mt-4 flex items-center justify-between border-t border-[#e3ebec] pt-3"><p className="text-xs text-[#5b6472]">{item.supplier || "No supplier recorded"}</p><div className="flex gap-1.5"><Button variant="ghost" ariaLabel={`Edit material ${item.name}`} onClick={() => startMaterialEdit(item)}><Edit3 className="h-3.5 w-3.5" /></Button><Button variant="danger" ariaLabel={`Delete material ${item.name}`} onClick={() => tracker.deleteMaterialItem(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div></div></Panel>)}</div> : <div className="mt-3"><EmptyState title="No materials yet" description="Buy supplies to track what you have available and automatically record the purchase as an expense." action={<Button onClick={() => setShowForm("supplies")}>Buy supplies</Button>} /></div>}
+      {data.materials.length ? <div className="mt-3 grid gap-3 lg:grid-cols-2">{data.materials.map((item) => editMaterialId === item.id ? <Panel key={item.id} className="p-4"><div className="grid gap-3 sm:grid-cols-2"><Field label="Material name"><input className={fieldClass} value={editMaterialForm.name} onChange={(event) => setEditMaterialForm((form) => ({ ...form, name: event.target.value }))} /></Field><Field label="Available"><input type="number" min="0" className={fieldClass} value={editMaterialForm.quantity} onChange={(event) => setEditMaterialForm((form) => ({ ...form, quantity: event.target.value }))} /></Field><Field label="Unit type"><input className={fieldClass} value={editMaterialForm.unitType} onChange={(event) => setEditMaterialForm((form) => ({ ...form, unitType: event.target.value }))} /></Field><Field label="Cost"><MoneyInput value={editMaterialForm.cost} onChange={(value) => setEditMaterialForm((form) => ({ ...form, cost: value }))} /></Field><Field label="Store"><input className={fieldClass} value={editMaterialForm.supplier} onChange={(event) => setEditMaterialForm((form) => ({ ...form, supplier: event.target.value }))} /></Field><Field label="Used for product"><select className={fieldClass} value={editMaterialForm.usedForProductId} onChange={(event) => setEditMaterialForm((form) => ({ ...form, usedForProductId: event.target.value }))}><option value="">Not linked</option>{data.inventory.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></Field><Field label="Low stock warning"><input type="number" min="0" className={fieldClass} value={editMaterialForm.lowStockAt} onChange={(event) => setEditMaterialForm((form) => ({ ...form, lowStockAt: event.target.value }))} /></Field></div><div className="mt-3 flex gap-2"><Button onClick={() => saveMaterialEdit(item.id)}>Save changes</Button><Button variant="ghost" onClick={() => setEditMaterialId(null)}>Cancel</Button></div></Panel> : <Panel key={item.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="flex gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#e4f5f6] text-[#17758a]"><Boxes className="h-4 w-4" /></span><div><p className="text-sm font-bold text-[#2b2b2b]">{item.name}</p><p className="mt-0.5 text-xs text-[#5b6472]">{item.quantityAvailable} {item.unitType} remaining</p>{item.usedForProductName && <p className="mt-1 text-[10px] text-[#5b6472]">Used for {item.usedForProductName}</p>}</div></div><Status value={materialStatus(item)} /></div><div className="mt-4 flex items-center justify-between border-t border-[#e3ebec] pt-3"><p className="text-xs text-[#5b6472]">{item.supplier || "No supplier recorded"}</p><div className="flex gap-1.5">{deleteMaterialId === item.id ? <DeleteConfirm onDelete={() => { tracker.deleteMaterialItem(item.id); setDeleteMaterialId(null); }} onCancel={() => setDeleteMaterialId(null)} /> : <><Button variant="ghost" ariaLabel={`Edit material ${item.name}`} onClick={() => startMaterialEdit(item)}><Edit3 className="h-3.5 w-3.5" /></Button><Button variant="danger" ariaLabel={`Delete material ${item.name}`} onClick={() => setDeleteMaterialId(item.id)}><Trash2 className="h-3.5 w-3.5" /></Button></>}</div></div></Panel>)}</div> : <div className="mt-3"><EmptyState title="No materials yet" description="Buy supplies to track what you have available and automatically record the purchase as an expense." action={<Button onClick={() => setShowForm("supplies")}>Buy supplies</Button>} /></div>}
     </div>
   );
 }
@@ -645,7 +677,14 @@ function SalesTab({ focusRequest }: { focusRequest: boolean }) {
 
   function chooseProduct(value: string) {
     const item = value.startsWith("inv:") ? data.inventory.find((candidate) => candidate.id === value.slice(4)) : null;
-    setForm((current) => ({ ...current, productChoice: value, price: item?.sellingPrice === "" || item?.sellingPrice === undefined ? current.price : String(item.sellingPrice), allowOversell: false }));
+    setForm((current) => ({
+      ...current,
+      productChoice: value,
+      customProductName: "",
+      quantity: "1",
+      price: item?.sellingPrice === "" || item?.sellingPrice === undefined ? "" : String(item.sellingPrice),
+      allowOversell: false,
+    }));
   }
 
   function saveSale() {
@@ -662,7 +701,7 @@ function SalesTab({ focusRequest }: { focusRequest: boolean }) {
         <Panel className="p-5" ><div ref={formRef}><h2 className="font-display text-xl font-bold">Record a Sale</h2><p className="mt-1 text-xs text-[#5b6472]">Log one completed transaction.</p><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Date of sale"><input type="date" className={fieldClass} value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} /></Field><Field label="What did you sell?"><select ref={productSelectRef} className={fieldClass} value={form.productChoice} onChange={(event) => chooseProduct(event.target.value)}><option value="">Select product…</option>{data.inventory.map((item) => <option key={item.id} value={`inv:${item.id}`}>{item.name}</option>)}<option value="other">Another product or service</option></select></Field>{isOther && <Field label="Product name"><input className={fieldClass} value={form.customProductName} onChange={(event) => setForm((current) => ({ ...current, customProductName: event.target.value }))} placeholder="e.g. Custom order" /></Field>}<Field label="Quantity sold"><input type="number" min="1" step={selected ? "1" : "any"} className={fieldClass} value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value, allowOversell: false }))} placeholder="1" /></Field><Field label="Price per item"><MoneyInput value={form.price} onChange={(value) => setForm((current) => ({ ...current, price: value }))} /></Field><Field label="Buyer (optional)"><input className={fieldClass} value={form.buyer} onChange={(event) => setForm((current) => ({ ...current, buyer: event.target.value }))} placeholder="e.g. Customer or market" /></Field><Field label="Note (optional)"><input className={fieldClass} value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} placeholder="e.g. Sold at the school fair" /></Field></div>{quantityError && <p className="mt-3 rounded-lg bg-[#ffdad6] px-3 py-2 text-xs font-bold text-[#93000a]">{quantityError}</p>}{oversell && !quantityError && <div className="mt-3 rounded-lg bg-[#fff3ed] px-3 py-2 text-xs text-[#842500]"><p className="font-bold">{oversell}</p><label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={form.allowOversell} onChange={(event) => setForm((current) => ({ ...current, allowOversell: event.target.checked }))} /> Record anyway</label></div>}<div className="mt-4"><Button disabled={!form.productChoice || (isOther && !form.customProductName.trim()) || quantity <= 0 || price <= 0 || Boolean(quantityError) || Boolean(oversell && !form.allowOversell)} onClick={saveSale}>Save Sale</Button></div></div></Panel>
         <Panel className="overflow-hidden"><div className="flex items-center justify-between border-b border-[#e3ebec] px-5 py-4"><div><h2 className="font-display text-xl font-bold">Recent history</h2><p className="mt-1 text-xs text-[#5b6472]">Your latest completed sales.</p></div>{data.sales.length > 5 && <button type="button" onClick={() => setShowAll((value) => !value)} className="text-xs font-bold text-[#17758a] hover:underline">{showAll ? "Show recent" : "View all"}</button>}</div>{visibleSales.length ? <div className="divide-y divide-[#e3ebec]">{visibleSales.map((sale) => <div key={sale.id} className="flex items-center gap-3 px-5 py-3"><span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#e4f5f6] text-[#17758a]"><ShoppingBag className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{sale.productName}</p><p className="text-xs text-[#5b6472]">{shortDate(sale.date)} · {sale.quantity} unit{sale.quantity === 1 ? "" : "s"}</p></div><p className="text-xs font-bold tabular-nums text-[#c6440f]">{money(sale.quantity * sale.pricePerUnit)}</p>{deleteId === sale.id ? <DeleteConfirm onDelete={() => { tracker.deleteSale(sale.id); setDeleteId(null); }} onCancel={() => setDeleteId(null)} /> : <Button variant="danger" ariaLabel={`Delete sale of ${sale.productName}`} onClick={() => setDeleteId(sale.id)}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>)}</div> : <div className="p-5"><EmptyState title="No sales yet" description="Use the sale form to record your first completed transaction." /></div>}</Panel>
       </div>
-      <Panel className="mt-4 p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-display text-lg font-bold text-[#0f5566]">Sales over the last seven days</h2><p className="mt-1 text-xs text-[#5b6472]">Only recorded sales are included.</p></div>{data.sales.length > 0 && <p className="text-sm font-bold text-[#2b2b2b]">Average transaction: {money(revenue / data.sales.length)}</p>}</div>{data.sales.length > 0 ? <div className="mt-5 h-44" aria-label="Seven day sales chart"><ResponsiveContainer width="100%" height="100%"><RechartsBarChart data={chartData}><XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={11} /><Bar dataKey="revenue" fill="#f46c3e" radius={[5, 5, 0, 0]} /></RechartsBarChart></ResponsiveContainer></div> : <div className="mt-4"><EmptyState title="No chart data yet" description="The chart will update after you record dated sales." /></div>}</Panel>
+      <Panel className="mt-4 p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-display text-lg font-bold text-[#0f5566]">Sales over the last seven days</h2><p className="mt-1 text-xs text-[#5b6472]">Only recorded sales are included.</p></div>{data.sales.length > 0 && <p className="text-sm font-bold text-[#2b2b2b]">Average transaction: {money(revenue / data.sales.length)}</p>}</div>{data.sales.length > 0 ? <div className="mt-5 h-44 min-w-0" aria-label="Seven day sales chart"><ResponsiveContainer width="100%" height="100%" minWidth={0}><RechartsBarChart data={chartData}><XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={11} /><Bar dataKey="revenue" fill="#f46c3e" radius={[5, 5, 0, 0]} /></RechartsBarChart></ResponsiveContainer></div> : <div className="mt-4"><EmptyState title="No chart data yet" description="The chart will update after you record dated sales." /></div>}</Panel>
     </div>
   );
 }
@@ -777,7 +816,7 @@ function GoalsTab() {
     <div className="priceit-fade-in">
       <SectionHeader title="Business goals" description="Track revenue, unit, and custom targets using the activity you record." actions={<Button onClick={() => { setEditingId(null); setForm(emptyGoalForm()); setShowForm(true); }}><Plus className="h-3.5 w-3.5" /> Add goal</Button>} />
       <div className="grid gap-3 sm:grid-cols-3"><StatCard label="Active goals" value={data.goals.length ? String(active.length).padStart(2, "0") : undefined} tone="sky" /><StatCard label="Average progress" value={data.goals.length ? `${average}%` : undefined} tone="coral" /><StatCard label="Near completion" value={data.goals.length ? String(near).padStart(2, "0") : undefined} /></div>
-      {showForm && <Panel className="mt-4 p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{editingId ? "Edit goal" : "Set a new goal"}</h2><button type="button" onClick={() => setShowForm(false)} aria-label="Close goal form" className="rounded-md p-1.5 text-[#5b6472] hover:bg-[#f2fafb]"><X className="h-4 w-4" /></button></div><div className="grid gap-3 md:grid-cols-2"><Field label="Goal name *"><input className={fieldClass} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder='e.g. "Save up $100" or "Sell 50 bracelets"' /></Field><Field label="What type of goal?"><select className={fieldClass} value={form.type} onChange={(event) => setForm((current) => ({ ...current, type: event.target.value as GoalType }))}><option value="money">Money — track total revenue</option><option value="units">Units sold — track items</option><option value="custom">Custom — track manually</option></select></Field>{form.type === "custom" && <Field label="What are you counting? (unit name)"><input className={fieldClass} value={form.unitLabel} onChange={(event) => setForm((current) => ({ ...current, unitLabel: event.target.value }))} placeholder="e.g. followers, flyers, sign-ups" /></Field>}<Field label={form.type === "money" ? "Target amount ($) *" : form.type === "units" ? "Target number of units *" : "Target number *"}>{form.type === "money" ? <MoneyInput value={form.target} onChange={(value) => setForm((current) => ({ ...current, target: value }))} placeholder="100.00" /> : <input type="number" min="1" className={fieldClass} value={form.target} onChange={(event) => setForm((current) => ({ ...current, target: event.target.value }))} placeholder="e.g. 50" />}{showErrors && !targetValid && <p className="mt-1 text-xs font-bold text-[#93000a]">Enter a target greater than 0.</p>}</Field><Field label="Target date (optional)"><input type="date" className={fieldClass} value={form.deadline} onChange={(event) => setForm((current) => ({ ...current, deadline: event.target.value }))} /></Field><div className="flex gap-2 md:col-span-2"><Button onClick={saveGoal}>{editingId ? "Save changes" : "Save goal"}</Button><Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button></div></div></Panel>}
+        {showForm && <Panel className="mt-4 p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{editingId ? "Edit goal" : "Set a new goal"}</h2><button type="button" onClick={() => setShowForm(false)} aria-label="Close goal form" className="rounded-md p-1.5 text-[#5b6472] hover:bg-[#f2fafb]"><X className="h-4 w-4" /></button></div><div className="grid gap-3 md:grid-cols-2"><Field label="Goal name *"><input className={fieldClass} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder='e.g. "Save up $100" or "Sell 50 bracelets"' aria-invalid={showErrors && !form.name.trim()} />{showErrors && !form.name.trim() && <p className="mt-1 text-xs font-bold text-[#93000a]">Give your goal a name.</p>}</Field><Field label="What type of goal?"><select className={fieldClass} value={form.type} onChange={(event) => setForm((current) => ({ ...current, type: event.target.value as GoalType }))}><option value="money">Money - track total revenue</option><option value="units">Units sold - track items</option><option value="custom">Custom - track manually</option></select></Field>{form.type === "custom" && <Field label="What are you counting? (unit name)"><input className={fieldClass} value={form.unitLabel} onChange={(event) => setForm((current) => ({ ...current, unitLabel: event.target.value }))} placeholder="e.g. followers, flyers, sign-ups" /></Field>}<Field label={form.type === "money" ? "Target amount ($) *" : form.type === "units" ? "Target number of units *" : "Target number *"}>{form.type === "money" ? <MoneyInput value={form.target} onChange={(value) => setForm((current) => ({ ...current, target: value }))} placeholder="100.00" /> : <input type="number" min="1" className={fieldClass} value={form.target} onChange={(event) => setForm((current) => ({ ...current, target: event.target.value }))} placeholder="e.g. 50" />}{showErrors && !targetValid && <p className="mt-1 text-xs font-bold text-[#93000a]">Enter a target greater than 0.</p>}</Field><Field label="Target date (optional)"><input type="date" className={fieldClass} value={form.deadline} onChange={(event) => setForm((current) => ({ ...current, deadline: event.target.value }))} /></Field><div className="flex gap-2 md:col-span-2"><Button onClick={saveGoal}>{editingId ? "Save changes" : "Save goal"}</Button><Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button></div></div></Panel>}
       {data.goals.length > 0 && <div className="mt-5 flex items-center justify-between"><div className="flex gap-2"><Button variant={showPast ? "ghost" : "secondary"} onClick={() => setShowPast(false)}>Active</Button><Button variant={showPast ? "secondary" : "ghost"} onClick={() => setShowPast(true)}><History className="h-3.5 w-3.5" /> Past goals</Button></div><Button variant="ghost" onClick={() => void shareProgress()}><Share2 className="h-3.5 w-3.5" /> Share progress</Button></div>}
       {notice && <p role="status" className="mt-3 rounded-lg bg-[#e4f5f6] px-3 py-2 text-xs font-bold text-[#0f5566]">{notice}</p>}
       {visible.length ? <div className="mt-4 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">{visible.map(({ goal, progress }) => {
@@ -813,7 +852,7 @@ export default function StitchTrackerPage() {
         <button type="button" onClick={() => navigate("/")} className="flex h-full w-52 items-center border-r border-[#e3ebec] px-4 text-left font-display text-base font-bold text-[#c6440f] md:px-5">LaunchPad</button>
         <nav className="ml-auto flex items-center gap-1 px-3 text-xs font-semibold sm:gap-2 sm:px-5" aria-label="Business links">
           <button type="button" onClick={() => navigate("/results")} className="hidden rounded-lg px-3 py-2 text-[#3a3b45] hover:bg-[#f2fafb] sm:block">Results</button>
-          {!auth.isPermanent && <button type="button" onClick={() => navigate("/settings")} className="min-h-8 rounded-lg bg-[#f46c3e] px-3 font-bold text-white transition hover:bg-[#e4551f]">Log in</button>}
+          {!auth.isPermanent && <button type="button" onClick={() => navigate("/settings")} className="min-h-8 rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
           <SaveStatus className="flex min-h-8 items-center" />
           <button type="button" onClick={() => navigate("/settings")} aria-label="Account settings" className="flex h-9 w-9 items-center justify-center rounded-lg text-[#3a3b45] hover:bg-[#f2fafb]"><Settings className="h-4 w-4" /></button>
         </nav>
@@ -826,7 +865,7 @@ export default function StitchTrackerPage() {
           <div className="mt-auto border-t border-[#e3ebec] pt-3"><button type="button" onClick={() => navigate("/settings")} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white"><span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#ffe7dc] text-[#c6440f]"><UserRound className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate text-[11px] font-bold">{accountLabel}</span><span className="block text-[9px] text-[#5b6472]">{auth.isPermanent ? "Synced account" : "Saving locally"}</span></span></button></div>
         </aside>
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 md:pb-10"><div className="mx-auto max-w-[1180px]">
+        <main id="main-content" className="min-w-0 flex-1 px-4 pb-32 pt-6 sm:px-6 lg:px-8 md:pb-28"><div className="mx-auto max-w-[1180px]">
           {sampleLoaded && <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-[#cdeef4] bg-[#e4f5f6] px-4 py-3 text-sm font-bold text-[#0f5566]" role="status"><span className="flex items-center gap-2"><Check className="h-4 w-4" /> Sample business loaded without replacing your other records.</span><button type="button" onClick={() => setTab(activeTab)} aria-label="Dismiss sample notice"><X className="h-4 w-4" /></button></div>}
           {activeTab === "overview" && <OverviewTab onNewSale={() => setTab("sales", "new-sale")} />}
           {activeTab === "products" && <ProductsTab />}

@@ -152,4 +152,18 @@ describe("Improve a Current Product — deterministic intake wizard", () => {
 
     expect(screen.getByText(/who buys it today/i)).toBeInTheDocument();
   });
+
+  it("never offers the force-continue fallback for invalid money", () => {
+    seedImproveJourney();
+    renderImproveSetup();
+
+    continueWithText(/product name/i, "textbox", "PocketPlan Cards");
+    continueWithText(/what it is today/i, "textbox", "Cards for allowance plans");
+    continueWithText(/who buys it/i, "textbox", "Students");
+    continueWithText(/the problem/i, "textbox", "Costs are too high");
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: /current price/i }), { target: { value: "-5" } });
+    expect(screen.getByText(/number that is 0 or greater/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue anyway/i })).not.toBeInTheDocument();
+  });
 });

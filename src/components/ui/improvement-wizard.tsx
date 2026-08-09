@@ -45,6 +45,7 @@ export function ImprovementWizard({ initialValues, onChange, onComplete }: Impro
   const draftValue = values[activeKey];
   const isValid = isValidIntakeValue(activeKey, draftValue);
   const hasAnyText = draftValue.trim() !== "";
+  const canForceTextAnswer = activeField.type === "text" && !isValid && hasAnyText;
 
   const commit = (key: ImprovementFieldKey, rawValue: string) => {
     const next: ImprovementIntakeValues = { ...values, [key]: rawValue };
@@ -111,7 +112,9 @@ export function ImprovementWizard({ initialValues, onChange, onComplete }: Impro
 
         {!isValid && hasAnyText && (
           <p className="mt-2 text-xs font-semibold text-sky-ink">
-            That looks a little short — add a bit more detail, or use the button below if this is really your answer.
+            {activeField.type === "money"
+              ? "Enter a number that is 0 or greater."
+              : "That looks a little short. Add a bit more detail, or use the button below if this is really your answer."}
           </p>
         )}
 
@@ -124,7 +127,7 @@ export function ImprovementWizard({ initialValues, onChange, onComplete }: Impro
           >
             Continue
           </button>
-          {!isValid && hasAnyText && (
+          {canForceTextAnswer && (
             <button
               type="button"
               onClick={() => commit(activeKey, draftValue)}

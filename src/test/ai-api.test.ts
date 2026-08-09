@@ -66,4 +66,36 @@ describe("AI API authentication and quotas", () => {
     expect(result.headers["X-RateLimit-Remaining"]).toBe("19");
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
+
+  it("allows one complete results report while capping unexpectedly large requests", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: "{}" } }] }), { status: 200 }));
+    const cappedRequest = request("Bearer valid-token");
+    cappedRequest.body = { messages: [{ role: "user", content: "Build one report" }], max_tokens: 9_999 };
+    const { response } = responseMock();
+
+    await handler(cappedRequest, response);
+
+    const upstreamInit = vi.mocked(globalThis.fetch).mock.calls[0]?.[1];
+    const upstreamBody = JSON.parse(String(upstreamInit?.body)) as { max_tokens: number };
+    expect(upstreamBody.max_tokens).toBe(3000);
+  });
+
+  it("forwards a deterministic seed and disables parallel writes for tool requests", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: "Done" } }] }), { status: 200 }));
+    const toolRequest = request("Bearer valid-token");
+    toolRequest.body = {
+      messages: [{ role: "user", content: "Add an expense" }],
+      seed: 57721,
+      tools: [{ type: "function", function: { name: "add_expense", parameters: { type: "object" } } }],
+      tool_choice: "auto",
+    };
+    const { response } = responseMock();
+
+    await handler(toolRequest, response);
+
+    const upstreamInit = vi.mocked(globalThis.fetch).mock.calls[0]?.[1];
+    const upstreamBody = JSON.parse(String(upstreamInit?.body)) as { seed: number; parallel_tool_calls: boolean };
+    expect(upstreamBody.seed).toBe(57721);
+    expect(upstreamBody.parallel_tool_calls).toBe(false);
+  });
 });

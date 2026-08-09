@@ -29,7 +29,7 @@ describe("Track My Business account gate", () => {
   it("offers optional account choices on first tracker entry", () => {
     render(<MemoryRouter><TrackerAccessGate /></MemoryRouter>);
     expect(screen.getByRole("heading", { name: /keep your progress safe/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /continue with google/i })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /continue with google/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /continue without an account/i })).toBeEnabled();
   });
 

@@ -15,6 +15,19 @@ export function isValidCountableQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity > 0;
 }
 
+// Inventory counts and warning thresholds may be zero, but they must remain
+// finite whole numbers. Browser `min` attributes are only hints, so this is
+// also enforced in TrackerContext.
+export function isValidNonNegativeInteger(value: number): boolean {
+  return Number.isInteger(value) && value >= 0;
+}
+
+// Optional money fields use an empty string when they have not been supplied.
+// Once supplied, a value must be finite and non-negative.
+export function isValidOptionalNonNegativeAmount(value: number | ""): boolean {
+  return value === "" || (Number.isFinite(value) && value >= 0);
+}
+
 // A goal target may be "" (not set yet) but a numeric target must be greater
 // than zero — a "-100" target must never save (QA report M7).
 export function isValidGoalTarget(target: number | ""): boolean {

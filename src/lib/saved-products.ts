@@ -108,8 +108,9 @@ export function calculateSavedProductSummary(state: Pick<AppState, "fixedCosts" 
   };
 }
 
-export function getSavedProductStatus(product: SavedProduct): "Profitable" | "Needs work" | "Missing price" {
+export function getSavedProductStatus(product: SavedProduct): "Profitable" | "Needs work" | "Missing price" | "Missing costs" {
   if (product.summary.sellingPrice <= 0) return "Missing price";
+  if (product.fixedCosts.length === 0 && product.variableCosts.length === 0) return "Missing costs";
   if (product.summary.profitPerUnit > 0 && product.summary.monthlyProfit > 0) return "Profitable";
   return "Needs work";
 }
@@ -250,6 +251,7 @@ export function duplicateSavedProduct(productId: string): SavedProduct | null {
     productInfo: {
       ...source.productInfo,
       id: `product-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      productName: `${source.productInfo.productName || "Untitled product"} Copy`,
     },
   };
   writeSavedProducts([duplicate, ...products]);

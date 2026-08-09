@@ -35,6 +35,7 @@ describe("Results presentation helpers", () => {
     expect(profitabilityStatus(0.004).kind).toBe("break-even");
     expect(profitabilityStatus(-0.004).kind).toBe("break-even");
     expect(profitabilityStatus(-0.006).kind).toBe("loss");
+    expect(profitabilityStatus(10, false)).toMatchObject({ kind: "missing-costs", label: "Costs missing" });
   });
 
   it("builds signed monthly flow data without hiding a loss", () => {

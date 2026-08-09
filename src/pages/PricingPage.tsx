@@ -3,7 +3,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
+  AlertTriangle,
   BadgeDollarSign,
+  CheckCircle2,
+  Circle,
   FlaskConical,
   TrendingDown,
   TrendingUp,
@@ -99,6 +102,8 @@ export default function PricingPage() {
   const [assistantHighlight, setAssistantHighlight] = useState(false);
   const routeMessage = (location.state as { message?: string } | null)?.message ?? null;
   const metrics = calculatePricingMetrics(state);
+  const costsRecorded = state.fixedCosts.length > 0 || state.variableCosts.length > 0;
+  const recordedCostCount = state.fixedCosts.length + state.variableCosts.length;
 
   const canProceed =
     state.pricing.sellingPrice !== "" &&
@@ -138,6 +143,8 @@ export default function PricingPage() {
 
   const healthCopy = !canProceed
     ? "Add a selling price and monthly sales goal to see the full picture."
+    : !costsRecorded
+      ? "Your profit is only a starting guess until you add the costs you will really pay."
     : belowCost
       ? "This price is below your full cost. You can continue, but each sale currently loses money."
       : metrics.marginPct >= 30
@@ -154,7 +161,7 @@ export default function PricingPage() {
         <main id="main-content" className="min-w-0 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
           {routeMessage && <div className="mb-5 rounded-2xl border border-sky-soft bg-white px-4 py-3 text-sm font-bold text-ink">{routeMessage}</div>}
           <header className="mb-8">
-            <p className="inline-flex rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 4 of 5</p>
+            <p className="inline-flex rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 4 of 5</p>
             <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
               {state.journeyMode === "improve" ? "Test a new price" : "Set your price"}
               <HelpTooltip term="Pricing" />
@@ -163,6 +170,45 @@ export default function PricingPage() {
               Adjust your selling price and expected monthly sales to see how they change profit, margin, and break-even.
             </p>
           </header>
+
+          <section
+            aria-labelledby="cost-check-heading"
+            className={`mb-6 rounded-3xl border-2 p-5 sm:p-6 ${costsRecorded ? "border-sky-soft bg-aqua-faint" : "border-coral/40 bg-coral-softer"}`}
+          >
+            <div className="flex items-start gap-3">
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${costsRecorded ? "bg-white text-sky-deep" : "bg-white text-coral-dark"}`}>
+                {costsRecorded ? <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> : <AlertTriangle className="h-5 w-5" aria-hidden="true" />}
+              </div>
+              <div className="min-w-0">
+                <h2 id="cost-check-heading" className="text-xl font-extrabold text-navy">
+                  {costsRecorded ? "One last cost check" : "Add costs before trusting profit"}
+                </h2>
+                <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">
+                  {costsRecorded
+                    ? `You recorded ${recordedCostCount} cost ${recordedCostCount === 1 ? "item" : "items"}. Check that you included everything you will really pay for.`
+                    : "No costs are recorded yet. You can test a price, but the profit shown below is only a guess."}
+                </p>
+              </div>
+            </div>
+            <p className="mt-5 text-sm font-extrabold text-ink">Ask yourself whether your business will pay for:</p>
+            <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2" aria-label="Costs to think about">
+              {["Materials or ingredients", "Packaging and labels", "Payment or selling fees", "Travel, booth, or delivery", "Tools used over time", "Your time or helper costs"].map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm font-semibold leading-relaxed text-ink">
+                  <Circle className="mt-1 h-3.5 w-3.5 shrink-0 text-sky-deep" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs font-semibold text-muted">Only add costs your business will actually have.</p>
+            <div className="mt-5 flex flex-col gap-3 pr-16 sm:flex-row sm:pr-0">
+              <button type="button" onClick={() => navigate("/setup/variable-costs")} className={`${stitchPrimaryButtonClass} whitespace-nowrap`}>
+                Review item costs
+              </button>
+              <button type="button" onClick={() => navigate("/setup/costs")} className={`${stitchSecondaryButtonClass} whitespace-nowrap`}>
+                Review business costs
+              </button>
+            </div>
+          </section>
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(21rem,0.85fr)]">
             <div className="min-w-0 space-y-6">
@@ -262,19 +308,19 @@ export default function PricingPage() {
               </StitchCard>
 
               <section id="pricing-summary" className="scroll-mt-28 grid gap-4 sm:grid-cols-2">
-                <SummaryMetric label="Profit per item" value={`${metrics.profitPerUnit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.profitPerUnit))}`} helper="Selling price minus the full cost of one item." tone={profitable ? "success" : "danger"} />
-                <SummaryMetric label="Estimated monthly profit" value={`${metrics.monthlyProfit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.monthlyProfit))}`} helper={`Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.`} tone={metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
+                <SummaryMetric label="Profit per item" value={costsRecorded ? `${metrics.profitPerUnit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.profitPerUnit))}` : "Add costs"} helper={costsRecorded ? "Selling price minus the full cost of one item." : "Add your costs before calculating profit."} tone={!costsRecorded ? "navy" : profitable ? "success" : "danger"} />
+                <SummaryMetric label="Estimated monthly profit" value={costsRecorded ? `${metrics.monthlyProfit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.monthlyProfit))}` : "Add costs"} helper={costsRecorded ? `Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.` : "Add your costs before estimating monthly profit."} tone={!costsRecorded ? "navy" : metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
                 <SummaryMetric label="Monthly revenue" value={`$${formatMoney(metrics.monthlyRevenue)}`} helper="Selling price multiplied by planned monthly sales." tone="coral" />
-                <SummaryMetric label="Profit margin" value={`${metrics.marginPct.toFixed(1)}%`} helper="The share of each sale left after full cost." tone={metrics.marginPct >= 15 ? "success" : "navy"} />
+                <SummaryMetric label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : "Add costs"} helper={costsRecorded ? "The share of each sale left after full cost." : "Add your costs before calculating a margin."} tone={costsRecorded && metrics.marginPct >= 15 ? "success" : "navy"} />
               </section>
 
-              <section id="pricing-insights" className={`scroll-mt-28 rounded-3xl border-2 p-6 ${profitable && !belowCost ? "border-sky bg-aqua" : "border-coral/40 bg-coral-softer"}`}>
+              <section id="pricing-insights" className={`scroll-mt-28 rounded-3xl border-2 p-6 ${costsRecorded && profitable && !belowCost ? "border-sky bg-aqua" : "border-coral/40 bg-coral-softer"}`}>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white ${profitable && !belowCost ? "bg-sky-deep" : "bg-coral"}`}>
-                    {profitable && !belowCost ? <TrendingUp className="h-6 w-6" /> : <TrendingDown className="h-6 w-6" />}
+                  <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white ${costsRecorded && profitable && !belowCost ? "bg-sky-deep" : "bg-coral"}`}>
+                    {!costsRecorded ? <AlertTriangle className="h-6 w-6" /> : profitable && !belowCost ? <TrendingUp className="h-6 w-6" /> : <TrendingDown className="h-6 w-6" />}
                   </div>
                   <div>
-                    <h2 className="text-xl font-extrabold text-navy">{profitable && !belowCost ? "Looking good" : "Your price needs attention"}</h2>
+                    <h2 className="text-xl font-extrabold text-navy">{canProceed && !costsRecorded ? "Costs need checking" : canProceed && profitable && !belowCost ? "Looking good" : "Your price needs attention"}</h2>
                     <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">{healthCopy}</p>
                   </div>
                 </div>
@@ -309,7 +355,7 @@ export default function PricingPage() {
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-aqua-faint p-4">
                       <p className="text-xs font-bold text-muted">Break-even</p>
-                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">{metrics.breakEvenUnits === null ? "Not yet" : `${metrics.breakEvenUnits} units`}</p>
+                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">{!costsRecorded ? "Add costs" : metrics.breakEvenUnits === null ? "Not yet" : `${metrics.breakEvenUnits} ${metrics.breakEvenUnits === 1 ? "unit" : "units"}`}</p>
                     </div>
                     <div className="rounded-2xl bg-aqua-faint p-4">
                       <p className="text-xs font-bold text-muted">Monthly costs</p>

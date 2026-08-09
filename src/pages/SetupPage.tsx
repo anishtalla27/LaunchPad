@@ -188,7 +188,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
               },
             ],
             template: () => fallbackText,
-            maxTokens: 140,
+            maxTokens: 320,
             temperature: 0.35,
             onProgress: setLocalAIProgress,
           })).text;
@@ -387,7 +387,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
                   key={option}
                   type="button"
                   onClick={() => setInput(option)}
-                  className="rounded-xl bg-coral px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-coral-deeper transition-colors"
+                  className="rounded-xl bg-coral-dark px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-coral-deeper transition-colors"
                 >
                   {option}
                 </button>

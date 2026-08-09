@@ -17,8 +17,8 @@ export default {
         },
         coral: {
           DEFAULT: '#F46C3E', // primary accent / borders / bold-large text
-          dark: '#E4551F', // interactive fills, hover, AA text-links
-          deeper: '#C6440F', // pressed
+          dark: '#C6440F', // interactive fills and AA text-links
+          deeper: '#9C3208', // hover and pressed
           soft: '#FFE7DC', // tint bg
           softer: '#FFF3ED', // faint tint bg
         },
@@ -40,7 +40,7 @@ export default {
           line: '#E3EBEC', // hairline borders
         },
         success: {
-          DEFAULT: '#1F9D6B',
+          DEFAULT: '#11734E',
           soft: '#E4F5EC',
         },
         danger: {
@@ -48,7 +48,7 @@ export default {
           soft: '#FBEBE9',
         },
         warn: {
-          DEFAULT: '#E4551F',
+          DEFAULT: '#C6440F',
           soft: '#FFF0E7',
         },
       },

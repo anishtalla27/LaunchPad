@@ -1,5 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { isValidExpenseAmount, isValidGoalTarget } from "@/lib/tracker-validation";
+import {
+  isValidExpenseAmount,
+  isValidGoalTarget,
+  isValidNonNegativeInteger,
+  isValidOptionalNonNegativeAmount,
+} from "@/lib/tracker-validation";
 import { localToday } from "@/lib/date-utils";
 import { useAuth } from "@/context/AuthContext";
 import { usePersistence } from "@/context/PersistenceContext";
@@ -275,6 +280,14 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   // ── Inventory ──
 
   const addInventoryItem = useCallback((item: Omit<InventoryItem, "id" | "quantitySold">) => {
+    if (
+      !item.name.trim() ||
+      !isValidNonNegativeInteger(item.quantityMade) ||
+      !isValidOptionalNonNegativeAmount(item.costPerItem) ||
+      !isValidOptionalNonNegativeAmount(item.sellingPrice) ||
+      (item.lowStockAt !== undefined && !isValidOptionalNonNegativeAmount(item.lowStockAt)) ||
+      (typeof item.lowStockAt === "number" && !Number.isInteger(item.lowStockAt))
+    ) return;
     setData((prev) => ({
       ...prev,
       inventory: [...prev.inventory, { ...item, id: uid("inv"), quantitySold: 0 }],
@@ -282,6 +295,14 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateInventoryItem = useCallback((id: string, updates: Partial<InventoryItem>) => {
+    if (
+      (updates.name !== undefined && !updates.name.trim()) ||
+      (updates.quantityMade !== undefined && !isValidNonNegativeInteger(updates.quantityMade)) ||
+      (updates.costPerItem !== undefined && !isValidOptionalNonNegativeAmount(updates.costPerItem)) ||
+      (updates.sellingPrice !== undefined && !isValidOptionalNonNegativeAmount(updates.sellingPrice)) ||
+      (updates.lowStockAt !== undefined && !isValidOptionalNonNegativeAmount(updates.lowStockAt)) ||
+      (typeof updates.lowStockAt === "number" && !Number.isInteger(updates.lowStockAt))
+    ) return;
     setData((prev) => ({
       ...prev,
       inventory: prev.inventory.map((item) => (item.id === id ? { ...item, ...updates } : item)),
@@ -313,7 +334,7 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const makeProduct = useCallback((input: MakeProductInput) => {
-    if (!input.productName.trim() || input.quantityMade <= 0) return;
+    if (!input.productName.trim() || !isValidNonNegativeInteger(input.quantityMade) || input.quantityMade === 0) return;
     setData((prev) => {
       // H5: never manufacture using more material than physically exists.
       // Reject the whole transaction if any usage exceeds available stock,
@@ -410,7 +431,7 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const buySupplies = useCallback((input: BuySuppliesInput) => {
-    if (!input.name.trim() || input.quantityAdded <= 0 || input.cost < 0) return;
+    if (!input.name.trim() || !Number.isFinite(input.quantityAdded) || input.quantityAdded <= 0 || !Number.isFinite(input.cost) || input.cost < 0) return;
     const materialName = input.name.trim();
     const unitType = input.unitType.trim() || "pieces";
     setData((prev) => {

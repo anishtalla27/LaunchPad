@@ -21,6 +21,7 @@ export interface OpenRouterRequest {
   messages: OpenRouterMessage[];
   maxTokens?: number;
   temperature?: number;
+  seed?: number;
   jsonMode?: boolean;
   tools?: readonly unknown[];
   toolChoice?: "auto" | "none";
@@ -54,6 +55,7 @@ export async function askOpenRouter(request: OpenRouterRequest) {
         model: OPENROUTER_MODEL,
         max_tokens: request.maxTokens,
         ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
+        ...(request.seed !== undefined ? { seed: request.seed } : {}),
         ...(request.jsonMode ? { response_format: { type: "json_object" } } : {}),
         ...(request.tools ? { tools: request.tools } : {}),
         ...(request.toolChoice ? { tool_choice: request.toolChoice } : {}),

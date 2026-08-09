@@ -38,11 +38,11 @@ describe("Integrated tracker products tab", () => {
     expect(screen.getByText(/kids and families shopping/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /duplicate/i }));
-    expect(screen.getAllByRole("heading", { name: "Sunshine Friendship Bracelets" })).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Sunshine Friendship Bracelets Copy" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole("button", { name: /delete sunshine friendship bracelets/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /delete sunshine friendship bracelets copy/i }));
     fireEvent.click(screen.getByRole("button", { name: "Delete?" }));
-    expect(screen.getAllByRole("heading", { name: "Sunshine Friendship Bracelets" })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "Sunshine Friendship Bracelets Copy" })).not.toBeInTheDocument();
   });
 
   it("opens the existing product editor from inside the tracker", () => {

@@ -53,6 +53,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
+import { AssistantSafety } from "@/components/ui/assistant-safety";
 import {
   stitchPrimaryButtonClass,
   stitchSecondaryButtonClass,
@@ -105,26 +106,28 @@ export function Stars({
 }) {
   const sizeClass = size === "lg" ? "text-3xl sm:text-4xl" : size === "md" ? "text-xl" : "text-sm";
   return (
-    <span className={`inline-flex gap-0.5 ${sizeClass}`} aria-label={`${rating} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((index) => {
-        const filled = rating >= index;
-        const half = !filled && rating >= index - 0.5;
-        return (
-          <span
-            key={index}
-            style={{ color: filled || half ? color : "#D1D5DB", position: "relative", display: "inline-block" }}
-          >
-            {half ? (
-              <>
-                <span style={{ position: "absolute", overflow: "hidden", width: "50%", color }}>★</span>
-                <span style={{ color: "#D1D5DB" }}>★</span>
-              </>
-            ) : (
-              "★"
-            )}
-          </span>
-        );
-      })}
+    <span role="img" aria-label={`${rating} out of 5 stars`}>
+      <span className={`inline-flex gap-0.5 ${sizeClass}`} aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((index) => {
+          const filled = rating >= index;
+          const half = !filled && rating >= index - 0.5;
+          return (
+            <span
+              key={index}
+              style={{ color: filled || half ? color : "#D1D5DB", position: "relative", display: "inline-block" }}
+            >
+              {half ? (
+                <>
+                  <span style={{ position: "absolute", overflow: "hidden", width: "50%", color }}>★</span>
+                  <span style={{ color: "#D1D5DB" }}>★</span>
+                </>
+              ) : (
+                "★"
+              )}
+            </span>
+          );
+        })}
+      </span>
     </span>
   );
 }
@@ -190,17 +193,17 @@ export function BusinessSummary({
   product,
   metrics,
   rating,
-  ratingStatus,
+  costsRecorded,
   onPricing,
 }: {
   mode: JourneyMode;
   product: ProductInfo;
   metrics: PricingMetrics;
   rating: BusinessRating | null;
-  ratingStatus: AnalysisStatus;
+  costsRecorded: boolean;
   onPricing: () => void;
 }) {
-  const status = profitabilityStatus(metrics.profitPerUnit);
+  const status = profitabilityStatus(metrics.profitPerUnit, costsRecorded);
   const StatusIcon = status.kind === "profitable" ? TrendingUp : status.kind === "loss" ? TrendingDown : Equal;
   const statusTone = status.kind === "profitable" ? "text-success bg-[#EDF8F1] border-[#BDE9D0]" : status.kind === "loss" ? "text-danger bg-[#FFF1EF] border-[#F4C6C0]" : "text-sky-deep bg-aqua-faint border-sky-soft";
   const profitTone = status.kind === "profitable" ? "positive" : status.kind === "loss" ? "negative" : "default";
@@ -216,12 +219,12 @@ export function BusinessSummary({
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">{product.productDescription}</p>
           <div className={`mt-5 inline-flex max-w-full items-start gap-2 rounded-2xl border px-3 py-2.5 text-sm font-extrabold ${statusTone}`}>
             <StatusIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><span className="block">{status.label}</span><span className="mt-0.5 block text-xs font-semibold opacity-85">{status.summary}</span></span>
+            <span><span className="block">{status.label}</span><span className="mt-0.5 block text-xs font-semibold">{status.summary}</span></span>
           </div>
         </div>
 
         <div className="rounded-2xl bg-navy px-5 py-5 text-white">
-          <p className="text-xs font-bold text-sky">AI business rating</p>
+          <p className="text-xs font-bold text-sky">LaunchPad business rating</p>
           {rating ? (
             <>
               <div className="mt-2"><Stars rating={rating.rating} size="lg" /></div>
@@ -229,13 +232,13 @@ export function BusinessSummary({
               <p className="mt-3 text-sm leading-relaxed text-white/80">{rating.verdict}</p>
             </>
           ) : (
-            <div className="mt-3 space-y-3" aria-label="AI rating is loading">
+            <div className="mt-3 space-y-3" aria-label="Business rating is loading">
               <div className="skeleton h-8 w-44" />
               <div className="skeleton h-4 w-full" />
               <div className="skeleton h-4 w-4/5" />
             </div>
           )}
-          {ratingStatus === "fallback" && <p className="mt-3 text-xs font-semibold text-[#FFD5C7]">Using a grounded offline rating.</p>}
+          {rating && <p className="mt-3 text-xs font-semibold text-[#BDECF3]">The same costs, price, and margin always use the same scoring rules.</p>}
           <button type="button" onClick={onPricing} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-coral-dark px-4 text-sm font-extrabold text-white transition hover:bg-coral active:scale-[0.98]">
             Tweak My Pricing <ArrowRight className="h-4 w-4" />
           </button>
@@ -626,7 +629,7 @@ export function CustomerReactions({ reviews, status, expanded, onToggle }: { rev
         )}
       </div>
       <div className="mt-4 rounded-2xl border-2 border-coral/40 bg-coral-softer px-4 py-3 text-sm font-bold leading-relaxed text-ink">
-        Fictional scenario — these are imagined reactions to help you think through your idea. They are not real customer reviews or evidence of sales.
+        Fictional scenario. These are imagined reactions to help you think through your idea. They are not real customer reviews or evidence of sales.
       </div>
       {reviews.length > 0 ? (
         <div className="mt-6 grid gap-x-6 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
@@ -681,6 +684,7 @@ export function AiMentor({
       </button>
       {open && (
         <div className="mt-4 overflow-hidden rounded-2xl border border-sky-soft bg-white">
+          <AssistantSafety />
           <div className="max-h-80 space-y-3 overflow-y-auto bg-[#F8FCFD] px-4 py-4" aria-live="polite">
             {messages.map((message, index) => <ChatBubble key={index} message={message} />)}
             {typing && <p className="text-sm font-bold text-sky-deep">Your mentor is thinking…</p>}

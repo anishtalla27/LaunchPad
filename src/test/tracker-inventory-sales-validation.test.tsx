@@ -34,6 +34,38 @@ describe("isValidCountableQuantity", () => {
   });
 });
 
+describe("inventory data-layer validation", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("rejects negative, fractional, and non-finite inventory values", () => {
+    const tracker = captureTracker();
+    act(() => {
+      tracker.current!.addInventoryItem({
+        name: "Bad stock",
+        quantityMade: -2,
+        costPerItem: -1,
+        sellingPrice: Number.NaN,
+        lowStockAt: 1.5,
+      });
+    });
+    expect(tracker.current!.data.inventory).toHaveLength(0);
+  });
+
+  it("accepts zero stock with optional non-negative prices", () => {
+    const tracker = captureTracker();
+    act(() => {
+      tracker.current!.addInventoryItem({
+        name: "Valid stock",
+        quantityMade: 0,
+        costPerItem: "",
+        sellingPrice: 0,
+        lowStockAt: 0,
+      });
+    });
+    expect(tracker.current!.data.inventory).toHaveLength(1);
+  });
+});
+
 // Regression tests for QA report H5: producing with more material than exists.
 describe("makeProduct material-availability guard (H5)", () => {
   beforeEach(() => window.localStorage.clear());

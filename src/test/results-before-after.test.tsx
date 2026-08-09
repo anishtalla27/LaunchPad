@@ -119,7 +119,7 @@ describe("ResultsPage — Improve journey before/after comparison", () => {
     seedImproveResultsState();
     renderResults();
 
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
 
     const prompts = aiMocks.generateAI.mock.calls
       .flatMap(([options]) => options.messages ?? [])

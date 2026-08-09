@@ -76,7 +76,25 @@ describe("ResultsPage redesigned report", () => {
     expect(screen.getByRole("img", { name: /monthly money flow/i })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /full cost per product/i })).toBeInTheDocument();
 
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps the numeric rating on LaunchPad's fixed rubric even when AI returns another score", async () => {
+    aiMocks.generateAI.mockResolvedValue({
+      text: JSON.stringify({
+        rating: { rating: 1, verdict: "A model-generated score that must be ignored." },
+        feedback: { praises: ["Clear customer", "Known price", "Recorded costs"], improvements: ["Test demand", "Track costs", "Ask customers"] },
+        reviews: Array.from({ length: 10 }, (_, index) => ({ name: `Tester ${index + 1}`, age: 12, rating: 4, text: "A fictional reaction to the product idea.", tag: index < 7 ? "Love it ❤️" : "Needs work 🔧" })),
+        nextSteps: ["Test the product.", "Record each cost.", "Ask customers.", "Review the plan."],
+      }),
+      provider: "openrouter",
+    });
+    seedCreateState();
+    renderResults();
+
+    expect(await screen.findByRole("img", { name: "4.5 out of 5 stars" })).toBeInTheDocument();
+    expect(screen.queryByText(/model-generated score/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/same costs, price, and margin always use the same scoring rules/i)).toBeInTheDocument();
   });
 
   it("shows losses plainly and keeps the signed loss in the chart summary", async () => {
@@ -91,6 +109,15 @@ describe("ResultsPage redesigned report", () => {
     expect(screen.getAllByText("−$4.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("−$80.00").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: /and loss \$80.00/i })).toBeInTheDocument();
+  });
+
+  it("does not call a zero-cost physical plan profitable", async () => {
+    seedCreateState({ fixedCosts: [], variableCosts: [] });
+    renderResults();
+
+    expect(screen.getByText("Costs missing")).toBeInTheDocument();
+    expect((await screen.findAllByText(/not ready for a profitability rating yet/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Profitable plan")).not.toBeInTheDocument();
   });
 
   it("shows only three reactions first and expands all ten", async () => {
@@ -111,7 +138,7 @@ describe("ResultsPage redesigned report", () => {
     const user = userEvent.setup();
     seedCreateState();
     renderResults();
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
 
     await user.click(screen.getByRole("button", { name: "Save Product" }));
     await screen.findByText(/future saves will update this product/i);
@@ -129,7 +156,7 @@ describe("ResultsPage redesigned report", () => {
     const user = userEvent.setup();
     seedCreateState();
     renderResults();
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
 
     const mentorToggle = screen.getByRole("button", { name: /ask your ai mentor/i });
     expect(mentorToggle).toHaveAttribute("aria-expanded", "false");
@@ -138,15 +165,15 @@ describe("ResultsPage redesigned report", () => {
     await user.click(screen.getByRole("button", { name: /send message to ai mentor/i }));
 
     await screen.findByRole("button", { name: /try again/i });
-    expect(aiMocks.generateAI).toHaveBeenCalledTimes(5);
+    expect(aiMocks.generateAI).toHaveBeenCalledTimes(2);
     await user.click(screen.getByRole("button", { name: /try again/i }));
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(6));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(3));
   });
 
   it("renders complete print content while keeping controls screen-only", async () => {
     seedCreateState();
     const { container } = renderResults();
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
 
     const printReport = container.querySelector(".results-print");
     expect(printReport).toHaveTextContent("Financial plan");
@@ -160,7 +187,7 @@ describe("ResultsPage redesigned report", () => {
   it("reuses a matching cached report without making new AI requests", async () => {
     seedCreateState();
     const firstRender = renderResults();
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(window.localStorage.getItem("priceit_results_analysis_cache_v1")).not.toBeNull());
     firstRender.unmount();
     aiMocks.generateAI.mockClear();
@@ -174,7 +201,7 @@ describe("ResultsPage redesigned report", () => {
     const user = userEvent.setup();
     seedCreateState();
     renderResults();
-    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
 
     const originalSetItem = Storage.prototype.setItem;
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {

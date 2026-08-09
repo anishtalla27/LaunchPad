@@ -101,6 +101,27 @@ describe("Stitch pricing redesign behavior", () => {
     expect(screen.getByRole("button", { name: /try the pricing lab/i })).toBeInTheDocument();
   });
 
+  it("warns that profit is only a guess when no costs are recorded", () => {
+    seedState({ fixedCosts: [], variableCosts: [] });
+
+    render(
+      <AppStateProvider>
+        <MemoryRouter initialEntries={["/setup/pricing"]}>
+          <PricingPage />
+        </MemoryRouter>
+      </AppStateProvider>
+    );
+
+    expect(screen.getByRole("heading", { name: /add costs before trusting profit/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /costs need checking/i })).toBeInTheDocument();
+    expect(screen.getByText(/profit shown below is only a guess/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /review item costs/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /review business costs/i })).toBeInTheDocument();
+    expect(screen.getAllByText("Add costs")).toHaveLength(4);
+    expect(screen.queryByText("100.0%")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Looking good" })).not.toBeInTheDocument();
+  });
+
   it("keeps experiments isolated, resets to suggested values, and applies both values explicitly", async () => {
     seedState();
 
@@ -114,6 +135,8 @@ describe("Stitch pricing redesign behavior", () => {
     );
 
     const [priceField, salesField] = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    expect(screen.getByLabelText("Experimental selling price")).toBe(priceField);
+    expect(screen.getByLabelText("Expected monthly sales")).toBe(salesField);
     fireEvent.change(priceField, { target: { value: "9.43" } });
     fireEvent.change(salesField, { target: { value: "47" } });
 

@@ -153,8 +153,8 @@ export function WorkspaceSectionNav({
               type="button"
               onClick={() => goToSection(id)}
               className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-bold transition active:scale-[0.98] ${
-                activeId === id
-                  ? "bg-sky text-white shadow-sm"
+                  activeId === id
+                  ? "bg-sky-deep text-white shadow-sm"
                   : "text-muted hover:bg-white hover:text-navy"
               }`}
             >

@@ -283,7 +283,7 @@ export default function PricingStrategyPage() {
           <section className="mb-4 grid gap-3 sm:grid-cols-3">
             <Metric label="Your price" value={`$${fmt(currentPrice)}`} helper="The price saved in your plan." />
             <Metric label="Cost per product" value={`$${fmt(costPerProduct)}`} helper="Your estimated cost for one product." term="Cost per unit" />
-            <Metric label="Product" value={productInfo.productName || "Your product"} helper={productInfo.category || "Use this lesson with your current idea."} accent="#F46C3E" />
+            <Metric label="Product" value={productInfo.productName || "Your product"} helper={productInfo.category || "Use this lesson with your current idea."} accent="#C6440F" />
           </section>
 
           {strategy === "cost-plus" && (
@@ -399,7 +399,7 @@ export default function PricingStrategyPage() {
                 {marketPricesOrdered && (
                   <div className="mt-3 rounded-2xl border border-coral/25 bg-coral-softer px-3 py-2.5">
                     <p className="text-xs font-bold text-coral-dark">
-                      These are out of order — Low should be the cheapest and High the most expensive.
+                      These are out of order. Low should be the cheapest and High the most expensive.
                     </p>
                     <button
                       type="button"
@@ -418,21 +418,21 @@ export default function PricingStrategyPage() {
                     label="Budget option"
                     value={lowPrice === "" ? "Add price" : `$${fmt(lowPrice)}`}
                     helper="Good if you want customers to try you easily."
-                    accent={marketWarning(lowPrice) ? "#F46C3E" : "#E4551F"}
+                    accent={marketWarning(lowPrice) ? "#C6440F" : "#E4551F"}
                     warning={marketWarning(lowPrice)}
                   />
                   <Metric
                     label="Average option"
                     value={averagePrice === "" ? "Add price" : `$${fmt(averagePrice)}`}
                     helper="Good if your product is similar to others."
-                    accent={marketWarning(averagePrice) ? "#F46C3E" : "#5AC8DB"}
+                    accent={marketWarning(averagePrice) ? "#C6440F" : "#17758A"}
                     warning={marketWarning(averagePrice)}
                   />
                   <Metric
                     label="Premium option"
                     value={highPrice === "" ? "Add price" : `$${fmt(highPrice)}`}
                     helper="Good only if your product looks or feels better."
-                    accent="#F46C3E"
+                    accent="#C6440F"
                     warning={marketWarning(highPrice)}
                   />
                 </div>

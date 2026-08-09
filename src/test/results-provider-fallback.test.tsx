@@ -78,6 +78,6 @@ describe("ResultsPage provider fallback", () => {
 
     expect(screen.queryByText(/couldn't load your report/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/check your internet connection/i)).not.toBeInTheDocument();
-    expect(openRouterMocks.askOpenRouterText).toHaveBeenCalledTimes(4);
+    expect(openRouterMocks.askOpenRouterText).toHaveBeenCalledTimes(1);
   });
 });

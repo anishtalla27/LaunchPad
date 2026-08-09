@@ -23,9 +23,9 @@ export function ProgressSteps({ currentStep, mode = "create" }: { currentStep: n
         const isDone = step.number < currentStep;
         return (
           <React.Fragment key={step.number}>
-            <div className="flex flex-col items-center gap-1" role="listitem">
+            <div className="flex flex-col items-center gap-1" role="listitem" aria-current={isActive ? "step" : undefined}>
               <div
-                aria-current={isActive ? "step" : undefined}
+                aria-hidden="true"
                 className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-xs font-bold transition-all duration-300 ${
                   isActive
                     ? "bg-coral-dark text-white shadow-coral scale-110"
@@ -46,6 +46,7 @@ export function ProgressSteps({ currentStep, mode = "create" }: { currentStep: n
             </div>
             {index < steps.length - 1 && (
               <div
+                aria-hidden="true"
                 className={`h-1 flex-1 max-w-[32px] sm:max-w-[48px] rounded-full transition-all mb-4 ${
                   isDone ? "bg-sky-deep" : "bg-aqua"
                 }`}

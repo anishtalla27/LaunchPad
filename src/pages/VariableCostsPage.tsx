@@ -172,7 +172,7 @@ function VariableCostEditor({
 
       <div className="mt-6 flex flex-col gap-4 rounded-2xl border-2 border-coral/20 bg-coral-softer p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-coral text-white">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-coral-dark text-white">
             <Calculator className="h-5 w-5" />
           </div>
           <div>
@@ -200,7 +200,7 @@ function VariableCostEditor({
           }}
           className={stitchPrimaryButtonClass}
         >
-          <Save className="h-4 w-4" /> Done — save input
+          <Save className="h-4 w-4" /> Done - save input
         </button>
       </div>
     </StitchCard>
@@ -246,7 +246,7 @@ export default function VariableCostsPage() {
       <main id="main-content" className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="inline-flex rounded-full bg-sky px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 3 of 5</p>
+            <p className="inline-flex rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 3 of 5</p>
             <h1 className="mt-5 text-3xl font-extrabold leading-tight text-navy sm:text-4xl">
               {state.journeyMode === "improve" ? "Review what each product uses" : "Variable costs"}
               <HelpTooltip term="Variable costs" />
@@ -296,7 +296,7 @@ export default function VariableCostsPage() {
                   <p className="font-bold text-ink">No per-product inputs added.</p>
                   <p className="mt-1 text-sm text-muted">Service businesses sometimes have no variable costs.</p>
                   <button type="button" onClick={() => navigate("/setup/pricing")} className="mt-4 text-sm font-extrabold text-coral-dark underline-offset-4 hover:underline">
-                    I have no variable costs — skip this step
+                    I have no variable costs. Skip this step
                   </button>
                 </div>
               ) : (
@@ -305,7 +305,7 @@ export default function VariableCostsPage() {
                     const complete = isVariableCostComplete(item);
                     return (
                       <article key={item.id} className={`grid gap-4 rounded-2xl border p-4 transition sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center ${activeId === item.id ? "border-sky bg-aqua-faint" : "border-[#E7D6D0] bg-[#FCF8FB] hover:border-sky"}`}>
-                        <div className={`flex h-11 w-11 items-center justify-center rounded-full ${index % 2 === 0 ? "bg-sky text-white" : "bg-navy text-white"}`}>
+                        <div className={`flex h-11 w-11 items-center justify-center rounded-full ${index % 2 === 0 ? "bg-sky-deep text-white" : "bg-navy text-white"}`}>
                           <Package className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">

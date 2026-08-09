@@ -46,7 +46,7 @@ describe("Track My Business AI assistant", () => {
     renderTracker();
     await sendMessage("I sold 2 Glow Bracelets for $7 each today");
 
-    expect(await screen.findByText(/Recorded 2 Glow Bracelets sold/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Recorded 2 Glow Bracelets sold/i)).toBeInTheDocument());
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { sales: Array<{ quantity: number }>; inventory: Array<{ quantitySold: number }> };
       expect(saved.sales).toHaveLength(1);
@@ -69,10 +69,120 @@ describe("Track My Business AI assistant", () => {
     renderTracker();
     await sendMessage("Delete the duplicate table fee expense");
 
-    expect(await screen.findByText(/Deleted the duplicate table fee/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Please confirm: delete Duplicate table fee/i)).toBeInTheDocument();
+    let saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ id: string }> };
+    expect(saved.expenses.map((item) => item.id)).toEqual(["exp-keep", "exp-delete"]);
+
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: /message the tracker assistant/i }), "yes");
+    await user.click(screen.getByRole("button", { name: /send message/i }));
+    expect(await screen.findByText(/Deleted Duplicate table fee/i)).toBeInTheDocument();
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ id: string }> };
+      saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ id: string }> };
       expect(saved.expenses.map((item) => item.id)).toEqual(["exp-keep"]);
     });
+  });
+
+  it("records a complete expense through the assistant", async () => {
+    seedTracker();
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(aiResponse({ tool_calls: [{ id: "call-1", function: { name: "add_expense", arguments: JSON.stringify({ name: "Posters", amount: 12, category: "Marketing", date: "2026-07-15" }) } }] }))
+      .mockResolvedValueOnce(aiResponse({ content: "Recorded the Posters expense for $12.00." }));
+
+    renderTracker();
+    await sendMessage("Add a $12 Marketing expense named Posters today");
+
+    expect(await screen.findByText(/Recorded the Posters expense/i)).toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ name: string; amount: number; category: string }> };
+      expect(saved.expenses).toMatchObject([{ name: "Posters", amount: 12, category: "Marketing" }]);
+    });
+  });
+
+  it("updates existing expense and goal records by exact ID", async () => {
+    seedTracker({
+      expenses: [{ id: "exp-1", date: "2026-07-15", name: "Posters", amount: 12, category: "Marketing", note: "" }],
+      goals: [{ id: "goal-1", name: "Sell bracelets", type: "units", target: 20, deadline: "" }],
+    });
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(aiResponse({ tool_calls: [
+        { id: "call-1", function: { name: "update_expense", arguments: JSON.stringify({ recordId: "exp-1", amount: 18 }) } },
+        { id: "call-2", function: { name: "update_goal", arguments: JSON.stringify({ recordId: "goal-1", target: 30 }) } },
+      ] }))
+      .mockResolvedValueOnce(aiResponse({ content: "Updated Posters to $18 and the bracelet goal to 30." }));
+
+    renderTracker();
+    await sendMessage("Change Posters to $18 and my bracelet goal to 30");
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ amount: number }>; goals: Array<{ target: number }> };
+      expect(saved.expenses[0].amount).toBe(18);
+      expect(saved.goals[0].target).toBe(30);
+    });
+  });
+
+  it("does not duplicate an identical add action returned twice", async () => {
+    seedTracker();
+    const duplicateCall = { function: { name: "add_expense", arguments: JSON.stringify({ name: "Posters", amount: 12, category: "Marketing", date: "2026-07-15" }) } };
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(aiResponse({ tool_calls: [{ id: "call-1", ...duplicateCall }, { id: "call-2", ...duplicateCall }] }))
+      .mockResolvedValueOnce(aiResponse({ content: "Recorded Posters once." }));
+
+    renderTracker();
+    await sendMessage("Please track the Posters charge I described");
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: unknown[] };
+      expect(saved.expenses).toHaveLength(1);
+    });
+  });
+
+  it("asks for missing expense details without changing tracker data", async () => {
+    seedTracker();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(aiResponse({ tool_calls: [{ id: "call-1", function: { name: "ask_clarification", arguments: JSON.stringify({ question: "How much did the posters cost, and which category should I use?" }) } }] }));
+
+    renderTracker();
+    await sendMessage("Add my poster expense");
+
+    expect(await screen.findByText(/I need the expense name, the amount, the category/i)).toBeInTheDocument();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: unknown[] };
+    expect(saved.expenses).toHaveLength(0);
+  });
+
+  it("records a fully specified expense with the grounded fallback when live AI is unavailable", async () => {
+    seedTracker();
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
+
+    renderTracker();
+    await sendMessage("Add a $12 Marketing expense named Posters today");
+
+    expect(await screen.findByText(/Recorded the Posters expense for \$12.00/i)).toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ name: string; amount: number }> };
+      expect(saved.expenses).toMatchObject([{ name: "Posters", amount: 12 }]);
+    });
+  });
+
+  it("shows the planning notice and can undo the newest AI tracker change", async () => {
+    seedTracker();
+    renderTracker();
+    await sendMessage("Add a $12 Marketing expense named Posters today");
+
+    expect(screen.getByText(/planning helper, not professional advice/i)).toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ name: string }> };
+      expect(saved.expenses).toMatchObject([{ name: "Posters" }]);
+    });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /open ai change history/i }));
+    expect(screen.getByRole("dialog", { name: /ai changes this session/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /undo recorded the posters expense/i }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: unknown[] };
+      expect(saved.expenses).toHaveLength(0);
+    });
+    expect(screen.getByText(/undid: recorded the posters expense/i)).toBeInTheDocument();
   });
 });

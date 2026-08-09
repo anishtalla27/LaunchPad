@@ -12,14 +12,14 @@
   --ink: #2b2b2b;
   --navy: #2f3045;
   --coral: #f46c3e;
-  --coral-dark: #e4551f;
-  --coral-deeper: #c6440f;
+  --coral-dark: #c6440f;
+  --coral-deeper: #9c3208;
   --sky: #5ac8db;
   --sky-deep: #17758a;
   --aqua: #e4f5f6;
   --muted: #5b6472;
   --line: #e3ebec;
-  --success: #1f9d6b;
+  --success: #11734e;
   --danger: #d84a40;
 
   /* Back-compat aliases (old names remapped to new roles) */
@@ -40,7 +40,7 @@
   --bauhaus-card-inscription-progress-label: #5b6472;
   --bauhaus-card-inscription-progress-value: #2f3045;
   --bauhaus-card-progress-bar-bg: #e4f5f6;
-  --bauhaus-chronicle-bg: #e4551f;
+  --bauhaus-chronicle-bg: #c6440f;
   --bauhaus-chronicle-fg: #fff;
   --bauhaus-chronicle-hover-fg: #fff;
 }
