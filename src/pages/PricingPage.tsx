@@ -158,7 +158,7 @@ export default function PricingPage() {
   return (
     <SetupWorkspaceShell activePage="pricing">
       <div className="mx-auto w-full max-w-[1180px]">
-        <main id="main-content" className="min-w-0 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+        <main id="main-content" className="assistant-clearance transition-[padding] min-w-0 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
           {routeMessage && <div className="mb-5 rounded-2xl border border-sky-soft bg-white px-4 py-3 text-sm font-bold text-ink">{routeMessage}</div>}
           <header className="mb-8">
             <p className="inline-flex rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 4 of 5</p>

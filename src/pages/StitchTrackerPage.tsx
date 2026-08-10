@@ -865,7 +865,7 @@ export default function StitchTrackerPage() {
           <div className="mt-auto border-t border-[#e3ebec] pt-3"><button type="button" onClick={() => navigate("/settings")} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white"><span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#ffe7dc] text-[#c6440f]"><UserRound className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate text-[11px] font-bold">{accountLabel}</span><span className="block text-[9px] text-[#5b6472]">{auth.isPermanent ? "Synced account" : "Saving locally"}</span></span></button></div>
         </aside>
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 pb-32 pt-6 sm:px-6 lg:px-8 md:pb-28"><div className="mx-auto max-w-[1180px]">
+        <main id="main-content" className="assistant-clearance min-w-0 flex-1 px-4 pb-32 pt-6 transition-[padding] sm:px-6 lg:px-8 md:pb-28"><div className="mx-auto max-w-[1180px]">
           {sampleLoaded && <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-[#cdeef4] bg-[#e4f5f6] px-4 py-3 text-sm font-bold text-[#0f5566]" role="status"><span className="flex items-center gap-2"><Check className="h-4 w-4" /> Sample business loaded without replacing your other records.</span><button type="button" onClick={() => setTab(activeTab)} aria-label="Dismiss sample notice"><X className="h-4 w-4" /></button></div>}
           {activeTab === "overview" && <OverviewTab onNewSale={() => setTab("sales", "new-sale")} />}
           {activeTab === "products" && <ProductsTab />}

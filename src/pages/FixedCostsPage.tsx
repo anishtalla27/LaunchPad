@@ -278,7 +278,7 @@ export default function FixedCostsPage() {
 
   return (
     <SetupWorkspaceShell activePage="fixed">
-      <main id="main-content" className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+      <main id="main-content" className="assistant-clearance transition-[padding] mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,0.9fr)] lg:gap-10">
           <div className="min-w-0 space-y-8">
             <header>

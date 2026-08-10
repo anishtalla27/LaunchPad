@@ -249,8 +249,14 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
     const formatRule = isPhysicalPlan
       ? "\n- This is a physical product. Never call it digital, downloadable, an app, a website, or print-at-home."
       : "";
+    // With no cost entries the profit and margin are arithmetic on zero, not a real
+    // result. Without this rule the model congratulated a "100% profit margin" on a
+    // plan that had recorded no costs at all.
+    const missingCostRule = costsRecorded
+      ? ""
+      : "\n- No costs are recorded yet, so the profit and margin numbers are not real. Never praise or celebrate the profit, the margin, or having no costs. Treat listing the real costs as the first improvement and the first next step.";
 
-    const analysisPrompt = `You are a friendly business mentor for kids aged 8-14. Build one internally consistent coaching report for this ${mode === "improve" ? "improvement plan" : "new business plan"}. Base every section only on the supplied facts and numbers. LaunchPad calculates the numeric business rating separately with a fixed rubric, so never create or discuss a numeric rating.\n\nBusiness data:\n${context}\n\nReturn ONLY valid JSON in this exact shape:\n{"feedback":{"praises":["...","...","..."],"improvements":["...","...","..."]},"reviews":[{"name":"string","age":number,"rating":number,"text":"2-3 natural sentences","tag":"Love it ❤️" or "Needs work 🔧"}],"nextSteps":["...","...","...","..."]}\n\nRules:\n- Give exactly 3 specific strengths, 3 concrete improvements, 10 fictional reactions, and 4 next steps.\n- Use 6-7 positive and 3-4 constructive reactions. Reactions are hypothetical, not real reviews.\n- Phrase untested outcomes as expectations, never completed facts.\n- Start every next step with a verb.\n- Address missing costs or negative profit before less important advice.\n- Reference real product details and numbers. Do not invent facts.${alreadyHaveRule}${formatRule}\n- Use short, age-appropriate language.`;
+    const analysisPrompt = `You are a friendly business mentor for kids aged 8-14. Build one internally consistent coaching report for this ${mode === "improve" ? "improvement plan" : "new business plan"}. Base every section only on the supplied facts and numbers. LaunchPad calculates the numeric business rating separately with a fixed rubric, so never create or discuss a numeric rating.\n\nBusiness data:\n${context}\n\nReturn ONLY valid JSON in this exact shape:\n{"feedback":{"praises":["...","...","..."],"improvements":["...","...","..."]},"reviews":[{"name":"string","age":number,"rating":number,"text":"2-3 natural sentences","tag":"Love it ❤️" or "Needs work 🔧"}],"nextSteps":["...","...","...","..."]}\n\nRules:\n- Give exactly 3 specific strengths, 3 concrete improvements, 10 fictional reactions, and 4 next steps.\n- Use 6-7 positive and 3-4 constructive reactions. Reactions are hypothetical, not real reviews.\n- Phrase untested outcomes as expectations, never completed facts.\n- Start every next step with a verb.\n- Address missing costs or negative profit before less important advice.\n- Reference real product details and numbers. Do not invent facts.${alreadyHaveRule}${formatRule}${missingCostRule}\n- Use short, age-appropriate language.`;
 
     const templateInput = {
       productName: productInfo.productName,
@@ -447,6 +453,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
         feedback={feedbackSummary}
         steps={nextSteps}
         improvement={improvementDraft}
+        costsRecorded={costsRecorded}
       />
       <ResultsHeader
         onBack={() => navigate("/setup/pricing")}
@@ -476,7 +483,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
           {mode === "improve" && (improvementDraft.currentPrice !== "" || improvementDraft.currentCosts !== "") && (
             <ImprovementComparison draft={improvementDraft} metrics={metrics} />
           )}
-          <FinancialOverview metrics={metrics} variableCosts={variableCosts} />
+          <FinancialOverview metrics={metrics} variableCosts={variableCosts} costsRecorded={costsRecorded} />
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
             <FeedbackSection feedback={feedbackSummary} status={analysisStatuses.feedback} />
             <ActionPlan steps={nextSteps} status={analysisStatuses.nextSteps} onTracker={() => navigate("/tracker")} />

@@ -412,6 +412,17 @@ export function TrackerAssistant() {
       ...items,
     ]);
   }, [tracker.data, working]);
+  // Tells the page to reserve a gutter so the panel never covers a control the
+  // child is trying to click. See `.assistant-clearance` in src/index.css.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.style.setProperty("--assistant-panel-width", "23.125rem");
+    if (open) root.setAttribute("data-assistant-open", "true");
+    else root.removeAttribute("data-assistant-open");
+    return () => root.removeAttribute("data-assistant-open");
+  }, [open]);
+
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { if (open) bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, open, working]);
 
@@ -770,7 +781,11 @@ export function TrackerAssistant() {
 
   return (
     <>
-      <div className={`fixed bottom-36 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 md:bottom-24 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}>
+      <div
+        inert={!open}
+        aria-hidden={!open}
+        className={`fixed bottom-36 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 md:bottom-24 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
+      >
         <section className="overflow-hidden rounded-xl border border-[#e3ebec] bg-white shadow-[0_18px_44px_rgba(47,48,69,0.16)]" aria-label="Track My Business AI assistant">
           <header className="flex items-center justify-between border-b border-[#e3ebec] bg-[#2f3045] px-3 py-3 text-white">
             <div className="flex items-center gap-2">

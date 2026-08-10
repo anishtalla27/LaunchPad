@@ -243,7 +243,7 @@ export default function VariableCostsPage() {
 
   return (
     <SetupWorkspaceShell activePage="variable">
-      <main id="main-content" className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+      <main id="main-content" className="assistant-clearance transition-[padding] mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="inline-flex rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">Step 3 of 5</p>

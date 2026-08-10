@@ -2,8 +2,60 @@ import type { AppState, ProductInfo } from "@/context/AppStateContext";
 import type { TrackerData } from "@/context/TrackerContext";
 import { localDateString, localToday } from "@/lib/date-utils";
 import { calculateSavedProductSummary, type SavedProduct } from "@/lib/saved-products";
+import { storageGetItem, storageSetItem } from "@/lib/identity-storage";
 
 const SAMPLE_PREFIX = "sample-";
+
+// Sample records are authored with readable, stable ids ("sample-saved-bracelets").
+// Those ids are also the cloud primary keys, so shipping them verbatim made every
+// user try to write the *same* rows. Row-level security then rejected the whole
+// snapshot for everyone except whoever saved the sample first, which silently broke
+// cloud sync for the user's real records too. Each identity therefore gets its own
+// namespace suffix, generated once and reused so re-loading the sample on the same
+// device stays idempotent.
+export const SAMPLE_NAMESPACE_STORAGE_KEY = "launchpad_sample_namespace_v1";
+
+function createNamespace(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function sampleNamespace(): string {
+  if (typeof window === "undefined") return "local";
+  try {
+    const existing = storageGetItem(SAMPLE_NAMESPACE_STORAGE_KEY);
+    if (existing && existing.trim()) return existing.trim();
+    const created = createNamespace();
+    storageSetItem(SAMPLE_NAMESPACE_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return "local";
+  }
+}
+
+/**
+ * Appends the current identity's namespace to every `sample-` id in the payload.
+ * Cross-references between sample records are themselves `sample-` ids, so
+ * rewriting every occurrence keeps sales, materials, and production records
+ * pointing at the right rows.
+ */
+export function namespaceSampleIds<T>(value: T, namespace = sampleNamespace()): T {
+  const suffix = `-${namespace}`;
+  const rewrite = (input: unknown): unknown => {
+    if (typeof input === "string") {
+      return input.startsWith(SAMPLE_PREFIX) && !input.endsWith(suffix)
+        ? `${input}${suffix}`
+        : input;
+    }
+    if (Array.isArray(input)) return input.map(rewrite);
+    if (input && typeof input === "object") {
+      return Object.fromEntries(
+        Object.entries(input as Record<string, unknown>).map(([key, item]) => [key, rewrite(item)])
+      );
+    }
+    return input;
+  };
+  return rewrite(value) as T;
+}
 
 function sampleDate(referenceDate: string, daysAgo: number): string {
   const date = new Date(`${referenceDate}T12:00:00`);
@@ -77,12 +129,12 @@ export function isSampleBusinessId(id: string): boolean {
 }
 
 export function buildSampleSavedProducts(referenceDate = localToday()): SavedProduct[] {
-  return [
+  return namespaceSampleIds([
     sampleSavedProduct("bracelets", "Sunshine Friendship Bracelets", "Custom-color friendship bracelets with an initial charm.", "Handmade accessories", 6.5, 45, 1.4, referenceDate),
     sampleSavedProduct("keychains", "Initial Charm Keychains", "Beaded keychains personalized with one letter charm.", "Handmade accessories", 8.5, 28, 2.1, referenceDate),
     sampleSavedProduct("phone-straps", "Beaded Phone Straps", "Short beaded wrist straps in mix-and-match color patterns.", "Handmade accessories", 11, 20, 3.2, referenceDate),
     sampleSavedProduct("gift-bundles", "Mini Gift Bundles", "A bracelet and keychain packed together as a ready-to-give set.", "Gift sets", 14, 16, 4.15, referenceDate),
-  ];
+  ]);
 }
 
 export function buildSampleTrackerData(referenceDate = localToday()): TrackerData {
@@ -106,7 +158,7 @@ export function buildSampleTrackerData(referenceDate = localToday()): TrackerDat
     if (sale.inventoryItemId) soldByInventory.set(sale.inventoryItemId, (soldByInventory.get(sale.inventoryItemId) ?? 0) + sale.quantity);
   });
 
-  return {
+  return namespaceSampleIds({
     inventory: [
       { id: "sample-inventory-bracelets", savedProductId: "sample-saved-bracelets", name: "Sunshine Friendship Bracelets", quantityMade: 70, quantitySold: soldByInventory.get("sample-inventory-bracelets") ?? 0, costPerItem: 1.4, sellingPrice: 6.5, lowStockAt: 12 },
       { id: "sample-inventory-keychains", savedProductId: "sample-saved-keychains", name: "Initial Charm Keychains", quantityMade: 50, quantitySold: soldByInventory.get("sample-inventory-keychains") ?? 0, costPerItem: 2.1, sellingPrice: 8.5, lowStockAt: 8 },
@@ -139,7 +191,7 @@ export function buildSampleTrackerData(referenceDate = localToday()): TrackerDat
     ],
     events: [],
     feedback: [],
-  };
+  });
 }
 
 function withoutSampleIds<T extends { id: string }>(records: T[]): T[] {

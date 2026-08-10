@@ -216,7 +216,7 @@ export default function PricingLabPage() {
           ]}
         />
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+        <main id="main-content" className="assistant-clearance transition-[padding] min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
           <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full bg-sky-deep px-4 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-white">

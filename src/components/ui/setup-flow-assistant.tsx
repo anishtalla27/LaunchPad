@@ -372,6 +372,17 @@ export function SetupFlowAssistant() {
     if (isOpen) setUnreadCount(0);
   }, [isOpen]);
 
+  // Tells the page to reserve a gutter so the panel never covers a control the
+  // child is trying to click. See `.assistant-clearance` in src/index.css.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.style.setProperty("--assistant-panel-width", "21.25rem");
+    if (isOpen) root.setAttribute("data-assistant-open", "true");
+    else root.removeAttribute("data-assistant-open");
+    return () => root.removeAttribute("data-assistant-open");
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -730,11 +741,22 @@ User request: ${userInput}`;
 
   const runAgentTurn = async (userInput: string, priorHistory: ChatMessage[], requestVersion: number) => {
     const groundedAction = setupAssistantTemplate(userInput);
-    if ("tool" in groundedAction) {
-      const outcome = executeTool(groundedAction.tool, groundedAction.args);
-      if (!outcome.ok) return `I couldn't make that change yet: ${outcome.error}`;
-      addToast(outcome.toast);
-      return outcome.result;
+    if ("tool" in groundedAction || "tools" in groundedAction) {
+      const requested = "tools" in groundedAction ? groundedAction.tools : [groundedAction];
+      const done: string[] = [];
+      const failed: string[] = [];
+      for (const step of requested) {
+        const outcome = executeTool(step.tool, step.args);
+        if (outcome.ok) {
+          addToast(outcome.toast);
+          done.push(outcome.result);
+        } else {
+          failed.push(outcome.error);
+        }
+      }
+      if (done.length === 0) return `I couldn't make that change yet: ${failed[0]}`;
+      const summary = done.join(" ");
+      return failed.length > 0 ? `${summary} I could not do the rest: ${failed[0]}` : summary;
     }
     if (/\bfixed cost\b/i.test(userInput) && "response" in groundedAction) {
       return groundedAction.response;
@@ -930,6 +952,8 @@ User request: ${userInput}`;
       </div>
 
       <div
+        inert={!isOpen}
+        aria-hidden={!isOpen}
         className={`fixed bottom-24 right-2 sm:right-6 z-50 w-[calc(100vw-1rem)] sm:w-[340px] max-w-[calc(100vw-1rem)] transition-all duration-200 ${
           isOpen ? "translate-y-0 opacity-100 pointer-events-auto" : "translate-y-3 opacity-0 pointer-events-none"
         }`}

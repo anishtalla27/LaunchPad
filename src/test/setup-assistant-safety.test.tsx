@@ -83,4 +83,24 @@ describe("Setup assistant safety controls", () => {
     await waitFor(() => expect(screen.getByLabelText("Current fixed costs")).toBeEmptyDOMElement());
     expect(screen.getAllByText(/undid: added table fee/i)).not.toHaveLength(0);
   });
+
+  // Regression: while collapsed the panel was only faded out, so its message box and
+  // buttons still took keyboard focus and were announced by screen readers.
+  it("keeps the collapsed panel out of the keyboard and screen-reader path", async () => {
+    const user = userEvent.setup();
+    const { container } = renderSetupAssistant();
+
+    const panel = container.querySelector("div[aria-hidden]");
+    expect(panel).toHaveAttribute("inert");
+    expect(panel).toHaveAttribute("aria-hidden", "true");
+    expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
+
+    await user.click(screen.getByRole("button", { name: /open assistant chat/i }));
+    expect(container.querySelector("div[aria-hidden]")).not.toHaveAttribute("inert");
+    // Signals the page to reserve room so the panel cannot cover a clickable control.
+    expect(document.documentElement).toHaveAttribute("data-assistant-open", "true");
+
+    await user.click(screen.getByRole("button", { name: /close assistant/i }));
+    expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
+  });
 });

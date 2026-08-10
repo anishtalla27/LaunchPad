@@ -185,4 +185,26 @@ describe("Track My Business AI assistant", () => {
     });
     expect(screen.getByText(/undid: recorded the posters expense/i)).toBeInTheDocument();
   });
+
+  // Regression: the collapsed panel stayed focusable, and while open it covered the
+  // edit and delete buttons in the tracker's right-hand column, so those clicks
+  // landed on the panel and silently did nothing.
+  it("stays out of the focus order while collapsed and reserves room while open", async () => {
+    seedTracker({});
+    const user = userEvent.setup();
+    const { container } = renderTracker();
+
+    const panel = container.querySelector("div[aria-hidden]");
+    expect(panel).toHaveAttribute("inert");
+    expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
+
+    await user.click(screen.getByRole("button", { name: /open tracker assistant/i }));
+    expect(container.querySelector("div[aria-hidden]")).not.toHaveAttribute("inert");
+    expect(document.documentElement).toHaveAttribute("data-assistant-open", "true");
+    expect(container.querySelector("main")).toHaveClass("assistant-clearance");
+
+    // The header close button and the floating toggle share this label while open.
+    await user.click(screen.getAllByRole("button", { name: /close tracker assistant/i })[0]);
+    expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
+  });
 });

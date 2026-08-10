@@ -120,6 +120,32 @@ describe("ResultsPage redesigned report", () => {
     expect(screen.queryByText("Profitable plan")).not.toBeInTheDocument();
   });
 
+  // Regression: the report headline said "Costs missing" while the summary tiles and
+  // the financial breakdown underneath still printed a 100% margin and a full profit
+  // figure computed from an empty cost list.
+  it("replaces every profit figure with Add costs when no costs are recorded", async () => {
+    seedCreateState({ fixedCosts: [], variableCosts: [], pricing: { sellingPrice: 0.75, unitsPerMonth: 3 } });
+    renderResults();
+
+    expect(await screen.findByText("Costs missing")).toBeInTheDocument();
+    // The 100% margin and the per-item profit were the two figures that read as a
+    // real result while no costs existed.
+    expect(screen.queryAllByText("100.0%")).toHaveLength(0);
+    expect(screen.queryAllByText("+$0.75")).toHaveLength(0);
+    expect(screen.getAllByText("Add costs").length).toBeGreaterThanOrEqual(6);
+    // Revenue is still a real figure: it needs only the price and the sales goal.
+    expect(screen.getAllByText("$2.25").length).toBeGreaterThan(0);
+  });
+
+  it("keeps showing real profit figures once any cost is recorded", async () => {
+    seedCreateState();
+    renderResults();
+
+    expect(await screen.findByText("Profitable plan")).toBeInTheDocument();
+    expect(screen.queryByText("Add costs")).not.toBeInTheDocument();
+    expect(screen.getAllByText("66.7%").length).toBeGreaterThan(0);
+  });
+
   it("shows only three reactions first and expands all ten", async () => {
     const user = userEvent.setup();
     seedCreateState();

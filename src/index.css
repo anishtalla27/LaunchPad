@@ -620,6 +620,17 @@ p {
   }
 }
 
+/* ── Floating assistant clearance ──
+   The helper panel is fixed to the bottom-right and sits above the page, so any
+   control underneath it stops responding to clicks while it is open. Reserving a
+   gutter the width of the panel keeps edit, delete, and next-step buttons reachable
+   without moving the panel or changing the page's visual language. */
+@media (min-width: 768px) {
+  [data-assistant-open="true"] .assistant-clearance {
+    padding-right: calc(var(--assistant-panel-width, 22.5rem) + 1.5rem);
+  }
+}
+
 /* ── Respect reduced-motion everywhere ── */
 @media (prefers-reduced-motion: reduce) {
   *,

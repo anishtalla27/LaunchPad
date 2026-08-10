@@ -86,6 +86,11 @@ export interface ChatMessage {
 export type AnalysisStatus = "loading" | "success" | "fallback" | "cached";
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
+// Shown wherever a profit figure would otherwise be computed from an empty cost
+// list. Matches the wording already used on the pricing page and the saved-product
+// cards so all three surfaces agree that the plan is not ready to be judged yet.
+const ADD_COSTS_LABEL = "Add costs";
+
 function money(value: number) {
   return `$${formatMoney(Math.abs(value))}`;
 }
@@ -247,13 +252,22 @@ export function BusinessSummary({
 
       <div className="grid grid-cols-2 border-t border-[#E7D6D0] sm:grid-cols-4 lg:grid-cols-8">
         <Metric label="Selling price" value={money(metrics.sellingPrice)} />
-        <Metric label="Full cost / item" value={money(metrics.fullCostPerUnit)} />
-        <Metric label={metrics.profitPerUnit < -0.005 ? "Loss / item" : "Profit / item"} value={signedMoney(metrics.profitPerUnit)} emphasis tone={profitTone} />
+        <Metric label="Full cost / item" value={costsRecorded ? money(metrics.fullCostPerUnit) : ADD_COSTS_LABEL} />
+        <Metric
+          label={costsRecorded && metrics.profitPerUnit < -0.005 ? "Loss / item" : "Profit / item"}
+          value={costsRecorded ? signedMoney(metrics.profitPerUnit) : ADD_COSTS_LABEL}
+          emphasis
+          tone={costsRecorded ? profitTone : "default"}
+        />
         <Metric label="Expected sales" value={`${metrics.unitsPerMonth}`} detail="items per month" />
         <Metric label="Monthly revenue" value={money(metrics.monthlyRevenue)} />
-        <Metric label="Monthly costs" value={money(metrics.monthlyCost)} />
-        <Metric label={metrics.monthlyProfit < -0.005 ? "Monthly loss" : "Monthly profit"} value={signedMoney(metrics.monthlyProfit)} tone={profitTone} />
-        <Metric label="Profit margin" value={`${metrics.marginPct.toFixed(1)}%`} tone={profitTone} />
+        <Metric label="Monthly costs" value={costsRecorded ? money(metrics.monthlyCost) : ADD_COSTS_LABEL} />
+        <Metric
+          label={costsRecorded && metrics.monthlyProfit < -0.005 ? "Monthly loss" : "Monthly profit"}
+          value={costsRecorded ? signedMoney(metrics.monthlyProfit) : ADD_COSTS_LABEL}
+          tone={costsRecorded ? profitTone : "default"}
+        />
+        <Metric label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL} tone={costsRecorded ? profitTone : "default"} />
       </div>
     </section>
   );
@@ -487,9 +501,19 @@ function FinanceRow({ label, value, strong = false, tone }: { label: string; val
   );
 }
 
-export function FinancialOverview({ metrics, variableCosts }: { metrics: PricingMetrics; variableCosts: VariableCostItem[] }) {
-  const status = profitabilityStatus(metrics.profitPerUnit);
-  const tone = status.kind === "profitable" ? "positive" : status.kind === "loss" ? "negative" : undefined;
+export function FinancialOverview({
+  metrics,
+  variableCosts,
+  costsRecorded = true,
+}: {
+  metrics: PricingMetrics;
+  variableCosts: VariableCostItem[];
+  costsRecorded?: boolean;
+}) {
+  const status = profitabilityStatus(metrics.profitPerUnit, costsRecorded);
+  const tone = costsRecorded
+    ? status.kind === "profitable" ? "positive" : status.kind === "loss" ? "negative" : undefined
+    : undefined;
   return (
     <section className="rounded-3xl border border-[#E7D6D0] bg-white px-5 py-5 shadow-[0_10px_30px_rgba(47,48,69,0.05)] sm:px-6 sm:py-6">
       <div>
@@ -506,13 +530,23 @@ export function FinancialOverview({ metrics, variableCosts }: { metrics: Pricing
             <FinanceRow label="Monthly variable costs" value={money(metrics.monthlyVariableCost)} />
             <FinanceRow label="Total monthly costs" value={money(metrics.monthlyCost)} strong />
             <FinanceRow label="Monthly revenue" value={money(metrics.monthlyRevenue)} />
-            <FinanceRow label={metrics.monthlyProfit < -0.005 ? "Monthly loss" : "Monthly profit"} value={signedMoney(metrics.monthlyProfit)} strong tone={tone} />
+            <FinanceRow
+              label={costsRecorded && metrics.monthlyProfit < -0.005 ? "Monthly loss" : "Monthly profit"}
+              value={costsRecorded ? signedMoney(metrics.monthlyProfit) : ADD_COSTS_LABEL}
+              strong
+              tone={tone}
+            />
             <FinanceRow label="Variable cost per item" value={money(metrics.variableCostPerUnit)} />
             <FinanceRow label="Fixed cost per item" value={money(metrics.fixedCostPerUnit)} />
-            <FinanceRow label="Full cost per item" value={money(metrics.fullCostPerUnit)} strong />
-            <FinanceRow label={metrics.profitPerUnit < -0.005 ? "Loss per item" : "Profit per item"} value={signedMoney(metrics.profitPerUnit)} strong tone={tone} />
-            <FinanceRow label="Profit margin" value={`${metrics.marginPct.toFixed(1)}%`} tone={tone} />
-            <FinanceRow label="Break-even sales" value={breakEvenLabel(metrics)} />
+            <FinanceRow label="Full cost per item" value={costsRecorded ? money(metrics.fullCostPerUnit) : ADD_COSTS_LABEL} strong />
+            <FinanceRow
+              label={costsRecorded && metrics.profitPerUnit < -0.005 ? "Loss per item" : "Profit per item"}
+              value={costsRecorded ? signedMoney(metrics.profitPerUnit) : ADD_COSTS_LABEL}
+              strong
+              tone={tone}
+            />
+            <FinanceRow label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL} tone={tone} />
+            <FinanceRow label="Break-even sales" value={costsRecorded ? breakEvenLabel(metrics) : ADD_COSTS_LABEL} />
           </dl>
         </section>
       </div>
@@ -724,6 +758,7 @@ export function PrintBusinessPlan({
   feedback,
   steps,
   improvement,
+  costsRecorded = true,
 }: {
   mode: JourneyMode;
   product: ProductInfo;
@@ -733,6 +768,7 @@ export function PrintBusinessPlan({
   feedback: AIFeedbackSummary | null;
   steps: string[];
   improvement: ImprovementDraft;
+  costsRecorded?: boolean;
 }) {
   const beforePrice = improvement.currentPrice === "" ? 0 : Number(improvement.currentPrice);
   const beforeCost = improvement.currentCosts === "" ? 0 : Number(improvement.currentCosts);
@@ -755,13 +791,13 @@ export function PrintBusinessPlan({
         <PrintRow label="Monthly variable costs" value={money(metrics.monthlyVariableCost)} />
         <PrintRow label="Total monthly costs" value={money(metrics.monthlyCost)} />
         <PrintRow label="Monthly revenue" value={money(metrics.monthlyRevenue)} />
-        <PrintRow label="Monthly profit or loss" value={signedMoney(metrics.monthlyProfit)} />
+        <PrintRow label="Monthly profit or loss" value={costsRecorded ? signedMoney(metrics.monthlyProfit) : ADD_COSTS_LABEL} />
         <PrintRow label="Variable cost per item" value={money(metrics.variableCostPerUnit)} />
         <PrintRow label="Fixed cost per item" value={money(metrics.fixedCostPerUnit)} />
-        <PrintRow label="Full cost per item" value={money(metrics.fullCostPerUnit)} />
-        <PrintRow label="Profit or loss per item" value={signedMoney(metrics.profitPerUnit)} />
-        <PrintRow label="Profit margin" value={`${metrics.marginPct.toFixed(1)}%`} />
-        <PrintRow label="Break-even sales" value={breakEvenLabel(metrics)} />
+        <PrintRow label="Full cost per item" value={costsRecorded ? money(metrics.fullCostPerUnit) : ADD_COSTS_LABEL} />
+        <PrintRow label="Profit or loss per item" value={costsRecorded ? signedMoney(metrics.profitPerUnit) : ADD_COSTS_LABEL} />
+        <PrintRow label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL} />
+        <PrintRow label="Break-even sales" value={costsRecorded ? breakEvenLabel(metrics) : ADD_COSTS_LABEL} />
         {variableCosts.map((item) => <PrintRow key={item.id} label={`Input: ${item.name || "Unnamed input"}`} value={money(buildUnitCostSegments([item], 0)[0]?.value ?? 0)} />)}
       </PrintSection>
       {rating && <PrintSection title="Business rating"><PrintRow label="Rating" value={`${rating.rating} / 5`} /><p>{rating.verdict}</p></PrintSection>}

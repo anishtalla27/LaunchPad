@@ -374,20 +374,36 @@ export function customerReviewsTemplate(input: BusinessTemplateInput): TemplateR
   });
 }
 
-export type AssistantTemplateAction =
+export type AssistantTemplateTool =
   | { tool: "update_selling_price"; args: { price: number } }
   | { tool: "update_monthly_sales"; args: { units: number } }
   | { tool: "set_product_info"; args: { field: string; value: string } }
-  | { tool: "add_fixed_cost"; args: { name: string; amount: number; type: "one-time" | "monthly"; months?: number; category: "Equipment" | "Facility Rental" | "Instructor Fee" | "Rent" | "Supplies" | "Packaging" | "Other" } }
+  | { tool: "add_fixed_cost"; args: { name: string; amount: number; type: "one-time" | "monthly"; months?: number; category: "Equipment" | "Facility Rental" | "Instructor Fee" | "Rent" | "Supplies" | "Packaging" | "Other" } };
+
+export type AssistantTemplateAction =
+  | AssistantTemplateTool
+  // A single message can ask for a price change and a sales change at once. The
+  // shortcut used to return only the first match and silently drop the rest.
+  | { tools: AssistantTemplateTool[] }
   | { response: string };
 
 export type TrackerTemplateAction =
   | { tool: "add_expense"; args: { name: string; amount: number; category: "Materials" | "Packaging" | "Booth Fee" | "Marketing" | "Tools" | "Other"; date: string; note: string } }
   | { response: string };
 
+// The expense shortcut can only perform one write. When the same message also asks
+// for a goal, a sale, or a restock, running the shortcut would quietly complete half
+// the request, so those messages go to the model instead, which can call several
+// tools in one turn.
+const TRACKER_SECOND_INTENT = /\b(goals?|sales?|sold|selling|restock|inventory|made|event|feedback)\b/i;
+
 export function trackerAssistantTemplate(input: string, today: string): TrackerTemplateAction {
+  const offlineResponse = { response: "I could not reach the live helper. Try again when you are online, or add this in the tracker form." };
   if (!/\b(?:add|record|spent|paid)\b/i.test(input) || !/\b(?:expense|spent|paid)\b/i.test(input)) {
-    return { response: "I could not reach the live helper. Try again when you are online, or add this in the tracker form." };
+    return offlineResponse;
+  }
+  if (TRACKER_SECOND_INTENT.test(input)) {
+    return offlineResponse;
   }
 
   const amountMatch = input.match(/\$\s*([0-9]+(?:\.[0-9]{1,2})?)/);
@@ -410,11 +426,23 @@ export function trackerAssistantTemplate(input: string, today: string): TrackerT
 export function setupAssistantTemplate(input: string): AssistantTemplateAction {
   const monthlySalesMatch = input.match(/(?:sell|sales|units)(?:\s+(?:to|is|at|of))?\s+([0-9]+)\s+(?:products?|items?|units?)?\s*(?:per|a)\s+month/i)
     ?? input.match(/(?:monthly sales|units per month)(?:\s+(?:to|is|at|of))?\s+([0-9]+)/i);
+  const priceMatch = input.match(/(?:price|selling price)(?:\s+(?:to|is|at))?\s*\$?([0-9]+(?:\.[0-9]{1,2})?)/i);
+
+  // "Set the price to $3.50 and my monthly sales to 120" asks for both. Run both
+  // rather than applying whichever pattern happened to match first.
+  if (monthlySalesMatch && priceMatch) {
+    return {
+      tools: [
+        { tool: "update_selling_price", args: { price: Number(priceMatch[1]) } },
+        { tool: "update_monthly_sales", args: { units: Number(monthlySalesMatch[1]) } },
+      ],
+    };
+  }
+
   if (monthlySalesMatch) {
     return { tool: "update_monthly_sales", args: { units: Number(monthlySalesMatch[1]) } };
   }
 
-  const priceMatch = input.match(/(?:price|selling price)(?:\s+(?:to|is|at))?\s*\$?([0-9]+(?:\.[0-9]{1,2})?)/i);
   if (priceMatch) {
     return { tool: "update_selling_price", args: { price: Number(priceMatch[1]) } };
   }

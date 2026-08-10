@@ -77,7 +77,7 @@ export default function PricingStrategiesPage() {
         <div className="w-16" />
       </header>
 
-      <main id="main-content" className="px-4 py-5">
+      <main id="main-content" className="assistant-clearance transition-[padding] px-4 py-5">
         <div className="mx-auto w-full max-w-5xl">
           <div className="mb-5">
             <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-deep">Pricing Lab: methods</p>

@@ -83,4 +83,45 @@ describe("AI template regressions", () => {
       response: "I need the expense name, the amount, the category, today or a YYYY-MM-DD date before I can record that expense.",
     });
   });
+
+  // Regression: a message asking for two changes used to run whichever shortcut
+  // matched first and silently drop the rest, so the assistant reported a partial
+  // change as if the whole request had been handled.
+  it("applies both the price and the monthly sales when one message asks for both", () => {
+    expect(setupAssistantTemplate("set my selling price to $3.50 and my expected monthly sales to 120 cups")).toEqual({
+      tools: [
+        { tool: "update_selling_price", args: { price: 3.5 } },
+        { tool: "update_monthly_sales", args: { units: 120 } },
+      ],
+    });
+  });
+
+  it("still returns a single tool when only one pricing value is requested", () => {
+    expect(setupAssistantTemplate("change the price to $8")).toEqual({
+      tool: "update_selling_price",
+      args: { price: 8 },
+    });
+    expect(setupAssistantTemplate("Set monthly sales to 25")).toEqual({
+      tool: "update_monthly_sales",
+      args: { units: 25 },
+    });
+  });
+
+  it("hands a mixed expense-and-goal request to the model instead of doing half of it", () => {
+    const action = trackerAssistantTemplate(
+      "Add a money goal called Earn 200 dollars with a target of 200, and also record a $4 booth fee expense called Table fee today",
+      "2026-08-09"
+    );
+    expect(action).not.toHaveProperty("tool");
+    expect(action).toEqual({
+      response: "I could not reach the live helper. Try again when you are online, or add this in the tracker form.",
+    });
+  });
+
+  it("still records a plain expense offline when no second request is present", () => {
+    expect(trackerAssistantTemplate("Record a $6.25 Marketing expense called Poster board today", "2026-08-09")).toEqual({
+      tool: "add_expense",
+      args: { name: "Poster board", amount: 6.25, category: "Marketing", date: "2026-08-09", note: "" },
+    });
+  });
 });
