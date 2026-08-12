@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "launchpad-full",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vercel", "env", "run", "--", "npx", "vercel", "dev", "--listen", "4173", "--yes"],
+      "port": 4173
+    }
+  ]
+}

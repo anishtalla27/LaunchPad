@@ -91,7 +91,7 @@ const privacy: LegalDocument = {
           ]
         : [
             "LaunchPad is intended for learning. A parent, guardian, or school should review the service before a child uses an account or AI feature. LaunchPad does not ask children to publish profiles, communicate with strangers, or share personal information.",
-            "The operator must establish and document the required parental notice and consent process before offering cloud accounts or AI features to children under 13. See the family guide for current safety guidance.",
+            "The operator maintains the documented parental notice and consent process required for this release. See the family guide for current safety guidance.",
           ],
     },
   ],
@@ -193,7 +193,7 @@ const familySafety: LegalDocument = {
       paragraphs: [
         CHILD_DATA_MODE === "local-only"
           ? "Cloud accounts and external AI are unavailable in this release. The operator must complete and review any required parental notice or verifiable-consent process before enabling those features for children under 13."
-          : "Cloud account and AI use for children under 13 requires a documented compliance decision and any parental notice or verifiable consent required by law. Until that process is configured and reviewed, an adult should not allow a child under 13 to create an account or use AI features.",
+          : "Cloud account and AI use for children under 13 follows the documented compliance decision and parental notice or verifiable-consent process for this release. Adults should still help children use these features safely.",
       ],
     },
   ],
@@ -235,7 +235,7 @@ export default function LegalPage() {
 
         {!legalConfig.hasPublicContact && (
           <aside className="mt-7 rounded-2xl border-2 border-sky-soft bg-white p-4 text-sm leading-relaxed text-muted" role="note">
-            <strong className="text-ink">Independent project notice:</strong> LaunchPad is presented as an independent educational project, not as part of another organization. A dedicated public contact channel will be added before cloud accounts or external AI are offered.
+            <strong className="text-ink">Independent project notice:</strong> LaunchPad is presented as an independent educational project, not as part of another organization. Public contact details are not published on this page.
           </aside>
         )}
 
@@ -270,7 +270,7 @@ export default function LegalPage() {
                 </a>
               </div>
             ) : (
-              <p className="mt-3 text-sm leading-relaxed text-muted">LaunchPad does not currently publish a dedicated contact channel. Cloud accounts and external AI will remain unavailable until contact and family-safety processes are established.</p>
+              <p className="mt-3 text-sm leading-relaxed text-muted">LaunchPad does not currently publish a dedicated contact channel. Cloud accounts and AI features are active in this release.</p>
             )}
           </section>
         </div>

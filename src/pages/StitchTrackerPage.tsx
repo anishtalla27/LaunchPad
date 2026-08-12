@@ -28,7 +28,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { Bar, BarChart as RechartsBarChart, ResponsiveContainer, XAxis } from "recharts";
+import { Bar, BarChart as RechartsBarChart, XAxis } from "recharts";
 import { useAuth } from "@/context/AuthContext";
 import { useAppState } from "@/context/AppStateContext";
 import {
@@ -42,6 +42,8 @@ import {
   type TrackerData,
 } from "@/context/TrackerContext";
 import { localDateString, localToday } from "@/lib/date-utils";
+import { goalProgressSummary } from "@/lib/tracker-goals";
+import { ChartContainer } from "@/components/ui/chart";
 import {
   isValidCountableQuantity,
   isValidExpenseAmount,
@@ -207,13 +209,12 @@ function DeleteConfirm({ onDelete, onCancel }: { onDelete: () => void; onCancel:
 }
 
 function goalProgress(goal: GoalRecord, data: TrackerData): number {
-  const target = Number(goal.target) || 0;
-  if (target <= 0) return 0;
-  const revenue = data.sales.reduce((sum, sale) => sum + sale.quantity * sale.pricePerUnit, 0);
-  const units = data.sales.reduce((sum, sale) => sum + sale.quantity, 0);
-  const current = goal.type === "money" ? revenue : goal.type === "units" ? units : goal.currentValue ?? 0;
-  return Math.min(100, Math.round((current / target) * 100));
+  return goalProgressSummary(goal, data).progress;
 }
+
+const salesChartConfig = {
+  revenue: { label: "Revenue", color: "#f46c3e" },
+};
 
 function OverviewTab({ onNewSale }: { onNewSale: () => void }) {
   const { data } = useTracker();
@@ -706,7 +707,7 @@ function SalesTab({ focusRequest }: { focusRequest: boolean }) {
         <Panel className="p-5" ><div ref={formRef}><h2 className="font-display text-xl font-bold">Record a Sale</h2><p className="mt-1 text-xs text-[#5b6472]">Log one completed transaction.</p><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Date of sale"><input type="date" className={fieldClass} value={form.date} onChange={(event) => setForm((current) => ({ ...current, date: event.target.value }))} /></Field><Field label="What did you sell?"><select ref={productSelectRef} className={fieldClass} value={form.productChoice} onChange={(event) => chooseProduct(event.target.value)}><option value="">Select product…</option>{data.inventory.map((item) => <option key={item.id} value={`inv:${item.id}`}>{item.name}</option>)}<option value="other">Another product or service</option></select></Field>{isOther && <Field label="Product name"><input className={fieldClass} value={form.customProductName} onChange={(event) => setForm((current) => ({ ...current, customProductName: event.target.value }))} placeholder="e.g. Custom order" /></Field>}<Field label="Quantity sold"><input type="number" min="1" step={selected ? "1" : "any"} className={fieldClass} value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value, allowOversell: false }))} placeholder="1" /></Field><Field label="Price per item"><MoneyInput value={form.price} onChange={(value) => setForm((current) => ({ ...current, price: value }))} /></Field><Field label="Buyer (optional)"><input className={fieldClass} value={form.buyer} onChange={(event) => setForm((current) => ({ ...current, buyer: event.target.value }))} placeholder="e.g. Customer or market" /></Field><Field label="Note (optional)"><input className={fieldClass} value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} placeholder="e.g. Sold at the school fair" /></Field></div>{quantityError && <p className="mt-3 rounded-lg bg-[#ffdad6] px-3 py-2 text-xs font-bold text-[#93000a]">{quantityError}</p>}{oversell && !quantityError && <div className="mt-3 rounded-lg bg-[#fff3ed] px-3 py-2 text-xs text-[#842500]"><p className="font-bold">{oversell}</p><label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={form.allowOversell} onChange={(event) => setForm((current) => ({ ...current, allowOversell: event.target.checked }))} /> Record anyway</label></div>}<div className="mt-4"><Button disabled={!form.productChoice || (isOther && !form.customProductName.trim()) || quantity <= 0 || price <= 0 || Boolean(quantityError) || Boolean(oversell && !form.allowOversell)} onClick={saveSale}>Save Sale</Button></div></div></Panel>
         <Panel className="overflow-hidden"><div className="flex items-center justify-between border-b border-[#e3ebec] px-5 py-4"><div><h2 className="font-display text-xl font-bold">Recent history</h2><p className="mt-1 text-xs text-[#5b6472]">Your latest completed sales.</p></div>{data.sales.length > 5 && <button type="button" onClick={() => setShowAll((value) => !value)} className="text-xs font-bold text-[#17758a] hover:underline">{showAll ? "Show recent" : "View all"}</button>}</div>{visibleSales.length ? <div className="divide-y divide-[#e3ebec]">{visibleSales.map((sale) => <div key={sale.id} className="flex items-center gap-3 px-5 py-3"><span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#e4f5f6] text-[#17758a]"><ShoppingBag className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{sale.productName}</p><p className="text-xs text-[#5b6472]">{shortDate(sale.date)} · {sale.quantity} unit{sale.quantity === 1 ? "" : "s"}</p></div><p className="text-xs font-bold tabular-nums text-[#c6440f]">{money(sale.quantity * sale.pricePerUnit)}</p>{deleteId === sale.id ? <DeleteConfirm onDelete={() => { tracker.deleteSale(sale.id); setDeleteId(null); }} onCancel={() => setDeleteId(null)} /> : <Button variant="danger" ariaLabel={`Delete sale of ${sale.productName}`} onClick={() => setDeleteId(sale.id)}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>)}</div> : <div className="p-5"><EmptyState title="No sales yet" description="Use the sale form to record your first completed transaction." /></div>}</Panel>
       </div>
-      <Panel className="mt-4 p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-display text-lg font-bold text-[#0f5566]">Sales over the last seven days</h2><p className="mt-1 text-xs text-[#5b6472]">Only recorded sales are included.</p></div>{data.sales.length > 0 && <p className="text-sm font-bold text-[#2b2b2b]">Average transaction: {money(revenue / data.sales.length)}</p>}</div>{data.sales.length > 0 ? <div className="mt-5 h-44 min-w-0" aria-label="Seven day sales chart"><ResponsiveContainer width="100%" height="100%" minWidth={0}><RechartsBarChart data={chartData}><XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={11} /><Bar dataKey="revenue" fill="#f46c3e" radius={[5, 5, 0, 0]} /></RechartsBarChart></ResponsiveContainer></div> : <div className="mt-4"><EmptyState title="No chart data yet" description="The chart will update after you record dated sales." /></div>}</Panel>
+      <Panel className="mt-4 p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="font-display text-lg font-bold text-[#0f5566]">Sales over the last seven days</h2><p className="mt-1 text-xs text-[#5b6472]">Only recorded sales are included.</p></div>{data.sales.length > 0 && <p className="text-sm font-bold text-[#2b2b2b]">Average transaction: {money(revenue / data.sales.length)}</p>}</div>{data.sales.length > 0 ? <ChartContainer config={salesChartConfig} className="mt-5 h-44 min-w-0" aria-label="Seven day sales chart"><RechartsBarChart data={chartData}><XAxis dataKey="label" axisLine={false} tickLine={false} fontSize={11} /><Bar dataKey="revenue" fill="#f46c3e" radius={[5, 5, 0, 0]} /></RechartsBarChart></ChartContainer> : <div className="mt-4"><EmptyState title="No chart data yet" description="The chart will update after you record dated sales." /></div>}</Panel>
     </div>
   );
 }
