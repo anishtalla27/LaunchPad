@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Children, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   BarChart3,
@@ -61,6 +61,8 @@ import { subscribeToSavedProductCache } from "@/lib/supabase/product-repository"
 import { downloadInventoryCsv, downloadTrackerBackup } from "@/lib/tracker-export";
 import { SaveStatus } from "@/components/ui/save-status";
 import { TrackerAssistant } from "@/components/ui/tracker-assistant";
+import { quantityWithItemName } from "@/lib/tracker-copy";
+import { ADD_COSTS_LABEL } from "@/lib/results-presentation";
 
 type TabKey = "overview" | "products" | "inventory" | "sales" | "expenses" | "goals";
 
@@ -111,13 +113,14 @@ function Button({
     ghost: "border border-[#e3ebec] bg-white text-[#3a3b45] hover:bg-[#f2fafb]",
     danger: "border border-[#f0b8b4] bg-[#fbebe9] text-[#ba1a1a] hover:bg-[#ffdad6]",
   };
+  const iconOnly = Boolean(ariaLabel) && Children.count(children) === 1;
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-bold transition duration-200 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 ${styles[variant]}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg text-xs font-bold transition duration-200 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 ${iconOnly ? "min-h-11 min-w-11 px-0" : "min-h-9 px-3.5"} ${styles[variant]}`}
     >
       {children}
     </button>
@@ -233,7 +236,7 @@ function OverviewTab({ onNewSale }: { onNewSale: () => void }) {
   const hasFinancialData = monthSales.length > 0 || monthExpenses.length > 0;
 
   return (
-    <div className="priceit-fade-in">
+    <div className="launchpad-fade-in">
       <SectionHeader
         title="Hello, business owner"
         description="Here’s a clear pulse check built only from the activity you’ve recorded."
@@ -302,6 +305,7 @@ function productDate(value: string): string {
 function ProductsTab() {
   const navigate = useNavigate();
   const { state, loadSavedProduct, setActiveSavedProductId } = useAppState();
+  const { unlinkSavedProduct } = useTracker();
   const [products, setProducts] = useState<SavedProduct[]>(() => readSavedProducts());
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -333,6 +337,7 @@ function ProductsTab() {
   }
 
   function removeProduct(id: string) {
+    unlinkSavedProduct(id);
     const nextProducts = deleteSavedProduct(id);
     if (state.activeSavedProductId === id) setActiveSavedProductId(null);
     if (expandedId === id) setExpandedId(null);
@@ -341,7 +346,7 @@ function ProductsTab() {
   }
 
   return (
-    <div className="priceit-fade-in">
+    <div className="launchpad-fade-in">
       <SectionHeader
         title="Products"
         description="Open saved product plans, review the numbers, continue editing, or start another product."
@@ -381,9 +386,9 @@ function ProductsTab() {
 
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="rounded-lg bg-[#e4f5f6] px-3 py-3"><p className="text-[10px] font-bold text-[#17758a]">Selling price</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.sellingPrice > 0 ? money(product.summary.sellingPrice) : "Not set"}</p></div>
-              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Cost per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{product.summary.costPerUnit > 0 ? money(product.summary.costPerUnit) : "Not set"}</p></div>
-              <div className="rounded-lg bg-[#fff3ed] px-3 py-3"><p className="text-[10px] font-bold text-[#c6440f]">Profit per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? "Add costs" : product.summary.sellingPrice > 0 ? money(product.summary.profitPerUnit) : "Not set"}</p></div>
-              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Monthly profit</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? "Add costs" : Number(product.pricing.unitsPerMonth) > 0 ? money(product.summary.monthlyProfit) : "Not set"}</p></div>
+              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Cost per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? ADD_COSTS_LABEL : product.summary.costPerUnit > 0 ? money(product.summary.costPerUnit) : "Not set"}</p></div>
+              <div className="rounded-lg bg-[#fff3ed] px-3 py-3"><p className="text-[10px] font-bold text-[#c6440f]">Profit per item</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? ADD_COSTS_LABEL : product.summary.sellingPrice > 0 ? money(product.summary.profitPerUnit) : "Not set"}</p></div>
+              <div className="rounded-lg bg-[#f2fafb] px-3 py-3"><p className="text-[10px] font-bold text-[#5b6472]">Monthly profit</p><p className="mt-1 font-display text-lg font-bold tabular-nums">{status === "Missing costs" ? ADD_COSTS_LABEL : Number(product.pricing.unitsPerMonth) > 0 ? money(product.summary.monthlyProfit) : "Not set"}</p></div>
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -398,7 +403,7 @@ function ProductsTab() {
               <div className="grid gap-4 md:grid-cols-2">
                 {details.map(([label, value]) => <div key={label}><p className="text-[10px] font-bold text-[#5b6472]">{label}</p><p className="mt-1 text-sm leading-relaxed text-[#2b2b2b]">{value}</p></div>)}
                 <div><p className="text-[10px] font-bold text-[#5b6472]">Cost setup</p><p className="mt-1 text-sm text-[#2b2b2b]">{product.fixedCosts.length} fixed cost{product.fixedCosts.length === 1 ? "" : "s"} · {product.variableCosts.length} variable cost{product.variableCosts.length === 1 ? "" : "s"}</p></div>
-                {product.summary.breakEvenUnits !== null && <div><p className="text-[10px] font-bold text-[#5b6472]">Break-even point</p><p className="mt-1 text-sm text-[#2b2b2b]">{product.summary.breakEvenUnits} unit{product.summary.breakEvenUnits === 1 ? "" : "s"}</p></div>}
+                {status === "Missing costs" ? <div><p className="text-[10px] font-bold text-[#5b6472]">Break-even point</p><p className="mt-1 text-sm font-bold text-[#2b2b2b]">{ADD_COSTS_LABEL}</p></div> : product.summary.breakEvenUnits !== null && <div><p className="text-[10px] font-bold text-[#5b6472]">Break-even point</p><p className="mt-1 text-sm text-[#2b2b2b]">{product.summary.breakEvenUnits} unit{product.summary.breakEvenUnits === 1 ? "" : "s"}</p></div>}
               </div>
             </div>}
           </article>
@@ -469,7 +474,7 @@ function InventoryTab() {
   const selectedMaterial = makeForm.supplyId ? data.materials.find((item) => item.id === makeForm.supplyId) : null;
   const materialUsed = Number(makeForm.supplyQty) || 0;
   const shortage = selectedMaterial && materialUsed > selectedMaterial.quantityAvailable
-    ? `You only have ${selectedMaterial.quantityAvailable} ${selectedMaterial.unitType} of ${selectedMaterial.name}. Buy more before using ${materialUsed}.`
+    ? `You only have ${quantityWithItemName(selectedMaterial.quantityAvailable, selectedMaterial.unitType, selectedMaterial.name)}. Buy more before using ${materialUsed}.`
     : "";
   const productQuantity = productForm.quantityMade === "" ? 0 : Number(productForm.quantityMade);
   const productCost = productForm.costPerItem === "" ? "" : Number(productForm.costPerItem);
@@ -580,9 +585,9 @@ function InventoryTab() {
   }
 
   return (
-    <div className="priceit-fade-in">
+    <div className="launchpad-fade-in">
       <SectionHeader title="Inventory management" description="Monitor stock levels, pricing, and the materials you use to make each product." actions={<><Button variant="secondary" onClick={() => setShowForm("supplies")}><ShoppingCart className="h-3.5 w-3.5" /> Buy supplies</Button><Button variant="secondary" onClick={() => setShowForm("make")}><Package className="h-3.5 w-3.5" /> Make product</Button><Button onClick={() => setShowForm("product")}><Plus className="h-3.5 w-3.5" /> Add product</Button></>} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><StatCard label="Total items" value={data.inventory.length ? String(totalItems) : undefined} /><StatCard label="Low stock" value={data.inventory.length ? String(lowStock) : undefined} tone="coral" /><StatCard label="Out of stock" value={data.inventory.length ? String(outOfStock) : undefined} tone="coral" /><StatCard label="Inventory value" value={data.inventory.length ? money(inventoryValue) : undefined} tone="sky" /></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><StatCard label="Total items" value={data.inventory.length ? String(totalItems) : undefined} /><StatCard label="Low stock" value={data.inventory.length ? String(lowStock) : undefined} tone="coral" /><StatCard label="Out of stock" value={data.inventory.length ? String(outOfStock) : undefined} tone="coral" /><StatCard label="Revenue if sold" value={data.inventory.length ? money(inventoryValue) : undefined} tone="sky" /></div>
 
       {showForm && <Panel className="mt-4 p-5">
         <div>
@@ -694,7 +699,7 @@ function SalesTab({ focusRequest }: { focusRequest: boolean }) {
   }
 
   return (
-    <div className="priceit-fade-in">
+    <div className="launchpad-fade-in">
       <SectionHeader title="Sales" description="Record revenue and keep inventory quantities accurate." actions={<Button onClick={focusForm}><Plus className="h-3.5 w-3.5" /> Record a sale</Button>} />
       <div className="grid gap-3 sm:grid-cols-2"><StatCard label="Total revenue" value={data.sales.length ? money(revenue) : undefined} tone="coral" icon={<TrendingUp className="h-5 w-5" />} /><StatCard label="Units sold" value={data.sales.length ? String(units) : undefined} tone="sky" icon={<ShoppingBag className="h-5 w-5" />} /></div>
       <div className="mt-4 grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
@@ -742,7 +747,7 @@ function ExpensesTab() {
   }
 
   return (
-    <div className="priceit-fade-in">
+    <div className="launchpad-fade-in">
       <SectionHeader title="Expenses" description="Track every business cost so your profit stays accurate." />
       <div className="grid gap-3 sm:grid-cols-2"><StatCard label="Total spent" value={data.expenses.length ? money(total) : undefined} tone="coral" /><StatCard label="Expense count" value={data.expenses.length ? String(data.expenses.length) : undefined} tone="sky" /></div>
       <div className="mt-4 grid gap-4 xl:grid-cols-[0.85fr_1.15fr]">
@@ -773,6 +778,7 @@ function GoalsTab() {
   const [notice, setNotice] = useState("");
   const target = Number(form.target);
   const targetValid = form.target.trim() !== "" && Number.isFinite(target) && target > 0;
+  const unitValid = form.type !== "custom" || form.unitLabel.trim() !== "";
   const goalsWithProgress = data.goals.map((goal) => ({ goal, progress: goalProgress(goal, data), past: goalProgress(goal, data) >= 100 || Boolean(goal.deadline && goal.deadline < today()) }));
   const active = goalsWithProgress.filter((item) => !item.past);
   const past = goalsWithProgress.filter((item) => item.past);
@@ -781,8 +787,8 @@ function GoalsTab() {
   const near = active.filter((item) => item.progress >= 75).length;
 
   function saveGoal() {
-    if (!form.name.trim() || !targetValid) { setShowErrors(true); return; }
-    const payload = { name: form.name.trim(), type: form.type, target, deadline: form.deadline, ...(form.type === "custom" ? { unitLabel: form.unitLabel.trim() || "progress", currentValue: editingId ? data.goals.find((goal) => goal.id === editingId)?.currentValue ?? 0 : 0 } : {}) };
+    if (!form.name.trim() || !targetValid || !unitValid) { setShowErrors(true); return; }
+    const payload = { name: form.name.trim(), type: form.type, target, deadline: form.deadline, ...(form.type === "custom" ? { unitLabel: form.unitLabel.trim(), currentValue: editingId ? data.goals.find((goal) => goal.id === editingId)?.currentValue ?? 0 : 0 } : {}) };
     if (editingId) tracker.updateGoal(editingId, payload); else tracker.addGoal(payload);
     setForm(emptyGoalForm());
     setEditingId(null);
@@ -813,10 +819,10 @@ function GoalsTab() {
   }
 
   return (
-    <div className="priceit-fade-in">
+    <div className="launchpad-fade-in">
       <SectionHeader title="Business goals" description="Track revenue, unit, and custom targets using the activity you record." actions={<Button onClick={() => { setEditingId(null); setForm(emptyGoalForm()); setShowForm(true); }}><Plus className="h-3.5 w-3.5" /> Add goal</Button>} />
       <div className="grid gap-3 sm:grid-cols-3"><StatCard label="Active goals" value={data.goals.length ? String(active.length).padStart(2, "0") : undefined} tone="sky" /><StatCard label="Average progress" value={data.goals.length ? `${average}%` : undefined} tone="coral" /><StatCard label="Near completion" value={data.goals.length ? String(near).padStart(2, "0") : undefined} /></div>
-        {showForm && <Panel className="mt-4 p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{editingId ? "Edit goal" : "Set a new goal"}</h2><button type="button" onClick={() => setShowForm(false)} aria-label="Close goal form" className="rounded-md p-1.5 text-[#5b6472] hover:bg-[#f2fafb]"><X className="h-4 w-4" /></button></div><div className="grid gap-3 md:grid-cols-2"><Field label="Goal name *"><input className={fieldClass} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder='e.g. "Save up $100" or "Sell 50 bracelets"' aria-invalid={showErrors && !form.name.trim()} />{showErrors && !form.name.trim() && <p className="mt-1 text-xs font-bold text-[#93000a]">Give your goal a name.</p>}</Field><Field label="What type of goal?"><select className={fieldClass} value={form.type} onChange={(event) => setForm((current) => ({ ...current, type: event.target.value as GoalType }))}><option value="money">Money - track total revenue</option><option value="units">Units sold - track items</option><option value="custom">Custom - track manually</option></select></Field>{form.type === "custom" && <Field label="What are you counting? (unit name)"><input className={fieldClass} value={form.unitLabel} onChange={(event) => setForm((current) => ({ ...current, unitLabel: event.target.value }))} placeholder="e.g. followers, flyers, sign-ups" /></Field>}<Field label={form.type === "money" ? "Target amount ($) *" : form.type === "units" ? "Target number of units *" : "Target number *"}>{form.type === "money" ? <MoneyInput value={form.target} onChange={(value) => setForm((current) => ({ ...current, target: value }))} placeholder="100.00" /> : <input type="number" min="1" className={fieldClass} value={form.target} onChange={(event) => setForm((current) => ({ ...current, target: event.target.value }))} placeholder="e.g. 50" />}{showErrors && !targetValid && <p className="mt-1 text-xs font-bold text-[#93000a]">Enter a target greater than 0.</p>}</Field><Field label="Target date (optional)"><input type="date" className={fieldClass} value={form.deadline} onChange={(event) => setForm((current) => ({ ...current, deadline: event.target.value }))} /></Field><div className="flex gap-2 md:col-span-2"><Button onClick={saveGoal}>{editingId ? "Save changes" : "Save goal"}</Button><Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button></div></div></Panel>}
+        {showForm && <Panel className="mt-4 p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-xl font-bold">{editingId ? "Edit goal" : "Set a new goal"}</h2><button type="button" onClick={() => setShowForm(false)} aria-label="Close goal form" className="rounded-md p-1.5 text-[#5b6472] hover:bg-[#f2fafb]"><X className="h-4 w-4" /></button></div><div className="grid gap-3 md:grid-cols-2"><Field label="Goal name *"><input className={fieldClass} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder='e.g. "Save up $100" or "Sell 50 bracelets"' aria-invalid={showErrors && !form.name.trim()} />{showErrors && !form.name.trim() && <p className="mt-1 text-xs font-bold text-[#93000a]">Give your goal a name.</p>}</Field><Field label="What type of goal?"><select className={fieldClass} value={form.type} onChange={(event) => setForm((current) => ({ ...current, type: event.target.value as GoalType }))}><option value="money">Money - track total revenue</option><option value="units">Units sold - track items</option><option value="custom">Custom - track manually</option></select></Field>{form.type === "custom" && <Field label="What are you counting? (unit name) *"><input className={fieldClass} value={form.unitLabel} onChange={(event) => setForm((current) => ({ ...current, unitLabel: event.target.value }))} placeholder="e.g. followers, flyers, sign-ups" aria-invalid={showErrors && !unitValid} />{showErrors && !unitValid && <p className="mt-1 text-xs font-bold text-[#93000a]">Name what this goal counts.</p>}</Field>}<Field label={form.type === "money" ? "Target amount ($) *" : form.type === "units" ? "Target number of units *" : "Target number *"}>{form.type === "money" ? <MoneyInput value={form.target} onChange={(value) => setForm((current) => ({ ...current, target: value }))} placeholder="100.00" /> : <input type="number" min="1" className={fieldClass} value={form.target} onChange={(event) => setForm((current) => ({ ...current, target: event.target.value }))} placeholder="e.g. 50" />}{showErrors && !targetValid && <p className="mt-1 text-xs font-bold text-[#93000a]">Enter a target greater than 0.</p>}</Field><Field label="Target date (optional)"><input type="date" className={fieldClass} value={form.deadline} onChange={(event) => setForm((current) => ({ ...current, deadline: event.target.value }))} /></Field><div className="flex gap-2 md:col-span-2"><Button onClick={saveGoal}>{editingId ? "Save changes" : "Save goal"}</Button><Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button></div></div></Panel>}
       {data.goals.length > 0 && <div className="mt-5 flex items-center justify-between"><div className="flex gap-2"><Button variant={showPast ? "ghost" : "secondary"} onClick={() => setShowPast(false)}>Active</Button><Button variant={showPast ? "secondary" : "ghost"} onClick={() => setShowPast(true)}><History className="h-3.5 w-3.5" /> Past goals</Button></div><Button variant="ghost" onClick={() => void shareProgress()}><Share2 className="h-3.5 w-3.5" /> Share progress</Button></div>}
       {notice && <p role="status" className="mt-3 rounded-lg bg-[#e4f5f6] px-3 py-2 text-xs font-bold text-[#0f5566]">{notice}</p>}
       {visible.length ? <div className="mt-4 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">{visible.map(({ goal, progress }) => {
@@ -852,9 +858,9 @@ export default function StitchTrackerPage() {
         <button type="button" onClick={() => navigate("/")} className="flex h-full w-52 items-center border-r border-[#e3ebec] px-4 text-left font-display text-base font-bold text-[#c6440f] md:px-5">LaunchPad</button>
         <nav className="ml-auto flex items-center gap-1 px-3 text-xs font-semibold sm:gap-2 sm:px-5" aria-label="Business links">
           <button type="button" onClick={() => navigate("/results")} className="hidden rounded-lg px-3 py-2 text-[#3a3b45] hover:bg-[#f2fafb] sm:block">Results</button>
-          {!auth.isPermanent && <button type="button" onClick={() => navigate("/settings")} className="min-h-8 rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
+          {auth.availability !== "local-only" && !auth.isPermanent && <button type="button" onClick={() => navigate("/settings")} className="min-h-11 rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
           <SaveStatus className="flex min-h-8 items-center" />
-          <button type="button" onClick={() => navigate("/settings")} aria-label="Account settings" className="flex h-9 w-9 items-center justify-center rounded-lg text-[#3a3b45] hover:bg-[#f2fafb]"><Settings className="h-4 w-4" /></button>
+          <button type="button" onClick={() => navigate("/settings")} aria-label="Account settings" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#3a3b45] hover:bg-[#f2fafb]"><Settings className="h-4 w-4" /></button>
         </nav>
       </header>
 

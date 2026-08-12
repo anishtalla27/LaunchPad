@@ -1,11 +1,22 @@
-export type PersistenceStatus = "local" | "saving" | "saved";
+export type PersistenceStatus = "local" | "saving" | "saved" | "sync-paused";
 
-interface PersistenceSnapshot {
+export interface PersistenceSnapshot {
   status: PersistenceStatus;
   lastSavedAt: number;
+  error: string | null;
+  retryCount: number;
+  lastAttemptAt: number;
+  nextRetryAt: number | null;
 }
 
-let snapshot: PersistenceSnapshot = { status: "local", lastSavedAt: 0 };
+let snapshot: PersistenceSnapshot = {
+  status: "local",
+  lastSavedAt: 0,
+  error: null,
+  retryCount: 0,
+  lastAttemptAt: 0,
+  nextRetryAt: null,
+};
 const listeners = new Set<() => void>();
 
 function emit(next: PersistenceSnapshot) {
@@ -22,15 +33,48 @@ export function subscribeToPersistence(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function markPersistenceSaving() {
-  emit({ ...snapshot, status: "saving" });
+export function markPersistenceSaving(options: { resetPaused?: boolean } = {}) {
+  if (snapshot.status === "sync-paused" && !options.resetPaused) {
+    emit({ ...snapshot, lastAttemptAt: Date.now() });
+    return;
+  }
+  emit({ ...snapshot, status: "saving", error: null, retryCount: 0, lastAttemptAt: Date.now(), nextRetryAt: null });
+}
+
+export function markPersistenceRetrying(error: unknown, retryCount: number, delayMs: number) {
+  const message = error && typeof error === "object" && "message" in error
+    ? String((error as { message?: unknown }).message ?? "")
+    : null;
+  emit({
+    ...snapshot,
+    status: snapshot.status === "sync-paused" ? "sync-paused" : "saving",
+    error: message || null,
+    retryCount,
+    lastAttemptAt: Date.now(),
+    nextRetryAt: Date.now() + delayMs,
+  });
 }
 
 export function markPersistenceSaved() {
-  emit({ status: "saved", lastSavedAt: Date.now() });
+  if (snapshot.status === "sync-paused") return;
+  emit({ status: "saved", lastSavedAt: Date.now(), error: null, retryCount: 0, lastAttemptAt: Date.now(), nextRetryAt: null });
 }
 
 export function markPersistenceLocal() {
-  emit({ ...snapshot, status: "local" });
+  emit({ ...snapshot, status: "local", error: null, retryCount: 0, nextRetryAt: null });
 }
 
+export function markPersistencePaused(error?: unknown) {
+  if (import.meta.env.DEV && error) {
+    const diagnostic = error instanceof Error
+      ? error.message
+      : typeof error === "object"
+        ? JSON.stringify(error)
+        : String(error);
+    console.warn(`LaunchPad cloud sync paused: ${diagnostic}`);
+  }
+  const message = error && typeof error === "object" && "message" in error
+    ? String((error as { message?: unknown }).message ?? "")
+    : null;
+  emit({ ...snapshot, status: "sync-paused", error: message || null, lastAttemptAt: Date.now(), nextRetryAt: null });
+}

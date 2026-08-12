@@ -34,11 +34,20 @@ export function AuthPanel({ onSuccess }: { onSuccess?: () => void }) {
   };
 
   const unavailable = auth.availability === "local-only";
+  if (unavailable) {
+    return (
+      <div className="rounded-2xl border-2 border-sky-soft bg-aqua px-4 py-4 text-sm leading-relaxed text-muted" role="status">
+        <p className="font-extrabold text-ink">Device-only saving is on</p>
+        <p className="mt-1">Accounts are not offered in this release. Your work stays in this browser until you erase it or clear browser data.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 rounded-xl bg-aqua p-1" role="tablist" aria-label="Account action">
+      <div className="grid grid-cols-2 rounded-xl bg-aqua p-1" role="group" aria-label="Account action">
         {(["login", "signup"] as const).map((item) => (
-          <button key={item} type="button" role="tab" aria-selected={mode === item} onClick={() => { setMode(item); auth.clearError(); setNotice(null); }} className={`min-h-11 rounded-lg text-sm font-extrabold ${mode === item ? "bg-white text-ink shadow-sm" : "text-muted"}`}>
+          <button key={item} type="button" aria-pressed={mode === item} onClick={() => { setMode(item); auth.clearError(); setNotice(null); }} className={`min-h-11 rounded-lg text-sm font-extrabold ${mode === item ? "bg-white text-ink shadow-sm" : "text-muted"}`}>
             {item === "login" ? "Log in" : "Sign up"}
           </button>
         ))}
@@ -48,14 +57,14 @@ export function AuthPanel({ onSuccess }: { onSuccess?: () => void }) {
         <label className="block text-sm font-bold text-ink">
           Email
           <span className="mt-1 flex items-center gap-2 rounded-xl border-2 border-sky-soft bg-white px-3 focus-within:border-coral">
-            <Mail className="h-4 w-4 text-sky-deep" />
+            <Mail aria-hidden="true" className="h-4 w-4 text-sky-deep" />
             <input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="min-h-11 w-full outline-none" placeholder="you@example.com" />
           </span>
         </label>
         <label className="block text-sm font-bold text-ink">
           Password
           <span className="mt-1 flex items-center gap-2 rounded-xl border-2 border-sky-soft bg-white px-3 focus-within:border-coral">
-            <LockKeyhole className="h-4 w-4 text-sky-deep" />
+            <LockKeyhole aria-hidden="true" className="h-4 w-4 text-sky-deep" />
             <input type="password" required minLength={mode === "signup" ? 8 : undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} className="min-h-11 w-full outline-none" placeholder={mode === "signup" ? "At least 8 characters" : "Your password"} />
           </span>
         </label>
@@ -74,7 +83,6 @@ export function AuthPanel({ onSuccess }: { onSuccess?: () => void }) {
       </>}
 
       {mode === "signup" && <p className="text-xs leading-relaxed text-muted">We’ll email you a confirmation link. Your work keeps saving on this device while you verify your address.</p>}
-      {unavailable && <p role="status" className="rounded-xl bg-aqua px-3 py-2 text-sm font-semibold text-muted">Accounts are unavailable right now. You can still continue without an account and save on this device.</p>}
       {(auth.error || notice) && <p role="alert" className={`rounded-xl px-3 py-2 text-sm font-semibold ${auth.error ? "bg-red-50 text-danger" : "bg-[#F3F8F4] text-success"}`}>{auth.error ?? notice}</p>}
     </div>
   );

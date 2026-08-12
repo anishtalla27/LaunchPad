@@ -35,7 +35,7 @@ export function DeleteConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 px-4 priceit-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 px-4 launchpad-fade-in"
       role="presentation"
       onMouseDown={onCancel}
     >

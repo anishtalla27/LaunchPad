@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppStateProvider } from "@/context/AppStateContext";
 import ResultsPage from "@/pages/ResultsPage";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
 
 const aiMocks = vi.hoisted(() => ({
   generateAI: vi.fn(),
@@ -14,6 +14,7 @@ const aiMocks = vi.hoisted(() => ({
 // deterministic template fallback, exactly like the app's built-in
 // "template" provider mode.
 vi.mock("@/lib/ai-provider", () => ({
+  AI_PROVIDER: "openrouter",
   generateAI: aiMocks.generateAI,
 }));
 

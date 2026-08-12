@@ -7,8 +7,14 @@ interface VercelRewrite {
   destination: string;
 }
 
+interface VercelHeader {
+  key: string;
+  value: string;
+}
+
 interface VercelConfig {
   rewrites?: VercelRewrite[];
+  headers?: Array<{ source: string; headers: VercelHeader[] }>;
 }
 
 function loadVercelConfig(): VercelConfig {
@@ -60,5 +66,36 @@ describe("vercel.json SPA fallback routing", () => {
     expect(apiIndex).toBeGreaterThanOrEqual(0);
     expect(catchAllIndex).toBeGreaterThanOrEqual(0);
     expect(apiIndex).toBeLessThan(catchAllIndex);
+  });
+});
+
+describe("vercel.json browser security headers", () => {
+  const requiredHeaders = [
+    "Content-Security-Policy",
+    "X-Content-Type-Options",
+    "Referrer-Policy",
+    "Permissions-Policy",
+    "X-Frame-Options",
+  ];
+
+  it("applies the security policy to every route", () => {
+    const config = loadVercelConfig();
+    const globalHeaders = config.headers?.find((entry) => entry.source === "/(.*)")?.headers ?? [];
+    const headerNames = globalHeaders.map((header) => header.key);
+
+    expect(headerNames).toEqual(expect.arrayContaining(requiredHeaders));
+  });
+
+  it("keeps Supabase available within a restrictive CSP", () => {
+    const config = loadVercelConfig();
+    const globalHeaders = config.headers?.find((entry) => entry.source === "/(.*)")?.headers ?? [];
+    const csp = globalHeaders.find((header) => header.key === "Content-Security-Policy")?.value ?? "";
+
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("connect-src 'self' https://*.supabase.co wss://*.supabase.co");
+    expect(csp).not.toContain("cloudflare");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
   });
 });

@@ -5,7 +5,7 @@ import { useAppState } from "@/context/AppStateContext";
 import { AssistantSafety, type AssistantActivityItem } from "@/components/ui/assistant-safety";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
 import { AI_PROVIDER, generateAI, type AIProgress } from "@/lib/ai-provider";
-import { setupAssistantTemplate } from "@/lib/ai-templates";
+import { isCompoundActionRequest, setupAssistantTemplate } from "@/lib/ai-templates";
  
 import { askOpenRouter } from "@/lib/openrouter-ai";
 import { extractJsonObject } from "@/lib/safe-json";
@@ -301,7 +301,7 @@ function extractToolCalls(message: {
 function emitStateHighlight(section: "productInfo" | "fixedCosts" | "variableCosts" | "pricing") {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent("priceit-state-changed", {
+    new CustomEvent("launchpad-state-changed", {
       detail: { section },
     })
   );
@@ -338,6 +338,9 @@ export function SetupFlowAssistant() {
   const lastInputRef = useRef("");
   const productIdRef = useRef(state.productInfo.id);
   const requestVersionRef = useRef(0);
+  const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
+  const turnReportRef = useRef<string[]>([]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -366,6 +369,11 @@ export function SetupFlowAssistant() {
 
   useEffect(() => {
     panelOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  React.useLayoutEffect(() => {
+    if (wasOpenRef.current && !isOpen) toggleButtonRef.current?.focus();
+    wasOpenRef.current = isOpen;
   }, [isOpen]);
 
   useEffect(() => {
@@ -689,11 +697,12 @@ export function SetupFlowAssistant() {
   };
 
   const runLocalOrTemplateTurn = async (userInput: string, priorHistory: ChatMessage[], requestVersion: number) => {
-    const fallback = setupAssistantTemplate(userInput);
+    const fallback = setupAssistantTemplate(userInput, priorHistory);
     const prompt = `${SYSTEM_PROMPT}
 
 Instead of calling tools directly, return ONLY one JSON object.
 To make a change: {"tool":"tool_name","args":{...}}
+To make several changes: {"tools":[{"tool":"tool_name","args":{...}},{"tool":"tool_name","args":{...}}]}
 To ask a question or explain: {"response":"short kid-friendly message"}
 Allowed tools and arguments:
 - update_selling_price: {"price": number}
@@ -722,41 +731,48 @@ User request: ${userInput}`;
     if (typeof parsed.response === "string" && parsed.response.trim()) {
       return parsed.response.trim();
     }
+    const parsedTools = Array.isArray(parsed.tools)
+      ? parsed.tools.flatMap((candidate) => {
+          const record = asRecord(candidate);
+          const tool = typeof record?.tool === "string" ? record.tool : "";
+          const args = asRecord(record?.args);
+          return tool && args ? [{ tool, args }] : [];
+        })
+      : [];
     const toolName = typeof parsed.tool === "string" ? parsed.tool : "";
-    const args = parsed.args && typeof parsed.args === "object" && !Array.isArray(parsed.args)
-      ? (parsed.args as Record<string, unknown>)
-      : null;
-    if (!toolName || !args) {
+    const args = asRecord(parsed.args);
+    const requested = parsedTools.length > 0 ? parsedTools : toolName && args ? [{ tool: toolName, args }] : [];
+    if (requested.length === 0) {
       return fallback && "response" in fallback
         ? fallback.response
         : "Tell me one change you want to make, and I'll help!";
     }
-    const outcome = executeTool(toolName, args);
-    if (!outcome.ok) {
-      return `I couldn't make that change yet: ${outcome.error} Please add the missing detail and try again.`;
+    if (isCompoundActionRequest(userInput) && requested.length < 2) {
+      return "I found more than one change in that request, but I could not safely identify all of them. Please send each change separately.";
     }
-    addToast(outcome.toast);
-    return outcome.result;
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const request of requested) {
+      const outcome = executeTool(request.tool, request.args);
+      if (outcome.ok) {
+        addToast(outcome.toast);
+        done.push(outcome.result);
+      } else {
+        failed.push(outcome.error);
+      }
+    }
+    if (done.length === 0) return `I couldn't make that change yet: ${failed[0]} Please add the missing detail and try again.`;
+    return failed.length > 0 ? `${done.join(" ")} I could not do the rest: ${failed.join(" ")}` : done.join(" ");
   };
 
   const runAgentTurn = async (userInput: string, priorHistory: ChatMessage[], requestVersion: number) => {
-    const groundedAction = setupAssistantTemplate(userInput);
-    if ("tool" in groundedAction || "tools" in groundedAction) {
-      const requested = "tools" in groundedAction ? groundedAction.tools : [groundedAction];
-      const done: string[] = [];
-      const failed: string[] = [];
-      for (const step of requested) {
-        const outcome = executeTool(step.tool, step.args);
-        if (outcome.ok) {
-          addToast(outcome.toast);
-          done.push(outcome.result);
-        } else {
-          failed.push(outcome.error);
-        }
-      }
-      if (done.length === 0) return `I couldn't make that change yet: ${failed[0]}`;
-      const summary = done.join(" ");
-      return failed.length > 0 ? `${summary} I could not do the rest: ${failed[0]}` : summary;
+    turnReportRef.current = [];
+    const groundedAction = setupAssistantTemplate(userInput, priorHistory);
+    if ("tool" in groundedAction && !isCompoundActionRequest(userInput)) {
+      const outcome = executeTool(groundedAction.tool, groundedAction.args);
+      if (!outcome.ok) return `I couldn't make that change yet: ${outcome.error}`;
+      addToast(outcome.toast);
+      return outcome.result;
     }
     if (/\bfixed cost\b/i.test(userInput) && "response" in groundedAction) {
       return groundedAction.response;
@@ -783,6 +799,7 @@ User request: ${userInput}`;
 
       if (toolCalls.length === 0) {
         const content = assistantMessage.content?.trim();
+        if (turnReportRef.current.length > 0) return turnReportRef.current.join(" ");
         return content && content.length > 0
           ? content
           : "I can help update your product setup. Tell me what you want to change.";
@@ -802,6 +819,7 @@ User request: ${userInput}`;
         const toolId = call.id ?? `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
         if (!toolName) {
+          turnReportRef.current.push("Failed: a requested action was missing its name.");
           toolResults.push({
             role: "tool",
             tool_call_id: toolId,
@@ -819,6 +837,7 @@ User request: ${userInput}`;
 
         if (outcome.ok) {
           addToast(outcome.toast);
+          turnReportRef.current.push(`Succeeded: ${outcome.result}`);
           toolResults.push({
             role: "tool",
             tool_call_id: toolId,
@@ -829,6 +848,7 @@ User request: ${userInput}`;
             }),
           });
         } else {
+          turnReportRef.current.push(`Failed: ${outcome.error}`);
           toolResults.push({
             role: "tool",
             tool_call_id: toolId,
@@ -853,7 +873,9 @@ User request: ${userInput}`;
       ];
     }
 
-    return "I need one more try. Please ask me again in one short sentence.";
+    return turnReportRef.current.length > 0
+      ? turnReportRef.current.join(" ")
+      : "I need one more try. Please ask me again in one short sentence.";
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -877,7 +899,9 @@ User request: ${userInput}`;
       if (assistantText && requestVersion === requestVersionRef.current) addAssistantMessage(assistantText);
     } catch {
       if (requestVersion === requestVersionRef.current) {
-        addAssistantMessage("Error with AI. Please try again.");
+        addAssistantMessage(turnReportRef.current.length > 0
+          ? `${turnReportRef.current.join(" ")} Failed: the helper could not finish the remaining action. Please try that action again.`
+          : "Error with AI. Please try again.");
         setRetryInput(text);
       }
     } finally {
@@ -897,7 +921,9 @@ User request: ${userInput}`;
         setRetryInput(null);
       }
     } catch {
-      if (requestVersion === requestVersionRef.current) addAssistantMessage("Error with AI. Please try again.");
+      if (requestVersion === requestVersionRef.current) addAssistantMessage(turnReportRef.current.length > 0
+        ? `${turnReportRef.current.join(" ")} Failed: the helper could not finish the remaining action. Please try that action again.`
+        : "Error with AI. Please try again.");
     } finally {
       if (requestVersion === requestVersionRef.current) setIsResponding(false);
     }
@@ -914,8 +940,10 @@ User request: ${userInput}`;
       status: activity.status,
       canUndo: activity.status === "active" && isLatest && matchesCurrentState,
       undoUnavailableLabel:
-        activity.status === "active" && (!isLatest || !matchesCurrentState)
-          ? "Undo the newest AI change first. Manual edits made later are protected."
+        activity.status === "active" && !isLatest
+          ? "Undo the newer AI change first."
+          : activity.status === "active" && !matchesCurrentState
+            ? "This change can't be undone because the plan was edited afterward."
           : undefined,
     };
   });
@@ -954,6 +982,9 @@ User request: ${userInput}`;
       <div
         inert={!isOpen}
         aria-hidden={!isOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setIsOpen(false);
+        }}
         className={`fixed bottom-24 right-2 sm:right-6 z-50 w-[calc(100vw-1rem)] sm:w-[340px] max-w-[calc(100vw-1rem)] transition-all duration-200 ${
           isOpen ? "translate-y-0 opacity-100 pointer-events-auto" : "translate-y-3 opacity-0 pointer-events-none"
         }`}
@@ -972,7 +1003,7 @@ User request: ${userInput}`;
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="h-7 w-7 rounded-full bg-coral text-white hover:bg-coral-deeper transition-colors flex items-center justify-center"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-coral text-white transition-colors hover:bg-coral-deeper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               aria-label="Close assistant"
             >
               <X className="h-4 w-4" />
@@ -1076,10 +1107,11 @@ User request: ${userInput}`;
       </div>
 
       <button
+        ref={toggleButtonRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className="fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full bg-coral-dark text-white shadow-[0_10px_22px_rgba(31,44,50,0.18)] hover:bg-coral-deeper transition-colors flex items-center justify-center"
-        aria-label="Open assistant chat"
+        aria-label={isOpen ? "Hide assistant chat" : "Open assistant chat"}
       >
         <MessageCircle className="h-6 w-6" />
         {unreadCount > 0 && (

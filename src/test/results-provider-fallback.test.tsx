@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
 
 const openRouterMocks = vi.hoisted(() => ({
   askOpenRouterText: vi.fn(),

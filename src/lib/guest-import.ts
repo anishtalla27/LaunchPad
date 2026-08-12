@@ -11,7 +11,12 @@ import {
   hasMeaningfulProductData,
   type SavedProduct,
 } from "@/lib/saved-products";
-import { storageGetItem } from "@/lib/identity-storage";
+import {
+  rawStorageGetItem,
+  rawStorageRemoveItem,
+  rawStorageSetItem,
+  storageGetItem,
+} from "@/lib/identity-storage";
 
 const PENDING_IMPORT_KEY = "launchpad_pending_guest_import_v1";
 
@@ -33,7 +38,7 @@ function parse<T>(raw: string | null, fallback: T): T {
 export function capturePendingGuestImport(sourceUserId: string) {
   if (typeof window === "undefined") return;
   const snapshot: PendingGuestImport = {
-    importId: crypto.randomUUID(),
+    importId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     sourceUserId,
     createdAt: new Date().toISOString(),
     appState: parse<AppState | null>(storageGetItem(APP_STATE_STORAGE_KEY), null),
@@ -45,27 +50,31 @@ export function capturePendingGuestImport(sourceUserId: string) {
       results: parse<unknown>(storageGetItem(RESULTS_CACHE_STORAGE_KEY), undefined),
     },
   };
-  window.localStorage.setItem(PENDING_IMPORT_KEY, JSON.stringify(snapshot));
+  rawStorageSetItem(PENDING_IMPORT_KEY, JSON.stringify(snapshot));
 }
 
 export function readPendingGuestImport(): PendingGuestImport | null {
-  if (typeof window === "undefined") return null;
-  return parse<PendingGuestImport | null>(window.localStorage.getItem(PENDING_IMPORT_KEY), null);
+  return parse<PendingGuestImport | null>(rawStorageGetItem(PENDING_IMPORT_KEY), null);
 }
 
 export function finishPendingGuestImport(destinationUserId: string, importId: string) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(`launchpad_guest_import_done_v1:${destinationUserId}:${importId}`, "1");
-  window.localStorage.removeItem(PENDING_IMPORT_KEY);
+  rawStorageSetItem(`launchpad_guest_import_done_v1:${destinationUserId}:${importId}`, "1");
+  rawStorageRemoveItem(PENDING_IMPORT_KEY);
 }
 
 export function guestImportAlreadyFinished(destinationUserId: string, importId: string): boolean {
-  return typeof window !== "undefined" &&
-    window.localStorage.getItem(`launchpad_guest_import_done_v1:${destinationUserId}:${importId}`) === "1";
+  return rawStorageGetItem(`launchpad_guest_import_done_v1:${destinationUserId}:${importId}`) === "1";
 }
 
 function prefixed(importId: string, kind: string, oldId: string): string {
   return `import-${importId.slice(0, 8)}-${kind}-${oldId}`;
+}
+
+function mergeById<T extends { id: string }>(existing: T[], imported: T[]): T[] {
+  const merged = new Map(existing.map((item) => [item.id, item]));
+  for (const item of imported) merged.set(item.id, item);
+  return Array.from(merged.values());
 }
 
 function remapProduct(product: SavedProduct, importId: string): SavedProduct {
@@ -125,10 +134,10 @@ export function buildGuestImport(
   const tracker = snapshot.tracker;
   if (!tracker) {
     return {
-      products: [...remoteProducts, ...remappedProducts],
+      products: mergeById(remoteProducts, remappedProducts),
       tracker: remoteTracker,
       draft: hasRemoteDraft ? null : snapshot.appState,
-      imported: remappedProducts.length > 0,
+      imported: remappedProducts.length > 0 || Boolean(!hasRemoteDraft && snapshot.appState),
     };
   }
 
@@ -143,17 +152,17 @@ export function buildGuestImport(
     materials: tracker.materials.map((item) => ({
       ...item,
       id: materialIds.get(item.id)!,
-      usedForProductId: item.usedForProductId ? productIds.get(item.usedForProductId) ?? null : null,
+      usedForProductId: item.usedForProductId ? inventoryIds.get(item.usedForProductId) ?? null : null,
     })),
     productionRecords: tracker.productionRecords.map((item) => ({
       ...item,
       id: prefixed(snapshot.importId, "production", item.id),
       trackerProductId: item.trackerProductId ? inventoryIds.get(item.trackerProductId) ?? null : null,
       savedProductId: item.savedProductId ? productIds.get(item.savedProductId) ?? null : null,
-      suppliesUsed: item.suppliesUsed.map((usage) => ({
-        ...usage,
-        materialId: materialIds.get(usage.materialId) ?? usage.materialId,
-      })),
+      suppliesUsed: item.suppliesUsed.flatMap((usage) => {
+        const materialId = materialIds.get(usage.materialId);
+        return materialId ? [{ ...usage, materialId }] : [];
+      }),
     })),
     sales: tracker.sales.map((item) => ({
       ...item,
@@ -168,18 +177,23 @@ export function buildGuestImport(
   };
 
   return {
-    products: [...remoteProducts, ...remappedProducts],
+    products: mergeById(remoteProducts, remappedProducts),
     tracker: {
-      inventory: [...remoteTracker.inventory, ...importedTracker.inventory],
-      materials: [...remoteTracker.materials, ...importedTracker.materials],
-      productionRecords: [...remoteTracker.productionRecords, ...importedTracker.productionRecords],
-      sales: [...remoteTracker.sales, ...importedTracker.sales],
-      expenses: [...remoteTracker.expenses, ...importedTracker.expenses],
-      events: [...remoteTracker.events, ...importedTracker.events],
-      goals: [...remoteTracker.goals, ...importedTracker.goals],
-      feedback: [...remoteTracker.feedback, ...importedTracker.feedback],
+      inventory: mergeById(remoteTracker.inventory, importedTracker.inventory),
+      materials: mergeById(remoteTracker.materials, importedTracker.materials),
+      productionRecords: mergeById(remoteTracker.productionRecords, importedTracker.productionRecords),
+      sales: mergeById(remoteTracker.sales, importedTracker.sales),
+      expenses: mergeById(remoteTracker.expenses, importedTracker.expenses),
+      events: mergeById(remoteTracker.events, importedTracker.events),
+      goals: mergeById(remoteTracker.goals, importedTracker.goals),
+      feedback: mergeById(remoteTracker.feedback, importedTracker.feedback),
     },
-    draft: hasRemoteDraft ? null : snapshot.appState,
+    draft: hasRemoteDraft || !snapshot.appState ? null : {
+      ...snapshot.appState,
+      activeSavedProductId: snapshot.appState.activeSavedProductId
+        ? productIds.get(snapshot.appState.activeSavedProductId) ?? null
+        : null,
+    },
     imported: true,
   };
 }

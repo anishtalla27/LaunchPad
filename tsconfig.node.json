@@ -8,7 +8,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["node", "@vercel/node"],
+    "types": ["node"],
     "skipLibCheck": true,
 
     /* Bundler mode */

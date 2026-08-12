@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { TrackerProvider } from "@/context/TrackerContext";
 import TrackerPage from "@/pages/TrackerPage";
 
-const STORAGE_KEY = "priceit_tracker_v1";
+const STORAGE_KEY = "launchpad_tracker_v1";
 
 function seedTracker(overrides: Record<string, unknown> = {}) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -46,7 +46,7 @@ describe("Track My Business AI assistant", () => {
     renderTracker();
     await sendMessage("I sold 2 Glow Bracelets for $7 each today");
 
-    await waitFor(() => expect(screen.getByText(/Recorded 2 Glow Bracelets sold/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Recorded 2 Glow Bracelet sold/i)).toBeInTheDocument());
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { sales: Array<{ quantity: number }>; inventory: Array<{ quantitySold: number }> };
       expect(saved.sales).toHaveLength(1);
@@ -81,6 +81,23 @@ describe("Track My Business AI assistant", () => {
       saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ id: string }> };
       expect(saved.expenses.map((item) => item.id)).toEqual(["exp-keep"]);
     });
+  });
+
+  it("pauses compound actions when one action needs delete confirmation", async () => {
+    seedTracker({
+      expenses: [{ id: "exp-delete", date: "2026-07-15", name: "Duplicate fee", amount: 10, category: "Booth Fee", note: "" }],
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(aiResponse({ tool_calls: [
+      { id: "call-1", function: { name: "delete_record", arguments: JSON.stringify({ recordType: "expense", recordId: "exp-delete" }) } },
+      { id: "call-2", function: { name: "add_expense", arguments: JSON.stringify({ name: "Posters", amount: 12, category: "Marketing", date: "2026-07-15" }) } },
+    ] }));
+
+    renderTracker();
+    await sendMessage("Delete the duplicate fee and add the $12 poster expense");
+
+    expect(await screen.findByText(/paused the other requested action until you confirm or cancel/i)).toBeInTheDocument();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ id: string }> };
+    expect(saved.expenses.map((item) => item.id)).toEqual(["exp-delete"]);
   });
 
   it("records a complete expense through the assistant", async () => {
@@ -119,6 +136,14 @@ describe("Track My Business AI assistant", () => {
       expect(saved.expenses[0].amount).toBe(18);
       expect(saved.goals[0].target).toBe(30);
     });
+    expect(screen.getByText(/succeeded: updated the posters expense/i)).toBeInTheDocument();
+    expect(screen.getByText(/succeeded: updated the goal/i)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    const historyButton = screen.getByRole("button", { name: /open ai change history/i });
+    expect(historyButton).toHaveAccessibleName(/1 active change/i);
+    await user.click(historyButton);
+    expect(screen.getByText(/updated the posters expense and 1 more change/i)).toBeInTheDocument();
   });
 
   it("does not duplicate an identical add action returned twice", async () => {
@@ -163,6 +188,21 @@ describe("Track My Business AI assistant", () => {
     });
   });
 
+  it("records the sale command advertised by the offline helper", async () => {
+    seedTracker({
+      inventory: [{ id: "inv-1", savedProductId: null, name: "Sunshine Friendship Bracelets", quantityMade: 10, quantitySold: 1, costPerItem: 2, sellingPrice: 6, lowStockAt: 2 }],
+    });
+    renderTracker();
+    await sendMessage("I sold 3 bracelets for $6 each today.");
+
+    expect(await screen.findByText(/Recorded 3 Sunshine Friendship Bracelets sold at \$6.00 each/i)).toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { sales: Array<{ quantity: number }>; inventory: Array<{ quantitySold: number }> };
+      expect(saved.sales).toHaveLength(1);
+      expect(saved.inventory[0].quantitySold).toBe(4);
+    });
+  });
+
   it("shows the planning notice and can undo the newest AI tracker change", async () => {
     seedTracker();
     renderTracker();
@@ -203,8 +243,8 @@ describe("Track My Business AI assistant", () => {
     expect(document.documentElement).toHaveAttribute("data-assistant-open", "true");
     expect(container.querySelector("main")).toHaveClass("assistant-clearance");
 
-    // The header close button and the floating toggle share this label while open.
-    await user.click(screen.getAllByRole("button", { name: /close tracker assistant/i })[0]);
+    await user.click(screen.getByRole("button", { name: /close tracker assistant/i }));
     expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
+    expect(screen.getByRole("button", { name: /open tracker assistant/i })).toHaveFocus();
   });
 });

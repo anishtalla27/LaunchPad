@@ -44,11 +44,13 @@ const CATEGORY_OPTIONS: Array<{ value: VariableCostCategory; label: string }> = 
 
 function VariableCostEditor({
   item,
+  serviceMode,
   onUpdate,
   onDone,
   onDelete,
 }: {
   item: VariableCostItem;
+  serviceMode: boolean;
   onUpdate: (updates: Partial<VariableCostItem>) => void;
   onDone: () => void;
   onDelete: () => void;
@@ -79,9 +81,9 @@ function VariableCostEditor({
     <StitchCard className="p-5 sm:p-7">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">Material details</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">{serviceMode ? "Service input details" : "Material details"}</p>
           <h2 className="mt-1 text-2xl font-extrabold text-navy">
-            {item.name.trim() ? "Edit material or input" : "Add material or input"}
+            {item.name.trim() ? "Edit cost input" : "Add cost input"}
           </h2>
         </div>
         <button type="button" onClick={onDelete} className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-danger transition hover:bg-danger-soft active:scale-[0.98]">
@@ -96,7 +98,7 @@ function VariableCostEditor({
             autoFocus
             className={stitchInputClass}
             value={item.name}
-            placeholder="e.g. Batteries, Fabric, Flour"
+            placeholder={serviceMode ? "e.g. Travel, booking fee, helper time" : "e.g. Batteries, Fabric, Flour"}
             onChange={(event) => onUpdate({ name: event.target.value })}
             onBlur={() => setTouched((current) => ({ ...current, name: true }))}
             aria-invalid={nameError}
@@ -116,7 +118,7 @@ function VariableCostEditor({
 
       <div className="grid gap-5 sm:grid-cols-3">
         <div>
-          <label className={stitchLabelClass}>Price per pack</label>
+          <label className={stitchLabelClass}>{serviceMode ? "Total input cost" : "Price per pack"}</label>
           <div className="relative">
             <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-bold text-muted">$</span>
             <input
@@ -138,7 +140,7 @@ function VariableCostEditor({
         </div>
 
         <div>
-          <label className={stitchLabelClass}>Units in pack</label>
+          <label className={stitchLabelClass}>{serviceMode ? "Sessions covered" : "Units in pack"}</label>
           <input
             className={stitchInputClass}
             type="number"
@@ -150,11 +152,11 @@ function VariableCostEditor({
             onBlur={() => setTouched((current) => ({ ...current, unitsPerPack: true }))}
             aria-invalid={packError}
           />
-          {packError && <p className="mt-2 text-xs font-bold text-danger">Enter how many units are in the pack.</p>}
+          {packError && <p className="mt-2 text-xs font-bold text-danger">{serviceMode ? "Enter how many sessions this cost covers." : "Enter how many units are in the pack."}</p>}
         </div>
 
         <div>
-          <label className={stitchLabelClass}>Used per product</label>
+          <label className={stitchLabelClass}>{serviceMode ? "Used per session" : "Used per product"}</label>
           <input
             className={`${stitchInputClass} border-sky bg-aqua-faint`}
             type="number"
@@ -166,7 +168,7 @@ function VariableCostEditor({
             onBlur={() => setTouched((current) => ({ ...current, unitsPerProduct: true }))}
             aria-invalid={usedError}
           />
-          {usedError && <p className="mt-2 text-xs font-bold text-danger">Enter how many units one product uses.</p>}
+          {usedError && <p className="mt-2 text-xs font-bold text-danger">{serviceMode ? "Enter how much one session uses." : "Enter how many units one product uses."}</p>}
         </div>
       </div>
 
@@ -176,7 +178,7 @@ function VariableCostEditor({
             <Calculator className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-muted">Estimated unit cost</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-muted">{serviceMode ? "Estimated session cost" : "Estimated unit cost"}</p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-coral-dark">${formatMoney(unitCost)}</p>
           </div>
         </div>
@@ -213,6 +215,7 @@ export default function VariableCostsPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [deleteCandidateId, setDeleteCandidateId] = useState<string | null>(null);
   const [assistantHighlight, setAssistantHighlight] = useState(false);
+  const serviceMode = /service/i.test(state.productInfo.category);
 
   const activeItem = state.variableCosts.find((item) => item.id === activeId) ?? null;
   const completeItems = state.variableCosts.filter(isVariableCostComplete);
@@ -231,8 +234,8 @@ export default function VariableCostsPage() {
       setAssistantHighlight(true);
       window.setTimeout(() => setAssistantHighlight(false), 1000);
     };
-    window.addEventListener("priceit-state-changed", handleStateChange);
-    return () => window.removeEventListener("priceit-state-changed", handleStateChange);
+    window.addEventListener("launchpad-state-changed", handleStateChange);
+    return () => window.removeEventListener("launchpad-state-changed", handleStateChange);
   }, []);
 
   const startNew = () => {
@@ -252,7 +255,7 @@ export default function VariableCostsPage() {
               <HelpTooltip term="Variable costs" />
             </h1>
             <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-              Record every material, ingredient, package, or paid input used to make exactly one product or service session.
+              {serviceMode ? "Record every fee, travel cost, helper cost, or paid input used to deliver one service session." : "Record every material, ingredient, package, or paid input used to make exactly one product."}
             </p>
           </div>
           <SaveStatus className="m-0 rounded-full border border-sky-soft bg-white px-4 py-2 text-left" />
@@ -260,11 +263,12 @@ export default function VariableCostsPage() {
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(19rem,0.85fr)]">
           <div className="min-w-0 space-y-6">
-            <div id="variable-cost-editor" className={assistantHighlight ? "priceit-agent-highlight rounded-3xl" : ""}>
+            <div id="variable-cost-editor" className={assistantHighlight ? "launchpad-agent-highlight rounded-3xl" : ""}>
               {activeItem ? (
                 <VariableCostEditor
                   key={activeItem.id}
                   item={activeItem}
+                  serviceMode={serviceMode}
                   onUpdate={(updates) => updateVariableCost(activeItem.id, updates)}
                   onDone={() => setActiveId(null)}
                   onDelete={() => setDeleteCandidateId(activeItem.id)}
@@ -272,9 +276,9 @@ export default function VariableCostsPage() {
               ) : (
                 <StitchCard className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
                   <div>
-                    <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">Add material or input</p>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-sky-deep">{serviceMode ? "Add a service input" : "Add material or input"}</p>
                     <h2 className="mt-1 text-2xl font-extrabold text-navy">Calculate one input at a time</h2>
-                    <p className="mt-1 text-sm leading-relaxed text-muted">LaunchPad will turn pack prices into a cost for one product.</p>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">{serviceMode ? "LaunchPad will turn each paid input into a cost for one service session." : "LaunchPad will turn pack prices into a cost for one product."}</p>
                   </div>
                   <button type="button" onClick={startNew} className={stitchPrimaryButtonClass}>
                     <Plus className="h-4 w-4" /> Add input
@@ -293,7 +297,7 @@ export default function VariableCostsPage() {
 
               {state.variableCosts.length === 0 ? (
                 <div className="rounded-2xl border-2 border-dashed border-sky-soft bg-aqua-faint px-5 py-8 text-center">
-                  <p className="font-bold text-ink">No per-product inputs added.</p>
+                  <p className="font-bold text-ink">{serviceMode ? "No per-session inputs added." : "No per-product inputs added."}</p>
                   <p className="mt-1 text-sm text-muted">Service businesses sometimes have no variable costs.</p>
                   <button type="button" onClick={() => navigate("/setup/pricing")} className="mt-4 text-sm font-extrabold text-coral-dark underline-offset-4 hover:underline">
                     I have no variable costs. Skip this step
@@ -312,7 +316,7 @@ export default function VariableCostsPage() {
                           <h3 className="break-words text-base font-extrabold text-ink">{item.name || "Incomplete input"}</h3>
                           <p className="mt-1 break-words text-xs font-semibold text-muted">
                             {item.pricePerPack !== "" && item.unitsPerPack !== "" ? `$${formatMoney(Number(item.pricePerPack))} ÷ ${item.unitsPerPack}` : item.category}
-                            {item.unitsPerProduct !== "" ? ` × ${item.unitsPerProduct} used` : ""}
+                            {item.unitsPerProduct !== "" ? ` × ${item.unitsPerProduct} ${serviceMode ? "per session" : "used"}` : ""}
                           </p>
                           {!complete && <p className="mt-1 text-xs font-bold text-danger">Finish this input before continuing.</p>}
                         </div>
@@ -341,9 +345,9 @@ export default function VariableCostsPage() {
 
           <aside className="min-w-0 space-y-5">
             <div className="rounded-3xl bg-gradient-to-br from-sky-deep to-navy p-6 text-white shadow-[0_14px_34px_rgba(47,48,69,0.16)]">
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/75">Total cost per product</p>
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-white/75">{serviceMode ? "Total cost per session" : "Total cost per product"}</p>
               <p className="mt-3 break-words text-4xl font-extrabold tabular-nums">${formatMoney(total)}</p>
-              <p className="mt-2 text-sm font-semibold text-white/75">Added to every product you plan to sell.</p>
+              <p className="mt-2 text-sm font-semibold text-white/75">{serviceMode ? "Applied to every service session you plan to deliver." : "Added to every product you plan to sell."}</p>
             </div>
 
             <StitchCard className="p-5 sm:p-6">
@@ -352,13 +356,13 @@ export default function VariableCostsPage() {
                 <h2 className="text-xl font-extrabold text-navy">How we calculate this</h2>
               </div>
               <div className="mt-5 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-2 text-center">
-                <div className="rounded-xl bg-coral-softer p-3"><CircleDollarSign className="mx-auto h-5 w-5 text-coral-dark" /><p className="mt-1 text-[10px] font-bold text-muted">Pack price</p></div>
+                <div className="rounded-xl bg-coral-softer p-3"><CircleDollarSign className="mx-auto h-5 w-5 text-coral-dark" /><p className="mt-1 text-[10px] font-bold text-muted">{serviceMode ? "Total input cost" : "Pack price"}</p></div>
                 <Divide className="h-4 w-4 text-muted" />
-                <div className="rounded-xl bg-aqua p-3"><Package className="mx-auto h-5 w-5 text-sky-deep" /><p className="mt-1 text-[10px] font-bold text-muted">Pack units</p></div>
+                <div className="rounded-xl bg-aqua p-3"><Package className="mx-auto h-5 w-5 text-sky-deep" /><p className="mt-1 text-[10px] font-bold text-muted">{serviceMode ? "Sessions covered" : "Pack units"}</p></div>
                 <span className="font-extrabold text-muted">×</span>
-                <div className="rounded-xl bg-coral-softer p-3"><ShoppingBag className="mx-auto h-5 w-5 text-coral-dark" /><p className="mt-1 text-[10px] font-bold text-muted">Amount used</p></div>
+                <div className="rounded-xl bg-coral-softer p-3"><ShoppingBag className="mx-auto h-5 w-5 text-coral-dark" /><p className="mt-1 text-[10px] font-bold text-muted">{serviceMode ? "Used per session" : "Amount used"}</p></div>
               </div>
-              <p className="mt-4 text-sm leading-relaxed text-muted">We find the price of one pack unit, then multiply it by the amount one product uses.</p>
+              <p className="mt-4 text-sm leading-relaxed text-muted">{serviceMode ? "We divide the total input cost by the sessions it covers, then multiply by the amount used for one session." : "We find the price of one pack unit, then multiply it by the amount one product uses."}</p>
             </StitchCard>
 
             {breakdown.length > 0 && (

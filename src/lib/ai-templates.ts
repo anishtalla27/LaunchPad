@@ -87,6 +87,33 @@ function nextSetupStage(answers: SetupAnswers, mode: SetupJourneyMode): keyof Se
 function buildIdeaSuggestions(answers: SetupAnswers): string[] {
   const interest = answers.interests ?? "your favorite things";
   const audience = answers.audience ?? "people you want to help";
+  const theme = interest.toLowerCase();
+  if (/pet|animal/.test(theme)) {
+    const physical = [
+      `A pet-care routine card kit that helps ${audience} remember daily care tasks`,
+      `A customizable pet profile and care notebook made for ${audience}`,
+      `A reusable pet-training challenge kit that helps ${audience} practice simple routines`,
+    ];
+    const service = [
+      `A parent-approved pet-care check-in service that helps ${audience} stay organized`,
+      `A personalized pet routine planning service that saves ${audience} time`,
+      `A friendly pet-training practice club that helps ${audience} learn together`,
+    ];
+    return answers.productType === "physical" ? physical : answers.productType === "service" ? service : [physical[0], physical[1], service[0], service[1]];
+  }
+  if (/art|craft/.test(theme)) {
+    const physical = [
+      `A customizable friendship-bracelet kit made for ${audience}`,
+      `A reusable art challenge card pack that helps ${audience} create together`,
+      `A personalized sketchbook and sticker set for ${audience}`,
+    ];
+    const service = [
+      `A small art lesson service that helps ${audience} learn a new project`,
+      `A personalized craft-planning service that saves ${audience} time`,
+      `A friendly art club that helps ${audience} create together`,
+    ];
+    return answers.productType === "physical" ? physical : answers.productType === "service" ? service : [physical[0], physical[1], service[0], service[1]];
+  }
   const physicalIdeas = [
     `A ${interest} starter kit that makes it easier for ${audience} to get started`,
     `A customizable ${interest} organizer or activity pack made for ${audience}`,
@@ -352,7 +379,7 @@ export function businessRatingTemplate(input: BusinessTemplateInput) {
   const healthyMargin = input.marginPct >= 25;
   const rating = !profitable ? 2 : healthyMargin ? 4.5 : input.marginPct >= 10 ? 3.5 : 3;
   const verdict = profitable
-    ? `${input.productName} can earn about $${input.profitPerUnit.toFixed(2)} per sale. ${healthyMargin ? "That gives you a strong cushion for surprises—great planning!" : "You have a working plan, and testing a slightly higher price or lower costs could make it even stronger."}`
+    ? `${input.productName} can earn about $${input.profitPerUnit.toFixed(2)} per sale. ${healthyMargin ? "That gives you a strong cushion for surprises - great planning!" : "You have a working plan, and testing a slightly higher price or lower costs could make it even stronger."}`
     : `${input.productName} currently costs more to make than its selling price. Try raising the price or lowering costs so every sale helps your business grow.`;
   return { rating, verdict };
 }
@@ -374,6 +401,34 @@ export function customerReviewsTemplate(input: BusinessTemplateInput): TemplateR
   });
 }
 
+/** A grounded offline answer for the results mentor. It is deliberately limited
+ * to facts LaunchPad has calculated instead of pretending to be a live model. */
+export function mentorResponseTemplate(input: BusinessTemplateInput, question: string) {
+  if (input.costsRecorded === false) {
+    return "First, record every material, fee, and other cost. Profit and margin cannot be confirmed until LaunchPad has the real costs.";
+  }
+
+  const questionText = question.toLowerCase();
+  const price = `$${input.sellingPrice.toFixed(2)}`;
+  const cost = `$${input.costPerUnit.toFixed(2)}`;
+  const profit = `$${input.profitPerUnit.toFixed(2)}`;
+  const margin = `${input.marginPct.toFixed(1)}%`;
+
+  if (/\b(lower|reduce|decrease|change|raise|increase)\b.*\bprice\b|\bprice\b.*\b(lower|reduce|decrease|change|raise|increase)\b/.test(questionText)) {
+    return `Your price is ${price} and the full cost is ${cost}, so each sale currently leaves ${profit} (${margin}). Do not lower the price until you ask a few ${input.targetCustomer || "possible customers"} whether ${price} feels fair, because a lower price would shrink that cushion.`;
+  }
+  if (/\b(profit|margin|earn|money)\b/.test(questionText)) {
+    return `At ${price}, ${input.productName} has a full cost of ${cost} and keeps about ${profit} per sale. That is a ${margin} margin; track a few real sales and costs to check whether the plan matches real life.`;
+  }
+  if (/\b(customer|sell|sales|market|marketing)\b/.test(questionText)) {
+    return `Start by showing ${input.productName} to 3 ${input.targetCustomer || "possible customers"} and ask what they like, what they would change, and whether ${price} feels fair. Write down their answers before changing the price or product.`;
+  }
+  if (/\b(test|next step|start|first)\b/.test(questionText)) {
+    return `Make a small first batch of ${input.productName}, then record the real cost and customer reaction for each sale. Compare those notes with the planned ${profit} profit per item before making a bigger batch.`;
+  }
+  return `For ${input.productName}, start with the facts already in your plan: ${price} price, ${cost} full cost, and ${profit} left per sale. Ask 3 ${input.targetCustomer || "possible customers"} one specific question before changing anything.`;
+}
+
 export type AssistantTemplateTool =
   | { tool: "update_selling_price"; args: { price: number } }
   | { tool: "update_monthly_sales"; args: { units: number } }
@@ -382,35 +437,63 @@ export type AssistantTemplateTool =
 
 export type AssistantTemplateAction =
   | AssistantTemplateTool
-  // A single message can ask for a price change and a sales change at once. The
-  // shortcut used to return only the first match and silently drop the rest.
-  | { tools: AssistantTemplateTool[] }
   | { response: string };
 
 export type TrackerTemplateAction =
   | { tool: "add_expense"; args: { name: string; amount: number; category: "Materials" | "Packaging" | "Booth Fee" | "Marketing" | "Tools" | "Other"; date: string; note: string } }
+  | { tool: "record_sale"; args: { productId?: string; productName: string; quantity: number; pricePerUnit: number; date: string; note: string } }
+  | { tool: "add_goal"; args: { name: string; type: "units"; target: number; deadline?: string } }
   | { response: string };
 
-// The expense shortcut can only perform one write. When the same message also asks
-// for a goal, a sale, or a restock, running the shortcut would quietly complete half
-// the request, so those messages go to the model instead, which can call several
-// tools in one turn.
-const TRACKER_SECOND_INTENT = /\b(goals?|sales?|sold|selling|restock|inventory|made|event|feedback)\b/i;
+export interface TrackerTemplateContext {
+  inventory?: Array<{ id: string; name: string }>;
+}
 
-export function trackerAssistantTemplate(input: string, today: string): TrackerTemplateAction {
-  const offlineResponse = { response: "I could not reach the live helper. Try again when you are online, or add this in the tracker form." };
-  if (!/\b(?:add|record|spent|paid)\b/i.test(input) || !/\b(?:expense|spent|paid)\b/i.test(input)) {
+const ACTION_AFTER_CONNECTOR = /\b(?:and|then|also|plus)\b[^.!?]{0,100}\b(?:add|record|set|update|change|delete|remove|sell|sold|make|made|produce|buy|bought|purchase|restock|create|schedule|log)\b/i;
+const DISTINCT_TRACKER_INTENT = /\b(?:goals?|sold|sale\s+of|restock|inventory|made|produce|events?|feedback|delete|remove|update)\b/i;
+const PRICE_AND_SALES_REQUEST = /(?:\b(?:price|selling price)\b.*\b(?:monthly sales|units per month)\b|\b(?:monthly sales|units per month)\b.*\b(?:price|selling price)\b)/i;
+
+export function isCompoundActionRequest(input: string): boolean {
+  return ACTION_AFTER_CONNECTOR.test(input) || PRICE_AND_SALES_REQUEST.test(input);
+}
+
+export function trackerAssistantTemplate(input: string, today: string, context: TrackerTemplateContext = {}): TrackerTemplateAction {
+  const offlineResponse = { response: "I couldn't complete that request with the built-in helper. Try one tracker change at a time, or use the tracker form." };
+  if (isCompoundActionRequest(input)) {
     return offlineResponse;
   }
-  if (TRACKER_SECOND_INTENT.test(input)) {
-    return offlineResponse;
+
+  const explicitDate = input.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1] ?? null;
+  const date = /\btoday\b/i.test(input) ? today : explicitDate;
+  const sale = input.match(/\b(?:i\s+)?(?:sold|sell|record(?:ed)?\s+(?:a\s+)?sale(?:\s+of)?)\s+(\d+)\s+(.+?)\s+(?:for|at)\s+\$([0-9]+(?:\.[0-9]{1,2})?)(?:\s+(?:each|per\s+(?:item|one)))?(?:\s+(?:today|on\s+20\d{2}-\d{2}-\d{2}))?[.!?]*$/i);
+  if (sale) {
+    if (!date) return { response: "I need today or a YYYY-MM-DD date before I can record that sale." };
+    const requestedName = sale[2].trim().replace(/^(?:a|an|the)\s+/i, "");
+    const normalized = requestedName.toLowerCase();
+    const matches = (context.inventory ?? []).filter((item) => {
+      const name = item.name.toLowerCase();
+      return name === normalized || name.includes(normalized) || normalized.includes(name);
+    });
+    if (matches.length > 1) return { response: `I found more than one product matching “${requestedName}.” Please use the full product name.` };
+    const product = matches[0];
+    return {
+      tool: "record_sale",
+      args: { ...(product ? { productId: product.id } : {}), productName: product?.name ?? requestedName, quantity: Number(sale[1]), pricePerUnit: Number(sale[3]), date, note: "" },
+    };
   }
+
+  const goal = input.match(/\b(?:add|create|set)\s+(?:a\s+)?goal\s+(?:to\s+)?sell\s+(\d+)\s+(.+?)(?:\s+by\s+(20\d{2}-\d{2}-\d{2}))?[.!?]*$/i);
+  if (goal) {
+    const product = goal[2].trim();
+    return { tool: "add_goal", args: { name: `Sell ${goal[1]} ${product}`, type: "units", target: Number(goal[1]), ...(goal[3] ? { deadline: goal[3] } : {}) } };
+  }
+
+  if (DISTINCT_TRACKER_INTENT.test(input)) return offlineResponse;
+  if (!/\b(?:add|record|spent|paid)\b/i.test(input) || !/\b(?:expense|spent|paid)\b/i.test(input)) return offlineResponse;
 
   const amountMatch = input.match(/\$\s*([0-9]+(?:\.[0-9]{1,2})?)/);
   const category = (["Materials", "Packaging", "Booth Fee", "Marketing", "Tools", "Other"] as const)
     .find((candidate) => new RegExp(`\\b${candidate.replace(" ", "\\s+")}\\b`, "i").test(input)) ?? null;
-  const explicitDate = input.match(/\b(20\d{2}-\d{2}-\d{2})\b/)?.[1] ?? null;
-  const date = /\btoday\b/i.test(input) ? today : explicitDate;
   const named = input.match(/\bexpense\s+(?:named|called)\s+(.+?)(?=\s+today\b|\s+on\s+20\d{2}-\d{2}-\d{2}\b|$)/i)?.[1]?.trim();
   const spentOn = input.match(/\b(?:spent|paid)\s+\$\s*[0-9]+(?:\.[0-9]{1,2})?\s+(?:on|for)\s+(.+?)(?=\s+(?:for|in)\s+(?:Materials|Packaging|Booth Fee|Marketing|Tools|Other)\b|\s+today\b|\s+on\s+20\d{2}-\d{2}-\d{2}\b|$)/i)?.[1]?.trim();
   const name = named ?? spentOn ?? null;
@@ -423,20 +506,20 @@ export function trackerAssistantTemplate(input: string, today: string): TrackerT
   return { tool: "add_expense", args: { name, amount: Number(amountMatch[1]), category, date, note: "" } };
 }
 
-export function setupAssistantTemplate(input: string): AssistantTemplateAction {
-  const monthlySalesMatch = input.match(/(?:sell|sales|units)(?:\s+(?:to|is|at|of))?\s+([0-9]+)\s+(?:products?|items?|units?)?\s*(?:per|a)\s+month/i)
-    ?? input.match(/(?:monthly sales|units per month)(?:\s+(?:to|is|at|of))?\s+([0-9]+)/i);
-  const priceMatch = input.match(/(?:price|selling price)(?:\s+(?:to|is|at))?\s*\$?([0-9]+(?:\.[0-9]{1,2})?)/i);
+export function setupAssistantTemplate(input: string, priorHistory: TemplateChatMessage[] = []): AssistantTemplateAction {
+  const priorFixedCostRequest = [...priorHistory].reverse().find((message) => message.role === "user" && /\bfixed cost\b/i.test(message.content))?.content;
+  const effectiveInput = !/\bfixed cost\b/i.test(input) && priorFixedCostRequest && /^(?:Equipment|Facility Rental|Instructor Fee|Rent|Supplies|Packaging|Other)$/i.test(input.trim())
+    ? `${priorFixedCostRequest} in ${input.trim()}`
+    : input;
+  const monthlySalesMatch = effectiveInput.match(/(?:sell|sales|units)(?:\s+(?:to|is|at|of))?\s+([0-9]+)\s+(?:products?|items?|units?)?\s*(?:per|a)\s+month/i)
+    ?? effectiveInput.match(/(?:monthly sales|units per month)(?:\s+(?:to|is|at|of))?\s+([0-9]+)/i);
+  const priceMatch = effectiveInput.match(/(?:price|selling price)(?:\s+(?:to|is|at))?\s*\$?([0-9]+(?:\.[0-9]{1,2})?)/i);
 
-  // "Set the price to $3.50 and my monthly sales to 120" asks for both. Run both
-  // rather than applying whichever pattern happened to match first.
+  // Deterministic shortcuts are intentionally limited to one action. Compound
+  // requests must go through the assistant's multi-tool execution path so every
+  // requested mutation is validated, executed, and reported separately.
   if (monthlySalesMatch && priceMatch) {
-    return {
-      tools: [
-        { tool: "update_selling_price", args: { price: Number(priceMatch[1]) } },
-        { tool: "update_monthly_sales", args: { units: Number(monthlySalesMatch[1]) } },
-      ],
-    };
+    return { response: "I found more than one change in that request. Please send each tracker change separately so I can update them safely." };
   }
 
   if (monthlySalesMatch) {
@@ -447,19 +530,20 @@ export function setupAssistantTemplate(input: string): AssistantTemplateAction {
     return { tool: "update_selling_price", args: { price: Number(priceMatch[1]) } };
   }
 
-  if (/\bfixed cost\b/i.test(input)) {
-    const amountMatch = input.match(/\$\s*([0-9]+(?:\.[0-9]{1,2})?)/);
-    const type: "one-time" | "monthly" | null = /\bone[- ]time\b/i.test(input)
+  if (/\bfixed cost\b/i.test(effectiveInput)) {
+    const amountMatch = effectiveInput.match(/\$\s*([0-9]+(?:\.[0-9]{1,2})?)/);
+    const type: "one-time" | "monthly" | null = /\bone[- ]time\b/i.test(effectiveInput)
       ? "one-time"
-      : /\bmonthly\b/i.test(input) ? "monthly" : null;
+      : /\bmonthly\b/i.test(effectiveInput) ? "monthly" : null;
     const category = (["Equipment", "Facility Rental", "Instructor Fee", "Rent", "Supplies", "Packaging", "Other"] as const)
-      .find((candidate) => new RegExp(`\\b${candidate.replace(" ", "\\s+")}\\b`, "i").test(input)) ?? null;
-    const nameMatch = input.match(/(?:add|record)\s+(.+?)(?:\s+as\s+(?:a\s+)?(?:monthly|one[- ]time)|\s+(?:monthly|one[- ]time)\s+fixed cost|\s+as\s+(?:a\s+)?fixed cost|\s+fixed cost)/i);
-    const monthsMatch = input.match(/(?:over|for)\s+([0-9]+)\s+months?/i);
-    const name = nameMatch?.[1]?.trim();
+      .find((candidate) => new RegExp(`\\b${candidate.replace(" ", "\\s+")}\\b`, "i").test(effectiveInput)) ?? null;
+    const nameMatch = effectiveInput.match(/(?:add|record)\s+(.+?)(?:\s+as\s+(?:a\s+)?(?:monthly|one[- ]time)|\s+(?:monthly|one[- ]time)\s+fixed cost|\s+as\s+(?:a\s+)?fixed cost|\s+fixed cost)/i);
+    const monthsMatch = effectiveInput.match(/(?:over|for)\s+([0-9]+)\s+months?/i);
+    const name = nameMatch?.[1]?.replace(/^(?:a|an|the)\s+/i, "").replace(/\$\s*[0-9]+(?:\.[0-9]{1,2})?/g, "").replace(/\b(?:monthly|one[- ]time)\b/gi, "").replace(/\s+/g, " ").trim();
     if (!name || !amountMatch || !type || !category || (type === "one-time" && !monthsMatch)) {
       const needed = [!name && "the cost name", !amountMatch && "the amount", !type && "monthly or one-time", !category && "the category", type === "one-time" && !monthsMatch && "months of use"].filter(Boolean);
-      return { response: `I need ${needed.join(", ")} before I can add that fixed cost.` };
+      const categoryHint = !category ? " Choose Equipment, Facility Rental, Instructor Fee, Rent, Supplies, Packaging, or Other." : "";
+      return { response: `I need ${needed.join(", ")} before I can add that fixed cost.${categoryHint}` };
     }
     return {
       tool: "add_fixed_cost",

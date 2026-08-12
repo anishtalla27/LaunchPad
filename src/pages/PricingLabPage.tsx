@@ -35,6 +35,8 @@ import {
   formatMoney,
   roundMoney,
 } from "@/lib/pricing-math";
+import { normalizeMoney, signedMoneyText } from "@/lib/format";
+import { ADD_COSTS_LABEL, breakEvenLabel, hasRecordedCosts, pricingFeedbackGrade } from "@/lib/results-presentation";
 
 const LAB_PRICE_STEP = 0.01;
 const EXPECTED_SALES_STEP = 1;
@@ -87,7 +89,7 @@ function LabSlider({
   return (
     <input
       type="range"
-      className="priceit-range w-full"
+      className="launchpad-range w-full"
       value={clamp(value, min, Math.max(max, min + step))}
       min={min}
       max={Math.max(max, min + step)}
@@ -99,9 +101,10 @@ function LabSlider({
 }
 
 function Delta({ value, format = "money" }: { value: number; format?: "money" | "percent" | "units" }) {
-  const positive = value > 0;
-  const negative = value < 0;
-  const absoluteValue = Math.abs(value);
+  const normalized = format === "money" ? normalizeMoney(value) : value;
+  const positive = normalized > 0;
+  const negative = normalized < 0;
+  const absoluteValue = Math.abs(normalized);
   const displayValue = format === "money"
     ? `$${formatMoney(absoluteValue)}`
     : format === "percent"
@@ -120,12 +123,12 @@ export default function PricingLabPage() {
   const navigate = useNavigate();
   const { state, updatePricing } = useAppState();
   const currentMetrics = calculatePricingMetrics(state);
+  const costsRecorded = hasRecordedCosts(state.fixedCosts, state.variableCosts);
   const suggestedSales = 20;
   const suggestedPrice = roundMoney(
-    Math.max(
-      5,
-      currentMetrics.variableCostPerUnit + currentMetrics.monthlyFixedCost / suggestedSales + 2
-    )
+    costsRecorded
+      ? Math.max(5, currentMetrics.variableCostPerUnit + currentMetrics.monthlyFixedCost / suggestedSales + 2)
+      : 5
   );
   const initialDraft = useMemo(() => readPricingLabDraft(), []);
   const [labPrice, setLabPrice] = useState(
@@ -145,16 +148,16 @@ export default function PricingLabPage() {
   }, [expectedSales, labPrice]);
 
   const priceMax = useMemo(
-    () => niceMax(Math.max(50, currentMetrics.fullCostPerUnit * 5, currentMetrics.sellingPrice * 2), LAB_PRICE_STEP),
-    [currentMetrics.fullCostPerUnit, currentMetrics.sellingPrice]
+    () => niceMax(Math.max(50, costsRecorded ? currentMetrics.fullCostPerUnit * 5 : 0, currentMetrics.sellingPrice * 2), LAB_PRICE_STEP),
+    [costsRecorded, currentMetrics.fullCostPerUnit, currentMetrics.sellingPrice]
   );
   const priceSliderMax = Math.max(priceMax, labPrice);
   const salesMax = useMemo(
-    () => niceMax(Math.max(200, currentMetrics.unitsPerMonth * 3, (currentMetrics.breakEvenUnits ?? 0) * 3), EXPECTED_SALES_STEP),
-    [currentMetrics.breakEvenUnits, currentMetrics.unitsPerMonth]
+    () => niceMax(Math.max(200, currentMetrics.unitsPerMonth * 3, costsRecorded ? (currentMetrics.breakEvenUnits ?? 0) * 3 : 0), EXPECTED_SALES_STEP),
+    [costsRecorded, currentMetrics.breakEvenUnits, currentMetrics.unitsPerMonth]
   );
   const salesSliderMax = Math.max(salesMax, expectedSales);
-  const canUseTestPrice = labPrice > 0 && (labMetrics.fullCostPerUnit <= 0 || labPrice >= labMetrics.fullCostPerUnit);
+  const canUseTestPrice = labPrice > 0 && (!costsRecorded || labMetrics.fullCostPerUnit <= 0 || labPrice >= labMetrics.fullCostPerUnit);
   const testDiffers =
     roundMoney(labPrice) !== roundMoney(currentMetrics.sellingPrice) ||
     Math.round(expectedSales) !== Math.round(currentMetrics.unitsPerMonth);
@@ -162,6 +165,12 @@ export default function PricingLabPage() {
     currentMetrics.sellingPrice > 0 && currentMetrics.unitsPerMonth > 0;
 
   const guidance = useMemo(() => {
+    if (!costsRecorded) {
+      return {
+        title: "Add costs before judging this test",
+        text: "You can compare prices and revenue now, but profit and margin need your real costs first.",
+      };
+    }
     if (labPrice <= currentMetrics.variableCostPerUnit) {
       return {
         title: "This test does not cover one product",
@@ -170,27 +179,27 @@ export default function PricingLabPage() {
     }
     if (labMetrics.monthlyProfit <= 0) {
       return {
-        title: "The experiment is not profitable yet",
+        title: pricingFeedbackGrade(labMetrics.marginPct),
         text: "Raise the test price, lower costs, or increase expected sales until monthly profit is above zero.",
       };
     }
     if (labMetrics.marginPct >= 30) {
       return {
-        title: "Strong price for growth",
+        title: pricingFeedbackGrade(labMetrics.marginPct),
         text: "This test has a healthy cushion. Confirm that customers understand the product's value before applying it.",
       };
     }
     if (labMetrics.marginPct >= 15) {
       return {
-        title: "A workable test price",
+        title: pricingFeedbackGrade(labMetrics.marginPct),
         text: "The experiment balances profit and a price you can test with a small group of customers.",
       };
     }
     return {
-      title: "Profit is still thin",
+      title: pricingFeedbackGrade(labMetrics.marginPct),
       text: "Try a small price increase or review the most expensive input before applying this test.",
     };
-  }, [currentMetrics.variableCostPerUnit, labMetrics.marginPct, labMetrics.monthlyProfit, labPrice]);
+  }, [costsRecorded, currentMetrics.variableCostPerUnit, labMetrics.marginPct, labMetrics.monthlyProfit, labPrice]);
 
   const warning = labPrice <= 0
     ? "Set a test price above $0.00."
@@ -199,8 +208,8 @@ export default function PricingLabPage() {
       : null;
 
   const resetTest = () => {
-    setExpectedSales(suggestedSales);
-    setLabPrice(suggestedPrice);
+    setExpectedSales(currentMetrics.unitsPerMonth > 0 ? currentMetrics.unitsPerMonth : suggestedSales);
+    setLabPrice(currentMetrics.sellingPrice > 0 ? currentMetrics.sellingPrice : suggestedPrice);
   };
 
   return (
@@ -257,19 +266,19 @@ export default function PricingLabPage() {
               <div className="mt-8 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl bg-aqua-faint p-4 text-center">
                   <p className="text-xs font-bold text-muted">Profit per unit</p>
-                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">${formatMoney(currentMetrics.profitPerUnit)}</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{costsRecorded ? signedMoneyText(currentMetrics.profitPerUnit) : ADD_COSTS_LABEL}</p>
                 </div>
                 <div className="rounded-2xl bg-aqua-faint p-4 text-center">
                   <p className="text-xs font-bold text-muted">Break-even</p>
-                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{currentMetrics.breakEvenUnits === null ? "Not yet" : `${currentMetrics.breakEvenUnits} ${currentMetrics.breakEvenUnits === 1 ? "unit" : "units"}`}</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{costsRecorded ? breakEvenLabel(currentMetrics) : ADD_COSTS_LABEL}</p>
                 </div>
                 <div className="rounded-2xl bg-aqua-faint p-4 text-center">
                   <p className="text-xs font-bold text-muted">Monthly profit</p>
-                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">${formatMoney(currentMetrics.monthlyProfit)}</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{costsRecorded ? signedMoneyText(currentMetrics.monthlyProfit) : ADD_COSTS_LABEL}</p>
                 </div>
                 <div className="rounded-2xl bg-aqua-faint p-4 text-center">
                   <p className="text-xs font-bold text-muted">Margin</p>
-                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{currentMetrics.marginPct.toFixed(1)}%</p>
+                  <p className="mt-2 text-2xl font-extrabold tabular-nums text-navy">{costsRecorded ? `${currentMetrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL}</p>
                 </div>
               </div>
             </StitchCard>
@@ -329,15 +338,15 @@ export default function PricingLabPage() {
 
           <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Experimental pricing results">
             {[
-              ["Monthly revenue", `$${formatMoney(labMetrics.monthlyRevenue)}`, labMetrics.monthlyRevenue - currentMetrics.monthlyRevenue, "$"],
-              ["Monthly profit", `${labMetrics.monthlyProfit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(labMetrics.monthlyProfit))}`, labMetrics.monthlyProfit - currentMetrics.monthlyProfit, "$"],
-              ["Profit per sale", `${labMetrics.profitPerUnit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(labMetrics.profitPerUnit))}`, labMetrics.profitPerUnit - currentMetrics.profitPerUnit, "$"],
-              ["Profit margin", `${labMetrics.marginPct.toFixed(1)}%`, labMetrics.marginPct - currentMetrics.marginPct, "%"],
-            ].map(([label, value, delta, suffix]) => (
+              ["Monthly revenue", `$${formatMoney(labMetrics.monthlyRevenue)}`, labMetrics.monthlyRevenue - currentMetrics.monthlyRevenue, "$", true],
+              ["Monthly profit", costsRecorded ? signedMoneyText(labMetrics.monthlyProfit) : ADD_COSTS_LABEL, labMetrics.monthlyProfit - currentMetrics.monthlyProfit, "$", costsRecorded],
+              ["Profit per sale", costsRecorded ? signedMoneyText(labMetrics.profitPerUnit) : ADD_COSTS_LABEL, labMetrics.profitPerUnit - currentMetrics.profitPerUnit, "$", costsRecorded],
+              ["Profit margin", costsRecorded ? `${labMetrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL, labMetrics.marginPct - currentMetrics.marginPct, "%", costsRecorded],
+            ].map(([label, value, delta, suffix, showDelta]) => (
               <div key={String(label)} className="rounded-2xl border border-[#E7D6D0] bg-white p-5">
                 <p className="text-xs font-bold text-muted">{String(label)}</p>
                 <p className="mt-2 break-words text-2xl font-extrabold tabular-nums text-navy">{String(value)}</p>
-                <div className="mt-3"><Delta value={Number(delta)} format={suffix === "%" ? "percent" : "money"} /></div>
+                {showDelta && <div className="mt-3"><Delta value={Number(delta)} format={suffix === "%" ? "percent" : "money"} /></div>}
               </div>
             ))}
           </section>
@@ -358,8 +367,8 @@ export default function PricingLabPage() {
               </div>
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Full cost per sale</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">${formatMoney(labMetrics.fullCostPerUnit)}</p></div>
-              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Break-even</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{labMetrics.breakEvenUnits === null ? "Not yet" : `${labMetrics.breakEvenUnits} ${labMetrics.breakEvenUnits === 1 ? "unit" : "units"}`}</p></div>
+              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Full cost per sale</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{costsRecorded ? `$${formatMoney(labMetrics.fullCostPerUnit)}` : ADD_COSTS_LABEL}</p></div>
+              <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Break-even</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{costsRecorded ? breakEvenLabel(labMetrics) : ADD_COSTS_LABEL}</p></div>
               <div className="rounded-2xl bg-aqua-faint p-4"><p className="text-xs font-bold text-muted">Expected sales</p><p className="mt-1 text-xl font-extrabold tabular-nums text-navy">{expectedSales.toLocaleString()}</p></div>
             </div>
           </StitchCard>
@@ -373,7 +382,13 @@ export default function PricingLabPage() {
                   <p className="mt-1 max-w-2xl text-sm font-semibold leading-relaxed text-muted">Compare cost-plus, market-based, and value-based pricing using your real costs.</p>
                 </div>
               </div>
-              <button type="button" onClick={() => navigate("/setup/pricing-lab/strategies")} className={stitchPrimaryButtonClass}>
+              <button
+                type="button"
+                onClick={() => costsRecorded && navigate("/setup/pricing-lab/strategies")}
+                disabled={!costsRecorded}
+                title={!costsRecorded ? "Add or finish every cost before choosing a pricing method" : undefined}
+                className={stitchPrimaryButtonClass}
+              >
                 Choose method <ArrowRight className="h-4 w-4" />
               </button>
             </div>

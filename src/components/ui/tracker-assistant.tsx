@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, MessageCircle, Send, X } from "lucide-react";
 import { AssistantSafety, type AssistantActivityItem } from "@/components/ui/assistant-safety";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
+import { quantityWithItemName } from "@/lib/tracker-copy";
 import {
   useTracker,
   type ExpenseCategory,
@@ -12,6 +13,7 @@ import {
 import { localToday } from "@/lib/date-utils";
 import { askOpenRouter } from "@/lib/openrouter-ai";
 import { trackerAssistantTemplate } from "@/lib/ai-templates";
+import { AI_PROVIDER } from "@/lib/ai-provider";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type ApiMessage = {
@@ -388,6 +390,8 @@ export function TrackerAssistant() {
   const turnBeforeRef = useRef<TrackerData | null>(null);
   const pendingActivityRef = useRef<PendingActivity | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     dataRef.current = tracker.data;
@@ -425,6 +429,10 @@ export function TrackerAssistant() {
 
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { if (open) bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, open, working]);
+  useEffect(() => {
+    if (wasOpenRef.current && !open) toggleButtonRef.current?.focus();
+    wasOpenRef.current = open;
+  }, [open]);
 
   const execute = (name: string, args: Record<string, unknown> | null): ToolResult => {
     if (!args) return { ok: false, error: "The tool arguments were invalid." };
@@ -457,7 +465,7 @@ export function TrackerAssistant() {
       const productId = textArg(args.usedForProductId);
       const product = productId ? dataRef.current.inventory.find((item) => item.id === productId) : undefined;
       tracker.buySupplies({ date, materialId: existing?.id ?? null, name: existing?.name ?? itemName, quantityAdded: quantity, unitType: existing?.unitType ?? unitType, cost, supplier: textArg(args.supplier) ?? "", usedForProductId: product?.id ?? null, usedForProductName: product?.name ?? "" });
-      return { ok: true, message: `Added ${quantity} ${existing?.unitType ?? unitType} of ${existing?.name ?? itemName} and recorded the $${cost.toFixed(2)} expense.` };
+      return { ok: true, message: `Added ${quantityWithItemName(quantity, existing?.unitType ?? unitType, existing?.name ?? itemName)} and recorded the $${cost.toFixed(2)} expense.` };
     }
 
     if (name === "make_product") {
@@ -474,7 +482,7 @@ export function TrackerAssistant() {
         const used = positive(usage.quantity);
         const material = materialId ? dataRef.current.materials.find((item) => item.id === materialId) : undefined;
         if (!material || !used) return { ok: false, error: "Each material used needs a valid material ID and positive quantity." };
-        if (used > material.quantityAvailable) return { ok: false, error: `Only ${material.quantityAvailable} ${material.unitType} of ${material.name} are available.` };
+        if (used > material.quantityAvailable) return { ok: false, error: `Only ${quantityWithItemName(material.quantityAvailable, material.unitType, material.name)} are available.` };
         suppliesUsed.push({ materialId: material.id, quantityUsed: used });
       }
       tracker.makeProduct({ inventoryItemId: product?.id ?? null, savedProductId: product?.savedProductId ?? null, productName: product?.name ?? productName, quantityMade: quantity, costPerItem: product?.costPerItem ?? "", sellingPrice: product?.sellingPrice ?? "", suppliesUsed });
@@ -643,6 +651,7 @@ export function TrackerAssistant() {
   };
 
   const run = async (userInput: string, history: ChatMessage[]) => {
+    const turnResults: string[] = [];
     let working: ApiMessage[] = [
       { role: "system", content: SYSTEM_PROMPT },
       ...history.slice(-8).map((item) => ({ role: item.role, content: item.content })),
@@ -653,13 +662,20 @@ export function TrackerAssistant() {
     for (let step = 0; step < MAX_AGENT_STEPS; step += 1) {
       const response = await askOpenRouter({ messages: working, tools: TOOLS, toolChoice: "auto", maxTokens: 500, temperature: 0, seed: ASSISTANT_SEED });
       const calls = (response.tool_calls ?? []) as ToolCall[];
-      if (calls.length === 0) return response.content?.trim() || "Tell me what you want to track, and I’ll help.";
+      if (calls.length === 0) {
+        if (turnResults.length > 0) return turnResults.join(" ");
+        return response.content?.trim() || "Tell me what you want to track, and I’ll help.";
+      }
       const clarification = calls.find((call) => call.function?.name === "ask_clarification");
       if (clarification) return textArg(argsOf(clarification.function?.arguments)?.question) ?? "What detail should I use?";
       const deleteCall = calls.find((call) => call.function?.name === "delete_record");
       if (deleteCall) {
         const outcome = executeSafely("delete_record", argsOf(deleteCall.function?.arguments));
-        return outcome.ok ? outcome.message : `I could not prepare that deletion safely: ${outcome.error}`;
+        if (!outcome.ok) return `I could not prepare that deletion safely: ${outcome.error}`;
+        const skippedCount = calls.filter((call) => call !== deleteCall).length;
+        return skippedCount > 0
+          ? `${outcome.message} I paused ${skippedCount === 1 ? "the other requested action" : `${skippedCount} other requested actions`} until you confirm or cancel this deletion.`
+          : outcome.message;
       }
 
       const results: ApiMessage[] = [];
@@ -667,11 +683,14 @@ export function TrackerAssistant() {
         const toolName = call.function?.name ?? "unknown";
         const parsedArgs = argsOf(call.function?.arguments);
         const outcome = executeSafely(toolName, parsedArgs);
+        turnResults.push(outcome.ok ? `Succeeded: ${outcome.message}` : `Failed: ${outcome.error}`);
         results.push({ role: "tool", tool_call_id: call.id ?? `tool-${step}`, name: toolName, content: JSON.stringify(outcome.ok ? { result: outcome.message } : { isError: true, error: outcome.error }) });
       }
       working = [...working, { role: "assistant", content: response.content ?? "", tool_calls: calls }, ...results, { role: "system", content: stateNote(dataRef.current) }];
     }
-    return "I couldn’t finish that safely. Please try one change at a time.";
+    return turnResults.length > 0
+      ? turnResults.join(" ")
+      : "I couldn’t finish that safely. Please try one change at a time.";
   };
 
   const submitText = async (value: string) => {
@@ -715,7 +734,8 @@ export function TrackerAssistant() {
         return;
       }
 
-      const groundedAction = trackerAssistantTemplate(clean, localToday());
+      const templateContext = { inventory: dataRef.current.inventory.map(({ id, name }) => ({ id, name })) };
+      const groundedAction = trackerAssistantTemplate(clean, localToday(), templateContext);
       if ("tool" in groundedAction) {
         const outcome = executeSafely(groundedAction.tool, groundedAction.args);
         setMessages((items) => [...items, { role: "assistant", content: outcome.ok ? outcome.message : `I could not record that safely: ${outcome.error}` }]);
@@ -725,13 +745,18 @@ export function TrackerAssistant() {
         setMessages((items) => [...items, { role: "assistant", content: groundedAction.response }]);
         return;
       }
+      if (AI_PROVIDER !== "openrouter") {
+        setMessages((items) => [...items, { role: "assistant", content: groundedAction.response }]);
+        return;
+      }
       const answer = await run(clean, history);
       setMessages((items) => [...items, { role: "assistant", content: answer }]);
     } catch {
       if (lastRunChangedRef.current) {
-        setMessages((items) => [...items, { role: "assistant", content: "I made the tracker change, but the confirmation message did not load. Check the tracker before trying again." }]);
+        const successes = pendingActivityRef.current?.labels ?? [];
+        setMessages((items) => [...items, { role: "assistant", content: `${successes.map((label) => `Succeeded: ${label}`).join(" ")} Failed: the helper could not finish the remaining action. Check the tracker before trying again.` }]);
       } else {
-        const fallback = trackerAssistantTemplate(clean, localToday());
+        const fallback = trackerAssistantTemplate(clean, localToday(), { inventory: dataRef.current.inventory.map(({ id, name }) => ({ id, name })) });
         if ("tool" in fallback) {
           const outcome = executeSafely(fallback.tool, fallback.args);
           setMessages((items) => [...items, { role: "assistant", content: outcome.ok ? outcome.message : `I could not record that safely: ${outcome.error}` }]);
@@ -756,8 +781,10 @@ export function TrackerAssistant() {
       status: activity.status,
       canUndo: activity.status === "active" && isLatest && matchesCurrentState,
       undoUnavailableLabel:
-        activity.status === "active" && (!isLatest || !matchesCurrentState)
-          ? "Undo the newest AI change first. Manual edits made later are protected."
+        activity.status === "active" && !isLatest
+          ? "Undo the newer AI change first."
+          : activity.status === "active" && !matchesCurrentState
+            ? "This change can't be undone because the tracker was edited afterward."
           : undefined,
     };
   });
@@ -784,6 +811,9 @@ export function TrackerAssistant() {
       <div
         inert={!open}
         aria-hidden={!open}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
+        }}
         className={`fixed bottom-36 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 md:bottom-24 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
       >
         <section className="overflow-hidden rounded-xl border border-[#e3ebec] bg-white shadow-[0_18px_44px_rgba(47,48,69,0.16)]" aria-label="Track My Business AI assistant">
@@ -792,13 +822,13 @@ export function TrackerAssistant() {
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[#5ac8db]"><Bot className="h-4 w-4" /></span>
               <div><p className="text-sm font-bold text-white">Business tracker helper</p><p className="text-[11px] text-white/65">Tell me what happened</p></div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20" aria-label="Close tracker assistant"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Close tracker assistant"><X className="h-4 w-4" /></button>
           </header>
 
           <AssistantSafety activities={safetyActivities} onUndo={handleUndoActivity} />
 
           <div className="h-[360px] overflow-y-auto bg-white px-3 py-3" aria-live="polite">
-            {messages.length === 0 && <div className="rounded-lg border border-[#e3ebec] bg-[#f2fafb] px-3 py-3 text-xs leading-relaxed text-[#5b6472]">Try: “I sold 3 bracelets for $6 each today,” “I bought 50 beads for $8,” or “Add a goal to sell 20 keychains.”</div>}
+            {messages.length === 0 && <div className="rounded-lg border border-[#e3ebec] bg-[#f2fafb] px-3 py-3 text-xs leading-relaxed text-[#5b6472]">Try: “I sold 3 bracelets for $6 each today,” “I spent $8 on beads for Materials today,” or “Add a goal to sell 20 keychains.”</div>}
             <div className="flex flex-col gap-2.5">
               {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[84%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm ${message.role === "user" ? "rounded-tr-sm bg-coral-dark text-white" : "rounded-tl-sm border border-sky-soft bg-white text-ink"}`}>{message.role === "assistant" ? <MarkdownMessage>{message.content}</MarkdownMessage> : message.content}</div></div>)}
               {working && <div className="flex justify-start"><div className="rounded-2xl rounded-tl-sm border border-sky-soft bg-white px-3 py-2 text-xs font-semibold text-muted">Updating your tracker…</div></div>}
@@ -816,7 +846,7 @@ export function TrackerAssistant() {
         </section>
       </div>
 
-      <button type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-20 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-xl bg-[#2f3045] text-[#5ac8db] shadow-[0_10px_22px_rgba(47,48,69,0.22)] transition hover:-translate-y-0.5 hover:bg-[#25263a] md:bottom-6 md:right-6" aria-label={open ? "Close tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
+      <button ref={toggleButtonRef} type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-20 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-xl bg-[#2f3045] text-[#5ac8db] shadow-[0_10px_22px_rgba(47,48,69,0.22)] transition hover:-translate-y-0.5 hover:bg-[#25263a] md:bottom-6 md:right-6" aria-label={open ? "Hide tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
     </>
   );
 }

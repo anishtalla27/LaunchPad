@@ -64,6 +64,37 @@ describe("inventory data-layer validation", () => {
     });
     expect(tracker.current!.data.inventory).toHaveLength(1);
   });
+
+  it("clears material links when their inventory product is deleted", () => {
+    const tracker = captureTracker();
+    act(() => {
+      tracker.current!.addInventoryItem({
+        name: "Glow Bracelet",
+        quantityMade: 2,
+        costPerItem: 1,
+        sellingPrice: 5,
+      });
+    });
+    const inventoryItemId = tracker.current!.data.inventory[0].id;
+    act(() => {
+      tracker.current!.buySupplies({
+        date: "2026-07-15",
+        name: "Glow cord",
+        quantityAdded: 20,
+        unitType: "pieces",
+        cost: 8,
+        supplier: "",
+        usedForProductId: inventoryItemId,
+        usedForProductName: "Glow Bracelet",
+      });
+      tracker.current!.deleteInventoryItem(inventoryItemId);
+    });
+
+    expect(tracker.current!.data.materials[0]).toMatchObject({
+      usedForProductId: null,
+      usedForProductName: "",
+    });
+  });
 });
 
 // Regression tests for QA report H5: producing with more material than exists.
@@ -122,6 +153,32 @@ describe("makeProduct material-availability guard (H5)", () => {
     expect(tracker.current!.data.inventory).toHaveLength(1);
     expect(tracker.current!.data.inventory[0].quantityMade).toBe(5);
     expect(tracker.current!.data.materials[0].quantityAvailable).toBe(5);
+  });
+
+  it("removes deleted materials from historical production references", () => {
+    const tracker = captureTracker();
+    act(() => {
+      tracker.current!.buySupplies({
+        date: "2026-07-15",
+        name: "Glow cord",
+        quantityAdded: 25,
+        unitType: "pieces",
+        cost: 10,
+        supplier: "",
+      });
+    });
+    const materialId = tracker.current!.data.materials[0].id;
+    act(() => {
+      tracker.current!.makeProduct({
+        productName: "Glow Bracelet",
+        quantityMade: 5,
+        suppliesUsed: [{ materialId, quantityUsed: 20 }],
+      });
+      tracker.current!.deleteMaterialItem(materialId);
+    });
+
+    expect(tracker.current!.data.materials).toHaveLength(0);
+    expect(tracker.current!.data.productionRecords[0].suppliesUsed).toEqual([]);
   });
 });
 

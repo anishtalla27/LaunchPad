@@ -22,6 +22,7 @@ const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 const TrackerAccessGate = lazy(() => import("@/components/TrackerAccessGate"));
 const AuthCallbackPage = lazy(() => import("@/pages/AuthCallbackPage"));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
+const LegalPage = lazy(() => import("@/pages/LegalPage"));
 const SetupFlowAssistant = lazy(() =>
   import("@/components/ui/setup-flow-assistant").then((module) => ({ default: module.SetupFlowAssistant }))
 );
@@ -112,6 +113,9 @@ function App() {
                   <Route path="/tracker" element={<TrackerAccessGate />} />
                   <Route path="/auth/callback" element={<AuthCallbackPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/privacy" element={<LegalPage />} />
+                  <Route path="/terms" element={<LegalPage />} />
+                  <Route path="/family-safety" element={<LegalPage />} />
                   <Route path="/products" element={<Navigate to="/tracker?tab=products" replace />} />
                   <Route path="/my-products" element={<Navigate to="/tracker?tab=products" replace />} />
                   <Route path="*" element={<NotFoundPage />} />

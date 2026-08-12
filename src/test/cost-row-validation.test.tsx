@@ -5,7 +5,7 @@ import { AppStateProvider } from "@/context/AppStateContext";
 import FixedCostsPage from "@/pages/FixedCostsPage";
 import VariableCostsPage from "@/pages/VariableCostsPage";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
 
 function seedEmptyPlan() {
   window.localStorage.setItem(

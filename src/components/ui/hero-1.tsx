@@ -64,7 +64,7 @@ const Hero1 = ({
 
   return (
     <div
-      className="relative min-h-screen flex flex-col overflow-hidden priceit-fade-in"
+      className="relative min-h-screen flex flex-col overflow-hidden launchpad-fade-in"
       style={{
         background:
           "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)",
@@ -97,7 +97,7 @@ const Hero1 = ({
         </div>
       </header>
 
-      <main id="main-content" className="relative z-10 flex-1 flex flex-col items-center px-4 py-4 sm:py-5 text-center">
+      <main id="main-content" className="assistant-clearance relative z-10 flex flex-1 flex-col items-center px-4 py-4 text-center transition-[padding] sm:py-5">
         <div className="max-w-6xl mx-auto space-y-3 w-full">
           <div className="flex justify-center mt-1">
             <div className="bg-white rounded-full px-3.5 py-1.5 flex items-center gap-2 w-fit border-2 border-sky-soft shadow-soft">

@@ -7,7 +7,7 @@ export default function NotFoundPage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col priceit-fade-in"
+      className="min-h-screen flex flex-col launchpad-fade-in"
       style={{
         background:
           "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)",

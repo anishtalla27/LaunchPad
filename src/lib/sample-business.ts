@@ -16,11 +16,18 @@ const SAMPLE_PREFIX = "sample-";
 export const SAMPLE_NAMESPACE_STORAGE_KEY = "launchpad_sample_namespace_v1";
 
 function createNamespace(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+let sessionFallbackNamespace: string | null = null;
+
+function fallbackNamespace(): string {
+  sessionFallbackNamespace ??= createNamespace();
+  return sessionFallbackNamespace;
 }
 
 export function sampleNamespace(): string {
-  if (typeof window === "undefined") return "local";
+  if (typeof window === "undefined") return fallbackNamespace();
   try {
     const existing = storageGetItem(SAMPLE_NAMESPACE_STORAGE_KEY);
     if (existing && existing.trim()) return existing.trim();
@@ -28,7 +35,7 @@ export function sampleNamespace(): string {
     storageSetItem(SAMPLE_NAMESPACE_STORAGE_KEY, created);
     return created;
   } catch {
-    return "local";
+    return fallbackNamespace();
   }
 }
 

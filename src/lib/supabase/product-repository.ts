@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { storageGetItem, storageSetItem } from "@/lib/identity-storage";
+import { durableStorageSetItem, scopedStorageKey, storageGetItem } from "@/lib/identity-storage";
 import type { AppState, FixedCostItem, VariableCostItem } from "@/context/AppStateContext";
 import type {
   SavedProduct,
@@ -9,10 +9,13 @@ import type {
 import { supabase } from "@/lib/supabase/client";
 import {
   markPersistenceLocal,
+  markPersistencePaused,
+  markPersistenceRetrying,
   markPersistenceSaved,
   markPersistenceSaving,
 } from "@/lib/supabase/sync-status";
 import { markDraftCacheSynced } from "@/lib/supabase/cache-meta";
+import { withPersistenceRetry } from "@/lib/supabase/retry-policy";
 
 const SAVED_PRODUCTS_CACHE_KEY = "launchpad_saved_products_v1";
 const PRODUCT_CACHE_CHANGED_EVENT = "launchpad:saved-products-changed";
@@ -92,7 +95,7 @@ function cachedProducts(): SavedProduct[] {
 
 export function replaceSavedProductsCache(products: SavedProduct[]) {
   if (typeof window === "undefined") return;
-  storageSetItem(SAVED_PRODUCTS_CACHE_KEY, JSON.stringify(products));
+  durableStorageSetItem(scopedStorageKey(SAVED_PRODUCTS_CACHE_KEY), JSON.stringify(products));
   window.dispatchEvent(new CustomEvent(PRODUCT_CACHE_CHANGED_EVENT));
 }
 
@@ -110,23 +113,16 @@ async function authenticatedClient(client: SupabaseClient | null = supabase): Pr
   return client;
 }
 
-async function retrySafe(operation: () => Promise<void>): Promise<void> {
-  try {
-    await operation();
-  } catch {
-    await new Promise((resolve) => window.setTimeout(resolve, 700));
-    await operation();
-  }
-}
-
 function enqueue(key: string, operation: () => Promise<void>) {
   markPersistenceSaving();
   const previous = writeQueues.get(key) ?? Promise.resolve();
   const next = previous
     .catch(() => undefined)
-    .then(() => retrySafe(operation))
+    .then(() => withPersistenceRetry(operation, ({ error, retryCount, delayMs }) => {
+      markPersistenceRetrying(error, retryCount, delayMs);
+    }))
     .then(markPersistenceSaved)
-    .catch(markPersistenceLocal)
+    .catch(markPersistencePaused)
     .finally(() => {
       if (writeQueues.get(key) === next) writeQueues.delete(key);
     });
@@ -172,7 +168,7 @@ export async function saveProductRemote(product: SavedProduct, clientOverride?: 
     summary: product.summary,
     created_at: product.createdAt,
     updated_at: product.updatedAt,
-  }, { onConflict: "id" }));
+  }, { onConflict: "id,owner_id" }));
 
   const fixedRows = product.fixedCosts.map((item, position) => ({
     id: item.id,
@@ -185,7 +181,7 @@ export async function saveProductRemote(product: SavedProduct, clientOverride?: 
     position,
   }));
   if (fixedRows.length > 0) {
-    throwIfError(await client.from("fixed_costs").upsert(fixedRows, { onConflict: "product_id,id" }));
+    throwIfError(await client.from("fixed_costs").upsert(fixedRows, { onConflict: "product_id,id,owner_id" }));
   }
   await removeStaleRows(client, "fixed_costs", product.id, fixedRows.map((row) => row.id));
 
@@ -200,7 +196,7 @@ export async function saveProductRemote(product: SavedProduct, clientOverride?: 
     position,
   }));
   if (variableRows.length > 0) {
-    throwIfError(await client.from("variable_costs").upsert(variableRows, { onConflict: "product_id,id" }));
+    throwIfError(await client.from("variable_costs").upsert(variableRows, { onConflict: "product_id,id,owner_id" }));
   }
   await removeStaleRows(client, "variable_costs", product.id, variableRows.map((row) => row.id));
 
@@ -208,7 +204,7 @@ export async function saveProductRemote(product: SavedProduct, clientOverride?: 
     product_id: product.id,
     selling_price: nullableNumber(product.pricing.sellingPrice),
     units_per_month: nullableNumber(product.pricing.unitsPerMonth),
-  }, { onConflict: "product_id" }));
+  }, { onConflict: "product_id,owner_id" }));
 
   const experiments = [
     product.pricingLab?.labDraft === undefined ? null : {
@@ -220,7 +216,7 @@ export async function saveProductRemote(product: SavedProduct, clientOverride?: 
   ].filter((row): row is NonNullable<typeof row> => row !== null);
   throwIfError(await client.from("pricing_experiments").delete().eq("product_id", product.id));
   if (experiments.length > 0) {
-    throwIfError(await client.from("pricing_experiments").upsert(experiments, { onConflict: "id" }));
+    throwIfError(await client.from("pricing_experiments").upsert(experiments, { onConflict: "id,owner_id" }));
   }
 
   if (product.results) {
@@ -231,7 +227,7 @@ export async function saveProductRemote(product: SavedProduct, clientOverride?: 
       context_key: product.results.contextKey,
       payload: product.results,
       generated_at: new Date(product.results.cachedAt).toISOString(),
-    }, { onConflict: "id" }));
+    }, { onConflict: "id,owner_id" }));
   } else {
     throwIfError(await client.from("ai_results").delete().eq("product_id", product.id));
   }
@@ -345,7 +341,7 @@ export async function saveDraftRemote(
     pricing_strategy_draft: sidecars.strategy ?? null,
     results_cache: sidecars.results ?? null,
     schema_version: 1,
-  }, { onConflict: "id" }));
+  }, { onConflict: "id,owner_id" }));
 }
 
 export function enqueueDraftSave(ownerId: string, state: AppState, sidecars: { lab?: unknown; strategy?: unknown; results?: unknown }) {

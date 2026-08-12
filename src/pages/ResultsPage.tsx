@@ -26,14 +26,15 @@ import type {
 import { useAppState } from "@/context/AppStateContext";
 import type { JourneyMode } from "@/context/AppStateContext";
 import { generateAI } from "@/lib/ai-provider";
-import { businessRatingTemplate, customerReviewsTemplate } from "@/lib/ai-templates";
+import { businessRatingTemplate, customerReviewsTemplate, mentorResponseTemplate } from "@/lib/ai-templates";
 import { storageGetItem } from "@/lib/identity-storage";
 import { calculatePricingMetrics } from "@/lib/pricing-math";
+import { hasRecordedCosts } from "@/lib/results-presentation";
 import { extractJsonObject } from "@/lib/safe-json";
 import { saveCurrentProduct, type SavedProductResults } from "@/lib/saved-products";
 import { writeDraftCache } from "@/lib/supabase/draft-cache";
 
-const RESULTS_CACHE_STORAGE_KEY = "priceit_results_analysis_cache_v1";
+const RESULTS_CACHE_STORAGE_KEY = "launchpad_results_analysis_cache_v1";
 
 interface ResultsAnalysisCache {
   contextKey: string;
@@ -71,7 +72,7 @@ function cacheKeyForContext(context: string): string {
   for (let index = 0; index < context.length; index += 1) {
     hash = (hash * 31 + context.charCodeAt(index)) | 0;
   }
-  return `v3:${context.length}:${(hash >>> 0).toString(36)}`;
+  return `v4:${context.length}:${(hash >>> 0).toString(36)}`;
 }
 
 function readCachedResults(contextKey: string): ResultsAnalysisCache | null {
@@ -91,13 +92,18 @@ function writeCachedResults(cache: ResultsAnalysisCache) {
   writeDraftCache(RESULTS_CACHE_STORAGE_KEY, cache);
 }
 
-function buildNextStepsFallback(productName: string, targetCustomer: string, profitPerUnit: number, marginPct: number): string[] {
+function buildNextStepsFallback(productName: string, targetCustomer: string, profitPerUnit: number, marginPct: number, costsRecorded: boolean): string[] {
   const name = productName || "your product";
   const customer = targetCustomer || "your target customers";
-  const steps = [
-    `Show ${name} to 3 people who match ${customer} and ask what they would change.`,
-    `Record the real cost of every input you use for your first 5 products.`,
-  ];
+  const steps = costsRecorded
+    ? [
+        `Show ${name} to 3 people who match ${customer} and ask what they would change.`,
+        `Record the real cost of every input you use for your first 5 products.`,
+      ]
+    : [
+        "Record every material, fee, and other cost before calculating profit.",
+        `Show ${name} to 3 people who match ${customer} and ask what they would change.`,
+      ];
   if (profitPerUnit <= 0) {
     steps.push("Lower one cost or test a higher price before selling more products.");
     steps.push("Recalculate the plan after changing the price or costs so every sale can earn money.");
@@ -109,6 +115,14 @@ function buildNextStepsFallback(productName: string, targetCustomer: string, pro
     steps.push("Compare your real sales and costs with this plan at the end of the month.");
   }
   return steps.slice(0, 4);
+}
+
+function mentionsCostWork(text: string): boolean {
+  return /\b(?:add|record|list|enter|check|track)\b[^.]{0,80}\b(?:cost|costs|fee|fees|material|materials|input|inputs)\b/i.test(text);
+}
+
+function praisesUnverifiedProfit(text: string): boolean {
+  return /\b(?:healthy|strong|great|good|excellent|amazing|profitable|profitability|looking good|high)\b[^.]{0,80}\b(?:profit|margin|earnings?)\b|\b(?:profit|margin|earnings?)\b[^.]{0,80}\b(?:healthy|strong|great|good|excellent|amazing|high)\b|\b(?:making|earning|keeping)\s+(?:plenty|lots?|a lot|good money)\b/i.test(text);
 }
 
 function contradictsPhysicalProduct(text: string, isPhysicalPlan: boolean): boolean {
@@ -156,7 +170,7 @@ export default function ResultsPage() {
   const { productInfo, fixedCosts, variableCosts, pricing, improvementDraft } = state;
   const mode: JourneyMode = state.journeyMode ?? "create";
   const metrics = calculatePricingMetrics(state);
-  const costsRecorded = fixedCosts.length > 0 || variableCosts.length > 0;
+  const costsRecorded = hasRecordedCosts(fixedCosts, variableCosts);
   const isPhysicalPlan = /physical/i.test(productInfo.category) ||
     (/\b(?:kit|box|card|token|bracelet|food|drink|cup|seed|craft|package)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`) &&
       !/\b(?:digital|app|website|download)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`));
@@ -214,13 +228,13 @@ Inspiration: ${productInfo.inspiration || "Not provided"}
 
 Materials/ingredients already included: ${existingMaterialNames.length > 0 ? existingMaterialNames.join(", ") : "None listed"}
 Fixed costs already included: ${existingFixedCostNames.length > 0 ? existingFixedCostNames.join(", ") : "None listed"}
-Fixed costs (monthly total): $${metrics.monthlyFixedCost.toFixed(2)}
+Fixed costs (monthly total): ${costsRecorded ? `$${metrics.monthlyFixedCost.toFixed(2)}` : "Not calculated because no costs are recorded"}
 Cost entries recorded: ${costsRecorded ? "Yes" : "No. Profitability cannot be confirmed yet."}
-Variable cost per unit: $${metrics.variableCostPerUnit.toFixed(2)}
-Cost per unit (total): $${metrics.fullCostPerUnit.toFixed(2)}
+Variable cost per unit: ${costsRecorded ? `$${metrics.variableCostPerUnit.toFixed(2)}` : "Not calculated"}
+Cost per unit (total): ${costsRecorded ? `$${metrics.fullCostPerUnit.toFixed(2)}` : "Not calculated"}
 Selling price: $${metrics.sellingPrice.toFixed(2)}
-Profit per unit: $${metrics.profitPerUnit.toFixed(2)}
-Profit margin: ${metrics.marginPct.toFixed(1)}%
+Profit per unit: ${costsRecorded ? `$${metrics.profitPerUnit.toFixed(2)}` : "Not calculated"}
+Profit margin: ${costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : "Not calculated"}
 Estimated units per month: ${metrics.unitsPerMonth}
 ${mode === "improve" ? `
 Current (before) price: ${improvementDraft.currentPrice === "" ? "Not provided" : `$${Number(improvementDraft.currentPrice).toFixed(2)}`}
@@ -283,7 +297,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
       costsRecorded
     );
     const reviewsFallback = customerReviewsTemplate(templateInput).filter(isCustomerReview);
-    const stepsFallback = buildNextStepsFallback(productInfo.productName, productInfo.targetCustomer, metrics.profitPerUnit, metrics.marginPct);
+    const stepsFallback = buildNextStepsFallback(productInfo.productName, productInfo.targetCustomer, metrics.profitPerUnit, metrics.marginPct, costsRecorded);
 
     const combinedFallback = {
       feedback: feedbackFallback,
@@ -307,15 +321,21 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
         : null;
       const praises = Array.isArray(feedbackData?.praises) ? feedbackData.praises.filter((item): item is string => typeof item === "string") : [];
       const improvements = Array.isArray(feedbackData?.improvements) ? feedbackData.improvements.filter((item): item is string => typeof item === "string") : [];
-      const feedbackValid = praises.length >= 2 && improvements.length >= 2 && !contradictsPhysicalProduct([...praises, ...improvements].join(" "), isPhysicalPlan);
+      const feedbackValid = praises.length >= 2 && improvements.length >= 2 &&
+        !contradictsPhysicalProduct([...praises, ...improvements].join(" "), isPhysicalPlan) &&
+        (costsRecorded || (mentionsCostWork(improvements[0] ?? "") && !praises.some(praisesUnverifiedProfit)));
       const nextFeedback = feedbackValid ? { praises, improvements } : feedbackFallback;
 
       const validReviews = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview) : [];
-      const reviewsValid = validReviews.length >= 10 && !validReviews.some((review) => contradictsPhysicalProduct(review.text, isPhysicalPlan));
+      const reviewsValid = validReviews.length >= 10 &&
+        !validReviews.some((review) => contradictsPhysicalProduct(review.text, isPhysicalPlan)) &&
+        (costsRecorded || !validReviews.some((review) => praisesUnverifiedProfit(review.text)));
       const nextReviews = reviewsValid ? validReviews.slice(0, 10) : reviewsFallback;
 
       const validSteps = Array.isArray(parsed?.nextSteps) ? parsed.nextSteps.filter((item): item is string => typeof item === "string") : [];
-      const stepsValid = validSteps.length >= 3 && !validSteps.some((step) => contradictsPhysicalProduct(step, isPhysicalPlan));
+      const stepsValid = validSteps.length >= 3 &&
+        !validSteps.some((step) => contradictsPhysicalProduct(step, isPhysicalPlan)) &&
+        (costsRecorded || mentionsCostWork(validSteps[0] ?? ""));
       const nextActions = stepsValid ? validSteps.slice(0, 4) : stepsFallback;
       const providerFallback = result.provider === "template";
 
@@ -382,25 +402,44 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
     }
     setChatTyping(true);
     try {
+      const missingCostMentorRule = costsRecorded
+        ? ""
+        : " No costs are recorded. Never describe profit or margin as good, healthy, strong, or confirmed. If asked about profit, say it cannot be calculated yet and make recording costs the first action.";
       const result = await generateAI({
         messages: [
-          { role: "system", content: `You are Biz Bot, a friendly business mentor for kids aged 8-14. Use only this business data:\n\n${buildContext()}\n\nAnswer in 2-4 short, clear sentences. Do not invent facts.` },
+          { role: "system", content: `You are Biz Bot, a friendly business mentor for kids aged 8-14. Use only this business data:\n\n${buildContext()}\n\nAnswer in 2-4 short, clear sentences. Do not invent facts.${missingCostMentorRule}` },
           ...nextMessages.slice(-10).map((message) => ({ role: message.role, content: message.content })),
         ],
-        template: () => "I could not reach the live mentor, so here is a safe next move: compare this question with your price, full cost per item, and target customer before changing the plan.",
+        template: () => mentorResponseTemplate({
+          productName: productInfo.productName,
+          targetCustomer: productInfo.targetCustomer,
+          sellingPrice: metrics.sellingPrice,
+          costPerUnit: metrics.fullCostPerUnit,
+          profitPerUnit: metrics.profitPerUnit,
+          marginPct: metrics.marginPct,
+          costsRecorded,
+        }, text),
         maxTokens: 220,
         temperature: 0.1,
         seed: 161803,
       });
-      setChatMessages((current) => [...current, { role: "assistant", content: result.text }]);
+      const safeText = !costsRecorded
+        ? praisesUnverifiedProfit(result.text)
+          ? "First, record every material, fee, and other cost. Profit and margin cannot be confirmed until those real costs are added."
+          : `First, record every material, fee, and other cost so LaunchPad can calculate the plan safely. ${result.text}`
+        : result.text;
+      setChatMessages((current) => [...current, { role: "assistant", content: safeText }]);
       setLastFailedChat(result.provider === "template" ? text : null);
     } catch {
-      setChatMessages((current) => [...current, { role: "assistant", content: "I could not reach the live mentor. Compare this question with your price, full cost per item, and target customer before changing the plan." }]);
+      const fallback = costsRecorded
+        ? "I could not reach the live mentor. Compare this question with your price, full cost per item, and target customer before changing the plan."
+        : "First, record every material, fee, and other cost. I could not reach the live mentor, and profit or margin cannot be calculated safely until those costs are added.";
+      setChatMessages((current) => [...current, { role: "assistant", content: fallback }]);
       setLastFailedChat(text);
     } finally {
       setChatTyping(false);
     }
-  }, [buildContext, chatInput, chatMessages, chatTyping]);
+  }, [buildContext, chatInput, chatMessages, chatTyping, costsRecorded, metrics.fullCostPerUnit, metrics.marginPct, metrics.profitPerUnit, metrics.sellingPrice, productInfo.productName, productInfo.targetCustomer]);
 
   const buildSavedResults = useCallback((): SavedProductResults | undefined => {
     if (!businessRating || !feedbackSummary) return undefined;
@@ -443,7 +482,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
   if (missingPricing || !productInfoComplete) return null;
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F8FAFB] text-ink priceit-fade-in">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F8FAFB] text-ink launchpad-fade-in">
       <PrintBusinessPlan
         mode={mode}
         product={productInfo}
@@ -481,7 +520,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
             onContinue={() => navigate("/setup")}
           />
           {mode === "improve" && (improvementDraft.currentPrice !== "" || improvementDraft.currentCosts !== "") && (
-            <ImprovementComparison draft={improvementDraft} metrics={metrics} />
+            <ImprovementComparison draft={improvementDraft} metrics={metrics} costsRecorded={costsRecorded} />
           )}
           <FinancialOverview metrics={metrics} variableCosts={variableCosts} costsRecorded={costsRecorded} />
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">

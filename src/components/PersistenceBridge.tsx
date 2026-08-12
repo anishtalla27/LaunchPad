@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useAppState } from "@/context/AppStateContext";
 import { usePersistence } from "@/context/PersistenceContext";
@@ -6,6 +6,8 @@ import { useTracker } from "@/context/TrackerContext";
 import { supabase } from "@/lib/supabase/client";
 import {
   markPersistenceLocal,
+  markPersistencePaused,
+  markPersistenceRetrying,
   markPersistenceSaved,
   markPersistenceSaving,
 } from "@/lib/supabase/sync-status";
@@ -36,13 +38,14 @@ import {
   guestImportAlreadyFinished,
   readPendingGuestImport,
 } from "@/lib/guest-import";
+import { withPersistenceRetry } from "@/lib/supabase/retry-policy";
+import { touchUserActivity } from "@/lib/supabase/user-activity";
 
 export function PersistenceBridge() {
   const { availability, userId, isPermanent } = useAuth();
   const { state, hydrateState } = useAppState();
   const { data, hydrateData } = useTracker();
-  const { setCloudReady } = usePersistence();
-  const [retry, setRetry] = useState(0);
+  const { retryVersion, setCloudReady } = usePersistence();
   const stateRef = useRef(state);
   const trackerRef = useRef(data);
 
@@ -56,46 +59,75 @@ export function PersistenceBridge() {
 
   useEffect(() => {
     if (availability !== "cloud" || !userId || !supabase) {
+      setCloudReady(false);
       if (availability === "local-only") markPersistenceLocal();
       return;
     }
+    const client = supabase;
     let active = true;
-    let retryId: number | undefined;
     setCloudReady(false);
-    markPersistenceSaving();
+    markPersistenceSaving({ resetPaused: true });
 
-    void (async () => {
-      await migrateLocalStorageOnce(supabase, userId);
+    void withPersistenceRetry(async () => {
+      if (!active) return;
+      await touchUserActivity(client);
+      if (!active) return;
+      await migrateLocalStorageOnce(client, userId);
+      if (!active) return;
+
+      // Products are relationship parents for drafts and tracker records. Sync
+      // every newer cached product first so a previously-offline sample or import
+      // cannot fail its dependent tracker write with a foreign-key error.
+      const remoteProducts = await listProductsRemote(client);
+      if (!active) return;
+      const cachedProducts = readSavedProducts();
+      const cachedById = new Map(cachedProducts.map((product) => [product.id, product]));
+      const remoteById = new Map(remoteProducts.map((product) => [product.id, product]));
+      const initiallyMergedProducts = mergeRemoteAndCachedProducts(remoteProducts);
+      for (const product of initiallyMergedProducts) {
+        const remote = remoteById.get(product.id);
+        const cached = cachedById.get(product.id);
+        if (cached && (!remote || cached.updatedAt > remote.updatedAt)) {
+          await saveProductRemote(product, client);
+          if (!active) return;
+        }
+      }
+      replaceSavedProductsCache(initiallyMergedProducts);
 
       if (readDraftCacheMeta().pending) {
-        await saveDraftRemote(userId, stateRef.current, collectActiveProductSidecars(), supabase);
+        await saveDraftRemote(userId, stateRef.current, collectActiveProductSidecars(), client);
+        if (!active) return;
         markDraftCacheSynced();
       }
       if (readTrackerCacheMeta().pending) {
-        await saveTrackerRemote(trackerRef.current, supabase);
+        await saveTrackerRemote(trackerRef.current, client);
+        if (!active) return;
         markTrackerCacheSynced();
       }
 
-      const [remoteProducts, remoteDraft, remoteTracker] = await Promise.all([
-        listProductsRemote(supabase),
-        loadDraftRemote(userId, supabase),
-        loadTrackerRemote(supabase),
+      const [remoteDraft, remoteTracker] = await Promise.all([
+        loadDraftRemote(userId, client),
+        loadTrackerRemote(client),
       ]);
-      let finalRemoteProducts = remoteProducts;
+      if (!active) return;
+      let finalRemoteProducts = initiallyMergedProducts;
       let finalRemoteDraft = remoteDraft;
       let finalRemoteTracker = remoteTracker;
       const pendingImport = isPermanent ? readPendingGuestImport() : null;
       if (pendingImport && !guestImportAlreadyFinished(userId, pendingImport.importId)) {
-        const imported = buildGuestImport(pendingImport, userId, remoteProducts, remoteTracker, Boolean(remoteDraft));
+        const imported = buildGuestImport(pendingImport, userId, initiallyMergedProducts, remoteTracker, Boolean(remoteDraft));
         if (imported.imported) {
           finalRemoteProducts = imported.products;
           finalRemoteTracker = imported.tracker;
           for (const product of imported.products.filter((item) => item.id.startsWith(`import-${pendingImport.importId.slice(0, 8)}-`))) {
-            await saveProductRemote(product, supabase);
+            await saveProductRemote(product, client);
+            if (!active) return;
           }
-          await saveTrackerRemote(finalRemoteTracker, supabase);
+          await saveTrackerRemote(finalRemoteTracker, client);
+          if (!active) return;
           if (imported.draft) {
-            await saveDraftRemote(userId, imported.draft, pendingImport.sidecars, supabase);
+            await saveDraftRemote(userId, imported.draft, pendingImport.sidecars, client);
+            if (!active) return;
             finalRemoteDraft = { state: imported.draft, sidecars: pendingImport.sidecars };
           }
         }
@@ -103,16 +135,6 @@ export function PersistenceBridge() {
       }
 
       const mergedProducts = mergeRemoteAndCachedProducts(finalRemoteProducts);
-      const remoteById = new Map(remoteProducts.map((product) => [product.id, product]));
-      const localById = new Map(readSavedProducts().map((product) => [product.id, product]));
-      for (const product of mergedProducts) {
-        const remote = remoteById.get(product.id);
-        const local = localById.get(product.id);
-        if (local && (!remote || local.updatedAt > remote.updatedAt)) {
-          await saveProductRemote(product, supabase);
-        }
-      }
-
       if (!active) return;
       replaceSavedProductsCache(mergedProducts);
       if (finalRemoteDraft) {
@@ -122,18 +144,18 @@ export function PersistenceBridge() {
       hydrateData(finalRemoteTracker);
       setCloudReady(true);
       markPersistenceSaved();
-    })().catch(() => {
+    }, ({ error, retryCount, delayMs }) => {
+      if (active) markPersistenceRetrying(error, retryCount, delayMs);
+    }).catch((error) => {
       if (!active) return;
       setCloudReady(false);
-      markPersistenceLocal();
-      retryId = window.setTimeout(() => setRetry((value) => value + 1), 5000);
+      markPersistencePaused(error);
     });
 
     return () => {
       active = false;
-      if (retryId !== undefined) window.clearTimeout(retryId);
     };
-  }, [availability, hydrateData, hydrateState, isPermanent, retry, setCloudReady, userId]);
+  }, [availability, hydrateData, hydrateState, isPermanent, retryVersion, setCloudReady, userId]);
 
   return null;
 }

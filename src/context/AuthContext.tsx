@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { capturePendingGuestImport } from "@/lib/guest-import";
-import { clearActiveStorageScope, setActiveStorageScope } from "@/lib/identity-storage";
+import { clearActiveStorageScope, clearStorageScope, setActiveStorageScope } from "@/lib/identity-storage";
 
 export type AuthAvailability = "starting" | "cloud" | "local-only";
 
@@ -26,6 +26,7 @@ interface AuthContextValue {
   continueWithGoogle: () => Promise<AuthResult>;
   sendPasswordReset: (email: string) => Promise<AuthResult>;
   updatePassword: (password: string) => Promise<AuthResult>;
+  deleteAccount: () => Promise<AuthResult>;
   signOut: () => Promise<AuthResult>;
   clearError: () => void;
 }
@@ -45,6 +46,7 @@ const AuthContext = createContext<AuthContextValue>({
   continueWithGoogle: unavailable,
   sendPasswordReset: unavailable,
   updatePassword: unavailable,
+  deleteAccount: unavailable,
   signOut: unavailable,
   clearError: () => undefined,
 });
@@ -90,7 +92,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     void initializeAnonymousSession(client)
       .then((nextSession) => { if (active) applySession(nextSession, Boolean(nextSession?.user.is_anonymous)); })
-      .catch(() => { if (active) setAvailability("local-only"); });
+      .catch((caught) => {
+        if (!active) return;
+        setAvailability("local-only");
+        setError(messageFor(caught));
+      });
 
     const { data } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
@@ -100,8 +106,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAvailability("starting");
         void client.auth.signInAnonymously().then(({ data: anonymous, error: signInError }) => {
           if (!active) return;
-          if (signInError || !anonymous.session) setAvailability("local-only");
+          if (signInError || !anonymous.session) {
+            setAvailability("local-only");
+            setError(messageFor(signInError));
+          }
           else applySession(anonymous.session, false);
+        }).catch((caught) => {
+          if (!active) return;
+          setAvailability("local-only");
+          setError(messageFor(caught));
         });
         return;
       }
@@ -177,6 +190,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: true, message: "Your password has been updated." };
   }), [run]);
 
+  const deleteAccount = useCallback(() => run(async () => {
+    if (!supabase || !session) return unavailable();
+    const deletedScope = `user:${session.user.id}`;
+    const { error: deleteError } = await supabase.rpc("delete_current_user_account");
+    if (deleteError) throw deleteError;
+    clearStorageScope(deletedScope);
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+    if (signOutError) throw signOutError;
+    return { ok: true, message: "Your account and synced LaunchPad data were deleted." };
+  }), [run, session]);
+
   const signOut = useCallback(() => run(async () => {
     if (!supabase) return unavailable();
     const { error: authError } = await supabase.auth.signOut();
@@ -198,9 +222,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     continueWithGoogle,
     sendPasswordReset,
     updatePassword,
+    deleteAccount,
     signOut,
     clearError: () => setError(null),
-  }), [availability, busy, continueWithGoogle, error, isAnonymous, sendPasswordReset, session, signInWithPassword, signOut, signUpWithEmail, updatePassword]);
+  }), [availability, busy, continueWithGoogle, deleteAccount, error, isAnonymous, sendPasswordReset, session, signInWithPassword, signOut, signUpWithEmail, updatePassword]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

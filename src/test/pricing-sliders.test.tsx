@@ -7,8 +7,8 @@ import PricingLabPage from "@/pages/PricingLabPage";
 import PricingStrategyPage from "@/pages/PricingStrategyPage";
 import FixedCostsPage from "@/pages/FixedCostsPage";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
-const PRICING_STRATEGY_DRAFT_KEY = "priceit_pricing_strategy_draft_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
+const PRICING_STRATEGY_DRAFT_KEY = "launchpad_pricing_strategy_draft_v1";
 
 function seedAppState(overrides: Record<string, unknown> = {}) {
   window.localStorage.setItem(

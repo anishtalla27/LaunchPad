@@ -134,7 +134,7 @@ Each item:
 ## 6) Persistence keys
 
 - App setup/pricing state:
-  - `priceit_app_state_v1`
+  - `launchpad_app_state_v1`
 
 If this key is deleted, users lose saved setup and pricing progress.
 

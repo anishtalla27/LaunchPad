@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Calculator, CheckCircle2, Sparkles, Store } from "lucide-react";
 import { ChronicleButton } from "@/components/ui/chronicle-button";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
@@ -8,6 +8,7 @@ import { SaveStatus } from "@/components/ui/save-status";
 import { useAppState } from "@/context/AppStateContext";
 import { storageGetItem } from "@/lib/identity-storage";
 import { calculatePricingMetrics, roundMoney } from "@/lib/pricing-math";
+import { hasRecordedCosts } from "@/lib/results-presentation";
 import logo from "../../logo.png";
 
 type Strategy = "cost-plus" | "market" | "value";
@@ -29,7 +30,7 @@ interface PricingStrategyDraft {
   valueAnswers?: ValueAnswers;
 }
 
-const PRICING_STRATEGY_DRAFT_KEY = "priceit_pricing_strategy_draft_v1";
+const PRICING_STRATEGY_DRAFT_KEY = "launchpad_pricing_strategy_draft_v1";
 
 function fmt(n: number): string {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -149,6 +150,7 @@ export default function PricingStrategyPage() {
   const strategy = (params.strategy ?? "cost-plus") as Strategy;
   const { state, updatePricing } = useAppState();
   const { productInfo, pricing, fixedCosts, variableCosts } = state;
+  const costsRecorded = hasRecordedCosts(fixedCosts, variableCosts);
 
   const currentPrice = Number(pricing.sellingPrice) || 0;
   const unitsPerMonth = Number(pricing.unitsPerMonth) || 1;
@@ -255,8 +257,12 @@ export default function PricingStrategyPage() {
     intro: "Cost-plus pricing means: cost per product plus the profit you want.",
   };
 
+  if (!costsRecorded) {
+    return <Navigate to="/setup/pricing" replace state={{ message: "Add or finish every cost before using a cost-dependent pricing method." }} />;
+  }
+
   return (
-    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
+    <div className="min-h-screen launchpad-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-6 py-4">
         <button onClick={() => navigate("/setup/pricing-lab/strategies")} className="min-h-11 rounded-xl bg-coral-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-coral">
           Methods

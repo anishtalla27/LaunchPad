@@ -55,8 +55,8 @@ describe("Supabase product persistence", () => {
     const fake = new FakeSupabase();
     const product = makeProduct();
     window.localStorage.setItem("launchpad_saved_products_v1", JSON.stringify([product]));
-    window.localStorage.setItem("priceit_app_state_v1", JSON.stringify(makeState()));
-    window.localStorage.setItem("priceit_tracker_v1", JSON.stringify({}));
+    window.localStorage.setItem("launchpad_app_state_v1", JSON.stringify(makeState()));
+    window.localStorage.setItem("launchpad_tracker_v1", JSON.stringify({}));
 
     const first = await migrateLocalStorageOnce(fake.asClient(), fake.userId);
     const second = await migrateLocalStorageOnce(fake.asClient(), fake.userId);

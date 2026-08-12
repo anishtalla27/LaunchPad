@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import {
@@ -41,7 +41,12 @@ function seedSetupState() {
 
 function SetupStateProbe() {
   const { state } = useAppState();
-  return <output aria-label="Current fixed costs">{state.fixedCosts.map((item) => item.name).join(", ")}</output>;
+  return (
+    <>
+      <output aria-label="Current fixed costs">{state.fixedCosts.map((item) => item.name).join(", ")}</output>
+      <output aria-label="Current pricing">{`${state.pricing.sellingPrice}|${state.pricing.unitsPerMonth}`}</output>
+    </>
+  );
 }
 
 function renderSetupAssistant() {
@@ -57,6 +62,7 @@ function renderSetupAssistant() {
 
 describe("Setup assistant safety controls", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     window.localStorage.clear();
     seedSetupState();
   });
@@ -102,5 +108,36 @@ describe("Setup assistant safety controls", () => {
 
     await user.click(screen.getByRole("button", { name: /close assistant/i }));
     expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
+    expect(screen.getByRole("button", { name: /open assistant chat/i })).toHaveFocus();
+  });
+
+  it("executes both parts of a compound pricing request and records both changes", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: { tool_calls: [
+        { id: "price-call", function: { name: "update_selling_price", arguments: JSON.stringify({ price: 9.5 }) } },
+        { id: "sales-call", function: { name: "update_monthly_sales", arguments: JSON.stringify({ units: 45 }) } },
+      ] } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: { content: "Both changes are ready." } }), { status: 200 }));
+    const user = userEvent.setup();
+    renderSetupAssistant();
+    await user.click(screen.getByRole("button", { name: /open assistant chat/i }));
+
+    await user.type(
+      screen.getByPlaceholderText("Type a message..."),
+      "Set the price to $9.50 and monthly sales to 45 per month"
+    );
+    await user.click(screen.getByRole("button", { name: /send message to helper/i }));
+
+    await waitFor(() => expect(screen.getByLabelText("Current pricing")).toHaveTextContent("9.5|45"));
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/succeeded: updated selling price/i)).toBeInTheDocument();
+    expect(screen.getByText(/succeeded: updated expected monthly sales/i)).toBeInTheDocument();
+    const historyButton = screen.getByRole("button", { name: /open ai change history/i });
+    expect(historyButton).toHaveAccessibleName(/2 active changes/i);
+    await user.click(historyButton);
+    const history = screen.getByRole("dialog", { name: /ai changes this session/i });
+    expect(history).toBeInTheDocument();
+    expect(within(history).getByText(/updated selling price/i)).toBeInTheDocument();
+    expect(within(history).getByText(/updated expected monthly sales/i)).toBeInTheDocument();
   });
 });

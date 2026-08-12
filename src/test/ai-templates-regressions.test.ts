@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   businessRatingTemplate,
   getSetupExamples,
+  mentorResponseTemplate,
   setupConversationTemplate,
   setupAssistantTemplate,
   trackerAssistantTemplate,
@@ -39,6 +40,16 @@ describe("AI template regressions", () => {
     expect(completion).not.toContain("kit.. It");
   });
 
+  it("gives a concrete, age-appropriate suggestion for pet interests", () => {
+    const history: TemplateChatMessage[] = [
+      { role: "user", content: "Help me create an idea" },
+      { role: "user", content: "Pets and animals" },
+      { role: "user", content: "Pet owners" },
+      { role: "user", content: "A service" },
+    ];
+    expect(setupConversationTemplate(history, "create")).toContain("parent-approved pet-care check-in service");
+  });
+
   it("withholds a strong rating until costs are recorded", () => {
     expect(businessRatingTemplate({
       productName: "Seed Bombs",
@@ -60,7 +71,7 @@ describe("AI template regressions", () => {
 
   it("asks for missing fixed-cost details instead of guessing", () => {
     expect(setupAssistantTemplate("Add Canva as a fixed cost")).toEqual({
-      response: "I need the amount, monthly or one-time, the category before I can add that fixed cost.",
+      response: "I need the amount, monthly or one-time, the category before I can add that fixed cost. Choose Equipment, Facility Rental, Instructor Fee, Rent, Supplies, Packaging, or Other.",
     });
   });
 
@@ -84,15 +95,11 @@ describe("AI template regressions", () => {
     });
   });
 
-  // Regression: a message asking for two changes used to run whichever shortcut
-  // matched first and silently drop the rest, so the assistant reported a partial
-  // change as if the whole request had been handled.
-  it("applies both the price and the monthly sales when one message asks for both", () => {
+  // Deterministic shortcuts are single-action only. The component test covers
+  // the live multi-tool path that applies and reports both requested changes.
+  it("routes a compound price-and-sales request away from deterministic shortcuts", () => {
     expect(setupAssistantTemplate("set my selling price to $3.50 and my expected monthly sales to 120 cups")).toEqual({
-      tools: [
-        { tool: "update_selling_price", args: { price: 3.5 } },
-        { tool: "update_monthly_sales", args: { units: 120 } },
-      ],
+      response: "I found more than one change in that request. Please send each tracker change separately so I can update them safely.",
     });
   });
 
@@ -114,7 +121,7 @@ describe("AI template regressions", () => {
     );
     expect(action).not.toHaveProperty("tool");
     expect(action).toEqual({
-      response: "I could not reach the live helper. Try again when you are online, or add this in the tracker form.",
+      response: "I couldn't complete that request with the built-in helper. Try one tracker change at a time, or use the tracker form.",
     });
   });
 
@@ -123,5 +130,31 @@ describe("AI template regressions", () => {
       tool: "add_expense",
       args: { name: "Poster board", amount: 6.25, category: "Marketing", date: "2026-08-09", note: "" },
     });
+  });
+
+  it("records the tracker helper's advertised sale and goal commands safely offline", () => {
+    expect(trackerAssistantTemplate("I sold 3 bracelets for $6 each today.", "2026-08-12", {
+      inventory: [{ id: "bracelets", name: "Sunshine Friendship Bracelets" }],
+    })).toEqual({
+      tool: "record_sale",
+      args: { productId: "bracelets", productName: "Sunshine Friendship Bracelets", quantity: 3, pricePerUnit: 6, date: "2026-08-12", note: "" },
+    });
+    expect(trackerAssistantTemplate("Add a goal to sell 20 keychains.", "2026-08-12")).toEqual({
+      tool: "add_goal",
+      args: { name: "Sell 20 keychains", type: "units", target: 20 },
+    });
+  });
+
+  it("keeps a fixed-cost request while the child chooses a requested category", () => {
+    expect(setupAssistantTemplate("Other", [{ role: "user", content: "Add website subscription as a monthly fixed cost for $10" }])).toEqual({
+      tool: "add_fixed_cost",
+      args: { name: "website subscription", amount: 10, type: "monthly", category: "Other" },
+    });
+  });
+
+  it("answers a pricing question with the plan's real numbers offline", () => {
+    expect(mentorResponseTemplate({
+      productName: "Bracelets", targetCustomer: "kids", sellingPrice: 6, costPerUnit: 2.31, profitPerUnit: 3.69, marginPct: 61.5, costsRecorded: true,
+    }, "Should I lower my price?")).toContain("$3.69");
   });
 });

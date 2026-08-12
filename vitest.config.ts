@@ -13,5 +13,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
+    // Several interaction-heavy UI specs run in parallel. Give slower CI
+    // workers headroom while preserving a finite ceiling for genuine hangs.
+    testTimeout: 30_000,
   },
 })

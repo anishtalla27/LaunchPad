@@ -5,12 +5,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppStateProvider } from "@/context/AppStateContext";
 import ResultsPage from "@/pages/ResultsPage";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
 const SAVED_PRODUCTS_STORAGE_KEY = "launchpad_saved_products_v1";
 
 const aiMocks = vi.hoisted(() => ({ generateAI: vi.fn() }));
 
 vi.mock("@/lib/ai-provider", () => ({
+  AI_PROVIDER: "openrouter",
   generateAI: aiMocks.generateAI,
 }));
 
@@ -125,16 +126,51 @@ describe("ResultsPage redesigned report", () => {
   // figure computed from an empty cost list.
   it("replaces every profit figure with Add costs when no costs are recorded", async () => {
     seedCreateState({ fixedCosts: [], variableCosts: [], pricing: { sellingPrice: 0.75, unitsPerMonth: 3 } });
-    renderResults();
+    const { container } = renderResults();
 
     expect(await screen.findByText("Costs missing")).toBeInTheDocument();
     // The 100% margin and the per-item profit were the two figures that read as a
     // real result while no costs existed.
     expect(screen.queryAllByText("100.0%")).toHaveLength(0);
     expect(screen.queryAllByText("+$0.75")).toHaveLength(0);
-    expect(screen.getAllByText("Add costs").length).toBeGreaterThanOrEqual(6);
+    expect(screen.getAllByText("Add costs to calculate").length).toBeGreaterThanOrEqual(12);
     // Revenue is still a real figure: it needs only the price and the sales goal.
     expect(screen.getAllByText("$2.25").length).toBeGreaterThan(0);
+    expect(screen.getByRole("img", { name: /costs and profit cannot be calculated until costs are added/i })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /full cost per product/i })).not.toBeInTheDocument();
+
+    const printRows = [...container.querySelectorAll(".results-print-row")];
+    for (const label of [
+      "Monthly fixed costs", "Monthly variable costs", "Total monthly costs",
+      "Monthly profit or loss", "Variable cost per item", "Fixed cost per item",
+      "Full cost per item", "Profit or loss per item", "Profit margin", "Break-even sales",
+    ]) {
+      const row = printRows.find((candidate) => candidate.querySelector("strong")?.textContent === label);
+      expect(row?.querySelector("span")).toHaveTextContent("Add costs to calculate");
+    }
+
+    const analysisPrompt = String((aiMocks.generateAI.mock.calls[0]?.[0] as { messages?: Array<{ content?: string }> })?.messages?.[0]?.content ?? "");
+    expect(analysisPrompt).toContain("Cost per unit (total): Not calculated");
+    expect(analysisPrompt).not.toContain("Profit margin: 100.0%");
+  });
+
+  it("forces no-cost mentor coaching to lead with costs and strips profitability praise", async () => {
+    const user = userEvent.setup();
+    seedCreateState({ fixedCosts: [], variableCosts: [] });
+    renderResults();
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
+    aiMocks.generateAI.mockResolvedValueOnce({
+      text: "Your profit margin is excellent and your earnings look strong.",
+      provider: "openrouter",
+    });
+
+    await user.click(screen.getByRole("button", { name: /ask your ai mentor/i }));
+    await user.type(screen.getByLabelText("Ask your AI mentor"), "Am I profitable?");
+    await user.click(screen.getByRole("button", { name: /send message to ai mentor/i }));
+
+    const answer = await screen.findByText(/^First, record every material, fee, and other cost/i);
+    expect(answer).toHaveTextContent(/cannot be confirmed/i);
+    expect(answer).not.toHaveTextContent(/excellent|strong/i);
   });
 
   it("keeps showing real profit figures once any cost is recorded", async () => {
@@ -142,7 +178,7 @@ describe("ResultsPage redesigned report", () => {
     renderResults();
 
     expect(await screen.findByText("Profitable plan")).toBeInTheDocument();
-    expect(screen.queryByText("Add costs")).not.toBeInTheDocument();
+    expect(screen.queryByText("Add costs to calculate")).not.toBeInTheDocument();
     expect(screen.getAllByText("66.7%").length).toBeGreaterThan(0);
   });
 
@@ -214,13 +250,28 @@ describe("ResultsPage redesigned report", () => {
     seedCreateState();
     const firstRender = renderResults();
     await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(window.localStorage.getItem("priceit_results_analysis_cache_v1")).not.toBeNull());
+    await waitFor(() => expect(window.localStorage.getItem("launchpad_results_analysis_cache_v1")).not.toBeNull());
     firstRender.unmount();
     aiMocks.generateAI.mockClear();
 
     renderResults();
     await screen.findByText("Neighborhood Plant Markers");
     expect(aiMocks.generateAI).not.toHaveBeenCalled();
+  });
+
+  it("rejects legacy cached advice created before the financial-completeness guard", async () => {
+    seedCreateState();
+    const firstRender = renderResults();
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(window.localStorage.getItem("launchpad_results_analysis_cache_v1")).not.toBeNull());
+    const cache = JSON.parse(window.localStorage.getItem("launchpad_results_analysis_cache_v1") ?? "{}") as { contextKey?: string };
+    cache.contextKey = cache.contextKey?.replace(/^v4:/, "v3:");
+    window.localStorage.setItem("launchpad_results_analysis_cache_v1", JSON.stringify(cache));
+    firstRender.unmount();
+    aiMocks.generateAI.mockClear();
+
+    renderResults();
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
   });
 
   it("shows a recoverable error when browser storage rejects a save", async () => {

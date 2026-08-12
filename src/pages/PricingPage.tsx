@@ -22,6 +22,8 @@ import {
   stitchSecondaryButtonClass,
 } from "@/components/ui/setup-workspace-shell";
 import { calculatePricingMetrics, formatMoney } from "@/lib/pricing-math";
+import { signedMoneyText } from "@/lib/format";
+import { ADD_COSTS_LABEL, breakEvenLabel, hasRecordedCosts, pricingFeedbackGrade } from "@/lib/results-presentation";
 
 const PRICE_STEP = 0.01;
 const UNITS_STEP = 1;
@@ -56,7 +58,7 @@ function Slider({
   return (
     <input
       type="range"
-      className="priceit-range w-full"
+      className="launchpad-range w-full"
       min={min}
       max={Math.max(max, min + step)}
       step={step}
@@ -100,10 +102,13 @@ export default function PricingPage() {
   const { state, updatePricing } = useAppState();
   const [touched, setTouched] = useState({ sellingPrice: false, unitsPerMonth: false });
   const [assistantHighlight, setAssistantHighlight] = useState(false);
-  const routeMessage = (location.state as { message?: string } | null)?.message ?? null;
+  const [routeMessage] = useState(() => (location.state as { message?: string } | null)?.message ?? null);
   const metrics = calculatePricingMetrics(state);
-  const costsRecorded = state.fixedCosts.length > 0 || state.variableCosts.length > 0;
+  const costsRecorded = hasRecordedCosts(state.fixedCosts, state.variableCosts);
   const recordedCostCount = state.fixedCosts.length + state.variableCosts.length;
+  const serviceMode = /service/i.test(state.productInfo.category);
+  const saleUnit = serviceMode ? "session" : "item";
+  const saleUnits = serviceMode ? "sessions" : "units";
 
   const canProceed =
     state.pricing.sellingPrice !== "" &&
@@ -111,18 +116,18 @@ export default function PricingPage() {
     state.pricing.unitsPerMonth !== "" &&
     Number(state.pricing.unitsPerMonth) > 0;
   const profitable = metrics.profitPerUnit > 0;
-  const belowCost = metrics.sellingPrice > 0 && metrics.fullCostPerUnit > 0 && metrics.sellingPrice < metrics.fullCostPerUnit;
+  const belowCost = costsRecorded && metrics.sellingPrice > 0 && metrics.fullCostPerUnit > 0 && metrics.sellingPrice < metrics.fullCostPerUnit;
   const priceError = touched.sellingPrice && (state.pricing.sellingPrice === "" || Number(state.pricing.sellingPrice) <= 0);
   const unitsError = touched.unitsPerMonth && (state.pricing.unitsPerMonth === "" || Number(state.pricing.unitsPerMonth) <= 0);
 
   const priceMax = useMemo(
-    () => niceMax(Math.max(50, metrics.variableCostPerUnit * 5), PRICE_STEP),
-    [metrics.variableCostPerUnit]
+    () => niceMax(Math.max(50, costsRecorded ? metrics.variableCostPerUnit * 5 : 0), PRICE_STEP),
+    [costsRecorded, metrics.variableCostPerUnit]
   );
   const priceSliderMax = Math.max(priceMax, metrics.sellingPrice);
   const unitsMax = useMemo(
-    () => niceMax(Math.max(200, (metrics.breakEvenUnits ?? 0) * 3), UNITS_STEP),
-    [metrics.breakEvenUnits]
+    () => niceMax(Math.max(200, costsRecorded ? (metrics.breakEvenUnits ?? 0) * 3 : 0), UNITS_STEP),
+    [costsRecorded, metrics.breakEvenUnits]
   );
   const unitsSliderMax = Math.max(unitsMax, Math.round(metrics.unitsPerMonth) || 1);
 
@@ -133,8 +138,8 @@ export default function PricingPage() {
       setAssistantHighlight(true);
       window.setTimeout(() => setAssistantHighlight(false), 1000);
     };
-    window.addEventListener("priceit-state-changed", handleStateChange);
-    return () => window.removeEventListener("priceit-state-changed", handleStateChange);
+    window.addEventListener("launchpad-state-changed", handleStateChange);
+    return () => window.removeEventListener("launchpad-state-changed", handleStateChange);
   }, []);
 
   useEffect(() => {
@@ -186,7 +191,7 @@ export default function PricingPage() {
                 <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">
                   {costsRecorded
                     ? `You recorded ${recordedCostCount} cost ${recordedCostCount === 1 ? "item" : "items"}. Check that you included everything you will really pay for.`
-                    : "No costs are recorded yet. You can test a price, but the profit shown below is only a guess."}
+                    : "Costs are missing or incomplete. You can test a price, but profit stays hidden until every cost row is finished."}
                 </p>
               </div>
             </div>
@@ -200,9 +205,9 @@ export default function PricingPage() {
               ))}
             </ul>
             <p className="mt-3 text-xs font-semibold text-muted">Only add costs your business will actually have.</p>
-            <div className="mt-5 flex flex-col gap-3 pr-16 sm:flex-row sm:pr-0">
+            <div className="mt-5 flex flex-col gap-3 pr-16 lg:flex-row lg:pr-0">
               <button type="button" onClick={() => navigate("/setup/variable-costs")} className={`${stitchPrimaryButtonClass} whitespace-nowrap`}>
-                Review item costs
+                Review {serviceMode ? "session" : "item"} costs
               </button>
               <button type="button" onClick={() => navigate("/setup/costs")} className={`${stitchSecondaryButtonClass} whitespace-nowrap`}>
                 Review business costs
@@ -212,12 +217,12 @@ export default function PricingPage() {
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(21rem,0.85fr)]">
             <div className="min-w-0 space-y-6">
-              <StitchCard id="pricing-controls" className={`scroll-mt-28 p-5 sm:p-8 ${assistantHighlight ? "priceit-agent-highlight" : ""}`}>
+              <StitchCard id="pricing-controls" className={`scroll-mt-28 p-5 sm:p-8 ${assistantHighlight ? "launchpad-agent-highlight" : ""}`}>
                 <div className="space-y-10">
                   <div>
                     <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                       <div>
-                        <label className="text-xl font-extrabold text-navy">Selling price per item</label>
+                        <label className="text-xl font-extrabold text-navy">Selling price per {saleUnit}</label>
                         <p className="mt-1 text-sm text-muted">How much will customers pay?</p>
                       </div>
                       <div className={`relative min-w-44 rounded-xl border-2 bg-[#F6F3F5] ${priceError || belowCost ? "border-coral" : "border-coral/55"}`}>
@@ -229,6 +234,7 @@ export default function PricingPage() {
                           step="0.01"
                           value={state.pricing.sellingPrice}
                           placeholder="0.00"
+                          aria-label={`Selling price per ${saleUnit}`}
                           onChange={(event) => {
                             if (!event.target.value) return updatePricing({ sellingPrice: "" });
                             const value = Number(event.target.value);
@@ -261,14 +267,14 @@ export default function PricingPage() {
                         Below your ${formatMoney(metrics.fullCostPerUnit)} full cost. You can continue, but this plan loses ${formatMoney(Math.abs(metrics.profitPerUnit))} per sale.
                       </p>
                     ) : metrics.fullCostPerUnit > 0 ? (
-                      <p className="mt-3 text-sm font-semibold text-muted">Your estimated full cost is ${formatMoney(metrics.fullCostPerUnit)} per item.</p>
+                      <p className="mt-3 text-sm font-semibold text-muted">Your estimated full cost is ${formatMoney(metrics.fullCostPerUnit)} per {saleUnit}.</p>
                     ) : null}
                   </div>
 
                   <div>
                     <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                       <div>
-                        <label className="text-xl font-extrabold text-navy">Planned units sold monthly</label>
+                        <label className="text-xl font-extrabold text-navy">Planned {saleUnits} sold monthly</label>
                         <p className="mt-1 text-sm text-muted">Choose a realistic sales goal.</p>
                       </div>
                       <input
@@ -278,6 +284,7 @@ export default function PricingPage() {
                         step="1"
                         value={state.pricing.unitsPerMonth}
                         placeholder="20"
+                        aria-label={`Planned ${saleUnits} sold monthly`}
                         onChange={(event) => {
                           if (!event.target.value) return updatePricing({ unitsPerMonth: "" });
                           const value = Number(event.target.value);
@@ -295,23 +302,23 @@ export default function PricingPage() {
                       min={1}
                       max={unitsSliderMax}
                       step={UNITS_STEP}
-                      label="Units sold per month slider"
+                      label={`${serviceMode ? "Sessions" : "Units"} sold per month slider`}
                       onChange={(value) => {
                         setTouched((current) => ({ ...current, unitsPerMonth: true }));
                         updatePricing({ unitsPerMonth: Math.round(value) });
                       }}
                     />
-                    <div className="mt-2 flex justify-between text-xs font-bold text-muted"><span>1 unit</span><span>{unitsSliderMax.toLocaleString()} units</span></div>
+                    <div className="mt-2 flex justify-between text-xs font-bold text-muted"><span>1 {serviceMode ? "session" : "unit"}</span><span>{unitsSliderMax.toLocaleString()} {saleUnits}</span></div>
                     {unitsError && <p className="mt-3 text-sm font-bold text-danger">Enter at least one planned sale per month.</p>}
                   </div>
                 </div>
               </StitchCard>
 
               <section id="pricing-summary" className="scroll-mt-28 grid gap-4 sm:grid-cols-2">
-                <SummaryMetric label="Profit per item" value={costsRecorded ? `${metrics.profitPerUnit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.profitPerUnit))}` : "Add costs"} helper={costsRecorded ? "Selling price minus the full cost of one item." : "Add your costs before calculating profit."} tone={!costsRecorded ? "navy" : profitable ? "success" : "danger"} />
-                <SummaryMetric label="Estimated monthly profit" value={costsRecorded ? `${metrics.monthlyProfit >= 0 ? "+" : "−"}$${formatMoney(Math.abs(metrics.monthlyProfit))}` : "Add costs"} helper={costsRecorded ? `Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.` : "Add your costs before estimating monthly profit."} tone={!costsRecorded ? "navy" : metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
+                <SummaryMetric label={`Profit per ${saleUnit}`} value={costsRecorded ? signedMoneyText(metrics.profitPerUnit) : ADD_COSTS_LABEL} helper={costsRecorded ? `Selling price minus the full cost of one ${saleUnit}.` : "Add your costs before calculating profit."} tone={!costsRecorded ? "navy" : profitable ? "success" : "danger"} />
+                <SummaryMetric label="Estimated monthly profit" value={costsRecorded ? signedMoneyText(metrics.monthlyProfit) : ADD_COSTS_LABEL} helper={costsRecorded ? `Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.` : "Add your costs before estimating monthly profit."} tone={!costsRecorded ? "navy" : metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
                 <SummaryMetric label="Monthly revenue" value={`$${formatMoney(metrics.monthlyRevenue)}`} helper="Selling price multiplied by planned monthly sales." tone="coral" />
-                <SummaryMetric label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : "Add costs"} helper={costsRecorded ? "The share of each sale left after full cost." : "Add your costs before calculating a margin."} tone={costsRecorded && metrics.marginPct >= 15 ? "success" : "navy"} />
+                <SummaryMetric label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL} helper={costsRecorded ? "The share of each sale left after full cost." : "Add your costs before calculating a margin."} tone={costsRecorded && metrics.marginPct >= 15 ? "success" : "navy"} />
               </section>
 
               <section id="pricing-insights" className={`scroll-mt-28 rounded-3xl border-2 p-6 ${costsRecorded && profitable && !belowCost ? "border-sky bg-aqua" : "border-coral/40 bg-coral-softer"}`}>
@@ -320,7 +327,11 @@ export default function PricingPage() {
                     {!costsRecorded ? <AlertTriangle className="h-6 w-6" /> : profitable && !belowCost ? <TrendingUp className="h-6 w-6" /> : <TrendingDown className="h-6 w-6" />}
                   </div>
                   <div>
-                    <h2 className="text-xl font-extrabold text-navy">{canProceed && !costsRecorded ? "Costs need checking" : canProceed && profitable && !belowCost ? "Looking good" : "Your price needs attention"}</h2>
+                    <h2 className="text-xl font-extrabold text-navy">{
+                      !canProceed ? "Finish your pricing" :
+                      !costsRecorded ? "Costs need checking" :
+                      pricingFeedbackGrade(metrics.marginPct)
+                    }</h2>
                     <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">{healthCopy}</p>
                   </div>
                 </div>
@@ -334,18 +345,18 @@ export default function PricingPage() {
                     <BadgeDollarSign className="h-5 w-5 text-sky-deep" />
                     <h2 className="text-xl font-extrabold text-navy">Behind the numbers</h2>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">Your planned sales spread fixed overhead across every item.</p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">Your planned sales spread fixed overhead across every {saleUnit}.</p>
 
                   <div className="mt-5 space-y-3">
                     {[
-                      ["Variable cost", metrics.variableCostPerUnit, "Cost directly tied to one item."],
+                      ["Variable cost", metrics.variableCostPerUnit, `Cost directly tied to one ${saleUnit}.`],
                       ["Fixed cost allocation", metrics.fixedCostPerUnit, "Monthly overhead divided by planned sales."],
-                      ["Full cost per item", metrics.fullCostPerUnit, "Variable cost plus allocated fixed cost."],
+                      [`Full cost per ${saleUnit}`, metrics.fullCostPerUnit, "Variable cost plus allocated fixed cost."],
                     ].map(([label, value, helper], index) => (
                       <div key={String(label)} className={`rounded-2xl p-4 ${index === 2 ? "border border-coral/30 bg-coral-softer" : "border border-[#E7D6D0] bg-[#FCF8FB]"}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-ink">{String(label)}</span>
-                          <span className={`text-xl font-extrabold tabular-nums ${index === 2 ? "text-coral-dark" : "text-navy"}`}>${formatMoney(Number(value))}</span>
+                          <span className={`text-xl font-extrabold tabular-nums ${index === 2 ? "text-coral-dark" : "text-navy"}`}>{costsRecorded ? `$${formatMoney(Number(value))}` : ADD_COSTS_LABEL}</span>
                         </div>
                         <p className="mt-1 text-xs font-semibold leading-relaxed text-muted">{String(helper)}</p>
                       </div>
@@ -355,11 +366,11 @@ export default function PricingPage() {
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-aqua-faint p-4">
                       <p className="text-xs font-bold text-muted">Break-even</p>
-                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">{!costsRecorded ? "Add costs" : metrics.breakEvenUnits === null ? "Not yet" : `${metrics.breakEvenUnits} ${metrics.breakEvenUnits === 1 ? "unit" : "units"}`}</p>
+                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">{!costsRecorded ? ADD_COSTS_LABEL : breakEvenLabel(metrics)}</p>
                     </div>
                     <div className="rounded-2xl bg-aqua-faint p-4">
                       <p className="text-xs font-bold text-muted">Monthly costs</p>
-                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">${formatMoney(metrics.monthlyCost)}</p>
+                      <p className="mt-1 break-words text-xl font-extrabold tabular-nums text-navy">{costsRecorded ? `$${formatMoney(metrics.monthlyCost)}` : ADD_COSTS_LABEL}</p>
                     </div>
                   </div>
                 </StitchCard>

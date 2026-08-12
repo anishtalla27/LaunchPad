@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AppStateProvider } from "@/context/AppStateContext";
 import SetupPage from "@/pages/SetupPage";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
 
 function renderSetupPage() {
   return render(

@@ -7,9 +7,12 @@ import type {
 import { supabase } from "@/lib/supabase/client";
 import {
   markPersistenceLocal,
+  markPersistencePaused,
+  markPersistenceRetrying,
   markPersistenceSaved,
   markPersistenceSaving,
 } from "@/lib/supabase/sync-status";
+import { withPersistenceRetry } from "@/lib/supabase/retry-policy";
 import { markTrackerCacheSynced } from "@/lib/supabase/cache-meta";
 
 const trackerQueues = new Map<string, Promise<void>>();
@@ -38,7 +41,7 @@ async function replaceTable(
   client: SupabaseClient,
   table: string,
   rows: Array<Record<string, unknown>>,
-  conflict = "id"
+  conflict = "id,owner_id"
 ) {
   if (rows.length > 0) {
     throwIfError(await client.from(table).upsert(rows, { onConflict: conflict }));
@@ -50,9 +53,50 @@ async function replaceTable(
   if (stale.length > 0) throwIfError(await client.from(table).delete().in("id", stale));
 }
 
+export function sanitizeTrackerRelationships(data: TrackerData, savedProductIds: ReadonlySet<string>): TrackerData {
+  const trackerProductIds = new Set(data.inventory.map((item) => item.id));
+  const materialIds = new Set(data.materials.map((item) => item.id));
+  const validSavedProductId = (id: string | null | undefined): string | null =>
+    typeof id === "string" && savedProductIds.has(id) ? id : null;
+  const validTrackerProductId = (id: string | null | undefined): string | null =>
+    typeof id === "string" && trackerProductIds.has(id) ? id : null;
+
+  return {
+    ...data,
+    inventory: data.inventory.map((item) => ({
+      ...item,
+      savedProductId: validSavedProductId(item.savedProductId),
+    })),
+    materials: data.materials.map((item) => {
+      const usedForProductId = validTrackerProductId(item.usedForProductId);
+      return {
+        ...item,
+        usedForProductId,
+        usedForProductName: usedForProductId ? item.usedForProductName : "",
+      };
+    }),
+    productionRecords: data.productionRecords.map((record) => ({
+      ...record,
+      trackerProductId: validTrackerProductId(record.trackerProductId),
+      savedProductId: validSavedProductId(record.savedProductId),
+      suppliesUsed: record.suppliesUsed.filter((usage) => materialIds.has(usage.materialId)),
+    })),
+    sales: data.sales.map((sale) => ({
+      ...sale,
+      inventoryItemId: validTrackerProductId(sale.inventoryItemId),
+      savedProductId: validSavedProductId(sale.savedProductId),
+    })),
+  };
+}
+
 export async function saveTrackerRemote(data: TrackerData, clientOverride?: SupabaseClient) {
   const client = await authenticatedClient(clientOverride ?? supabase);
-  await replaceTable(client, "tracker_products", data.inventory.map((item) => ({
+  const productsResult = await client.from("products").select("id");
+  throwIfError(productsResult);
+  const savedProductIds = new Set((productsResult.data ?? []).map((row) => String(row.id)));
+  const sanitized = sanitizeTrackerRelationships(data, savedProductIds);
+
+  await replaceTable(client, "tracker_products", sanitized.inventory.map((item) => ({
     id: item.id,
     saved_product_id: item.savedProductId ?? null,
     name: item.name,
@@ -63,7 +107,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     low_stock_at: nullableNumber(item.lowStockAt),
   })));
 
-  await replaceTable(client, "inventory_materials", data.materials.map((item) => ({
+  await replaceTable(client, "inventory_materials", sanitized.materials.map((item) => ({
     id: item.id,
     name: item.name,
     quantity_available: item.quantityAvailable,
@@ -75,7 +119,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     low_stock_at: nullableNumber(item.lowStockAt),
   })));
 
-  await replaceTable(client, "production_records", data.productionRecords.map((item) => ({
+  await replaceTable(client, "production_records", sanitized.productionRecords.map((item) => ({
     id: item.id,
     tracker_product_id: item.trackerProductId,
     saved_product_id: item.savedProductId ?? null,
@@ -84,7 +128,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     produced_at: item.producedAt,
   })));
 
-  await replaceTable(client, "production_material_usage", data.productionRecords.flatMap((record) =>
+  await replaceTable(client, "production_material_usage", sanitized.productionRecords.flatMap((record) =>
     record.suppliesUsed.map((usage) => ({
       id: `${record.id}:${usage.materialId}`,
       production_record_id: record.id,
@@ -93,7 +137,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     }))
   ));
 
-  await replaceTable(client, "sales", data.sales.map((item) => ({
+  await replaceTable(client, "sales", sanitized.sales.map((item) => ({
     id: item.id,
     sale_date: nullableDate(item.date),
     product_name: item.productName,
@@ -105,7 +149,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     note: item.note,
   })));
 
-  await replaceTable(client, "expenses", data.expenses.map((item) => ({
+  await replaceTable(client, "expenses", sanitized.expenses.map((item) => ({
     id: item.id,
     expense_date: nullableDate(item.date),
     name: item.name,
@@ -114,7 +158,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     note: item.note,
   })));
 
-  await replaceTable(client, "goals", data.goals.map((item) => ({
+  await replaceTable(client, "goals", sanitized.goals.map((item) => ({
     id: item.id,
     name: item.name,
     goal_type: item.type,
@@ -124,7 +168,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     current_value: item.currentValue ?? null,
   })));
 
-  await replaceTable(client, "events", data.events.map((item) => ({
+  await replaceTable(client, "events", sanitized.events.map((item) => ({
     id: item.id,
     name: item.name,
     event_date: nullableDate(item.date),
@@ -140,7 +184,7 @@ export async function saveTrackerRemote(data: TrackerData, clientOverride?: Supa
     improvements: item.improvements,
   })));
 
-  await replaceTable(client, "feedback", data.feedback.map((item) => ({
+  await replaceTable(client, "feedback", sanitized.feedback.map((item) => ({
     id: item.id,
     feedback_date: nullableDate(item.date),
     source: item.source,
@@ -160,16 +204,13 @@ export function enqueueTrackerSync(data: TrackerData) {
   const next = previous
     .catch(() => undefined)
     .then(async () => {
-      try {
-        await saveTrackerRemote(data);
-      } catch {
-        await new Promise((resolve) => window.setTimeout(resolve, 700));
-        await saveTrackerRemote(data);
-      }
+      await withPersistenceRetry(() => saveTrackerRemote(data), ({ error, retryCount, delayMs }) => {
+        markPersistenceRetrying(error, retryCount, delayMs);
+      });
       markTrackerCacheSynced();
     })
     .then(markPersistenceSaved)
-    .catch(markPersistenceLocal)
+    .catch(markPersistencePaused)
     .finally(() => {
       if (trackerQueues.get(key) === next) trackerQueues.delete(key);
     });
