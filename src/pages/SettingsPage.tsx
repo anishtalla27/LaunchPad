@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Cloud, HardDrive } from "lucide-react";
 import { AuthPanel } from "@/components/ui/auth-panel";
 import { AccountDeletionDialog } from "@/components/ui/account-deletion-dialog";
@@ -9,14 +9,30 @@ import { SaveStatus } from "@/components/ui/save-status";
 import { clearAllLaunchpadDeviceData } from "@/lib/identity-storage";
 import logo from "../../logo.png";
 
+type SettingsReturnState = {
+  returnTo?: string;
+  returnLabel?: string;
+};
+
+function settingsReturnTarget(state: unknown) {
+  const { returnTo, returnLabel } = (state ?? {}) as SettingsReturnState;
+  const isSafeInternalPath = typeof returnTo === "string" && returnTo.startsWith("/") && !returnTo.startsWith("//");
+  return {
+    path: isSafeInternalPath ? returnTo : "/",
+    label: typeof returnLabel === "string" && returnLabel.trim() ? returnLabel : "home",
+  };
+}
+
 export default function SettingsPage() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const [newPassword, setNewPassword] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const recovery = params.get("mode") === "recovery";
+  const returnTarget = settingsReturnTarget(location.state);
   const providers = auth.session?.user.identities?.map((item) => item.provider).join(", ") || (auth.isAnonymous ? "Guest" : "Email");
 
   const changePassword = async (event: React.FormEvent) => {
@@ -43,7 +59,7 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-white via-[#f4fbfc] to-aqua">
       <header className="flex items-center justify-between border-b border-sky-soft bg-white px-4 py-3">
-        <button onClick={() => navigate("/tracker")} className="min-h-11 rounded-xl border-2 border-muted-line px-4 text-sm font-bold">Back to tracker</button>
+        <button onClick={() => navigate(returnTarget.path)} className="min-h-11 rounded-xl border-2 border-muted-line px-4 text-sm font-bold">Back to {returnTarget.label}</button>
         <img src={logo} alt="LaunchPad logo" className="h-12 w-auto" />
         <SaveStatus />
       </header>
@@ -62,7 +78,7 @@ export default function SettingsPage() {
             <button type="button" disabled={auth.busy} onClick={async () => { const result = await auth.signOut(); if (result.ok) navigate("/"); }} className="mt-6 min-h-11 rounded-xl border-2 border-danger px-4 font-bold text-danger hover:bg-red-50">Sign out</button>
           </> : <>
             <div className="mb-5 flex items-start gap-3"><HardDrive className="mt-1 h-6 w-6 text-coral-dark" /><div><h2 className="text-xl font-extrabold text-ink">Saving as a guest</h2><p className="text-sm text-muted">{auth.availability === "local-only" ? "Your work stays in this browser. Cloud accounts are not offered in this release." : "Your work is saved on this device and under a private anonymous Supabase user."}</p></div></div>
-            <AuthPanel onSuccess={() => navigate("/tracker")} />
+            <AuthPanel onSuccess={() => navigate(returnTarget.path)} />
           </>}
           {(notice || auth.error) && <p role="status" className="mt-4 rounded-xl bg-aqua px-3 py-2 text-sm font-semibold">{auth.error ?? notice}</p>}
         </section>

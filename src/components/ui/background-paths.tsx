@@ -121,7 +121,7 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                     <button type="button" onClick={() => navigate("/tracker?tab=products")} className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold text-sky-deep transition hover:bg-aqua focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral" aria-label="My Products">
                         <ClipboardList className="h-4 w-4" /><span className="hidden lg:inline">My Products</span>
                     </button>
-                    <button type="button" onClick={() => navigate("/settings")} className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold text-sky-deep transition hover:bg-aqua focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral" aria-label="Settings">
+                    <button type="button" onClick={() => navigate("/settings", { state: { returnTo: "/", returnLabel: "home" } })} className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold text-sky-deep transition hover:bg-aqua focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral" aria-label="Settings">
                         <Settings className="h-4 w-4" /><span className="hidden lg:inline">Settings</span>
                     </button>
                 </nav>

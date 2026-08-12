@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { Settings } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
@@ -28,6 +28,7 @@ export function SetupWorkspaceShell({
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { state } = useAppState();
   const fixedReady = state.fixedCosts.every(isFixedCostComplete);
   const variableReady = state.variableCosts.every(isVariableCostComplete);
@@ -80,6 +81,7 @@ export function SetupWorkspaceShell({
 
           <Link
             to="/settings"
+            state={{ returnTo: `${location.pathname}${location.search}`, returnLabel: "setup" }}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-navy transition hover:bg-aqua active:scale-[0.98]"
             aria-label="Settings"
           >

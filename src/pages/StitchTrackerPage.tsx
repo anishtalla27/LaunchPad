@@ -1,5 +1,5 @@
 import { Children, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   BarChart3,
   Boxes,
@@ -839,6 +839,7 @@ function GoalsTab() {
 
 export default function StitchTrackerPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const auth = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -846,6 +847,7 @@ export default function StitchTrackerPage() {
   const focusSale = searchParams.get("action") === "new-sale";
   const sampleLoaded = searchParams.get("sample") === "loaded";
   const accountLabel = auth.isPermanent && auth.session?.user.email ? auth.session.user.email : "Guest";
+  const openSettings = () => navigate("/settings", { state: { returnTo: `${location.pathname}${location.search}`, returnLabel: "Track My Business" } });
 
   function setTab(tab: TabKey, action?: string) {
     const next: Record<string, string> = { tab };
@@ -859,9 +861,9 @@ export default function StitchTrackerPage() {
         <button type="button" onClick={() => navigate("/")} className="flex h-full w-52 items-center border-r border-[#e3ebec] px-4 text-left font-display text-base font-bold text-[#c6440f] md:px-5">LaunchPad</button>
         <nav className="ml-auto flex items-center gap-1 px-3 text-xs font-semibold sm:gap-2 sm:px-5" aria-label="Business links">
           <button type="button" onClick={() => navigate("/results")} className="hidden rounded-lg px-3 py-2 text-[#3a3b45] hover:bg-[#f2fafb] sm:block">Results</button>
-          {auth.availability !== "local-only" && !auth.isPermanent && <button type="button" onClick={() => navigate("/settings")} className="min-h-11 rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
+          {auth.availability !== "local-only" && !auth.isPermanent && <button type="button" onClick={openSettings} className="min-h-11 rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
           <SaveStatus className="flex min-h-8 items-center" />
-          <button type="button" onClick={() => navigate("/settings")} aria-label="Account settings" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#3a3b45] hover:bg-[#f2fafb]"><Settings className="h-4 w-4" /></button>
+          <button type="button" onClick={openSettings} aria-label="Account settings" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#3a3b45] hover:bg-[#f2fafb]"><Settings className="h-4 w-4" /></button>
         </nav>
       </header>
 
@@ -869,7 +871,7 @@ export default function StitchTrackerPage() {
         <aside className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-52 flex-none flex-col border-r border-[#e3ebec] bg-[#f2fafb] p-3 md:flex">
           <div className="px-2 pb-4 pt-2"><p className="font-display text-lg font-bold leading-tight">Track My<br />Business</p><p className="mt-1 text-[10px] font-semibold text-[#5b6472]">Dashboard</p></div>
           <nav className="space-y-1" aria-label="Business tracker sections">{TABS.map((tab) => { const Icon = tab.icon; const selected = tab.key === activeTab; return <button key={tab.key} type="button" onClick={() => setTab(tab.key)} aria-current={selected ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs font-bold transition ${selected ? "bg-[#5ac8db] text-[#0f5566]" : "text-[#3a3b45] hover:bg-white"}`}><Icon className="h-4 w-4" />{tab.label}</button>; })}</nav>
-          <div className="mt-auto border-t border-[#e3ebec] pt-3"><button type="button" onClick={() => navigate("/settings")} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white"><span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#ffe7dc] text-[#c6440f]"><UserRound className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate text-[11px] font-bold">{accountLabel}</span><span className="block text-[9px] text-[#5b6472]">{auth.isPermanent ? "Synced account" : "Saving locally"}</span></span></button></div>
+          <div className="mt-auto border-t border-[#e3ebec] pt-3"><button type="button" onClick={openSettings} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-white"><span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-[#ffe7dc] text-[#c6440f]"><UserRound className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate text-[11px] font-bold">{accountLabel}</span><span className="block text-[9px] text-[#5b6472]">{auth.isPermanent ? "Synced account" : "Saving locally"}</span></span></button></div>
         </aside>
 
         <main id="main-content" className="assistant-clearance min-w-0 flex-1 px-4 pb-32 pt-6 transition-[padding] sm:px-6 lg:px-8 md:pb-28"><div className="mx-auto max-w-[1180px]">

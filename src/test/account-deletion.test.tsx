@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SettingsPage from "@/pages/SettingsPage";
 import { AccountDeletionDialog } from "@/components/ui/account-deletion-dialog";
 
@@ -78,5 +78,35 @@ describe("account deletion controls", () => {
     expect(screen.queryByText(/deletes this account/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Keep device data" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Erase permanently" })).toBeDisabled();
+  });
+
+  it("returns to the home screen by default instead of sending home users to the tracker", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <Routes>
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/" element={<p>Home destination</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Back to home" }));
+    expect(screen.getByText("Home destination")).toBeInTheDocument();
+  });
+
+  it("returns to the exact tracker view when settings was opened from the tracker", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/settings", state: { returnTo: "/tracker?tab=sales", returnLabel: "Track My Business" } }]}>
+        <Routes>
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/tracker" element={<p>Sales destination</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole("button", { name: "Back to Track My Business" }));
+    expect(screen.getByText("Sales destination")).toBeInTheDocument();
   });
 });
