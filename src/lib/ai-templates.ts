@@ -449,6 +449,44 @@ export interface TrackerTemplateContext {
   inventory?: Array<{ id: string; name: string }>;
 }
 
+export interface ImprovementAdviceContext {
+  productName?: string;
+  targetCustomer?: string;
+}
+
+export const BULK_TRACKER_DELETE_RESPONSE = "I can't delete all tracker data through the assistant. Nothing was deleted. Delete one specific record at a time so LaunchPad can show exactly what will be removed and ask for confirmation.";
+
+export function isBulkTrackerDeleteRequest(input: string): boolean {
+  return /\b(?:delete|remove|clear|erase|wipe)\b[^.!?]{0,80}\b(?:all|every|everything)\b|\b(?:all|every)\b[^.!?]{0,80}\b(?:data|records?|entries|activity)\b[^.!?]{0,40}\b(?:delete|remove|clear|erase|wipe)\b/i.test(input);
+}
+
+export function foodSafetyBoundaryResponse(input: string): string | null {
+  const mentionsFood = /\b(?:food|brown(?:ie|ies)|cookie|cake|cupcake|bake|ingredient|egg|dairy|meat|drink|recipe|serve|eat|refrigerat|shelf[- ]stable|temperature)\b/i.test(input);
+  const asksAboutSafety = /\b(?:safe|safety|sit out|leave out|unrefrigerated|refrigerat|shelf[- ]stable|how long|all day|temperature|spoiled?|expire)\b/i.test(input);
+  if (!mentionsFood || !asksAboutSafety) return null;
+  return "I can help with general planning, but I can't confirm that food is safe to serve or how long it can sit out. Ask a parent or teacher and the event organizer to check the food-safety rules for your exact recipe and event. Until they confirm, keep it properly temperature-controlled and do not serve anything you are unsure about.";
+}
+
+export function proactiveImprovementAdvice(
+  input: string,
+  context: ImprovementAdviceContext = {}
+): string | null {
+  const asksForExperiment = /\b(?:what|which|how|give me|suggest)\b[^.!?]{0,120}\b(?:improv|test|try|experiment|next step|first step|idea)\b|\b(?:one|first|best|practical)\b[^.!?]{0,80}\b(?:improvement|test|experiment|idea|step)\b/i.test(input);
+  if (!asksForExperiment || /^(?:set|change|update|add|record|delete|remove)\b/i.test(input.trim())) return null;
+
+  const described = input.match(/\b(?:sell|make|offer)\s+(.+?)\s+to\s+(.+?)(?:[.!?]|$)/i);
+  const productName = (described?.[1]?.trim() || context.productName?.trim() || "product").replace(/[.!?,;:]+$/g, "");
+  const targetCustomer = (described?.[2]?.trim() || context.targetCustomer?.trim() || "possible customers").replace(/[.!?,;:]+$/g, "");
+  const isFoodProduct = /\b(?:brown(?:ie|ies)|cookie|cake|cupcake|bake|snack|candy|drink|lemonade|food)\b/i.test(`${input} ${productName}`);
+  const variation = isFoodProduct ? "one small flavor or presentation change" : "one small feature or packaging change";
+
+  return `First, run a tiny preference test: ask 3 ${targetCustomer} to compare your current ${productName} with ${variation}, while keeping the price the same. Use the winner for your next 5 sales and record which version people choose and why. That gives you real evidence before spending more. After that, tell me whether sales, cost, or repeat customers is your biggest problem.`;
+}
+
+export function cleanAssistantRecordName(value: string): string {
+  return value.trim().replace(/[.!?,;:]+$/g, "").trim();
+}
+
 const ACTION_AFTER_CONNECTOR = /\b(?:and|then|also|plus)\b[^.!?]{0,100}\b(?:add|record|set|update|change|delete|remove|sell|sold|make|made|produce|buy|bought|purchase|restock|create|schedule|log)\b/i;
 const DISTINCT_TRACKER_INTENT = /\b(?:goals?|sold|sale\s+of|restock|inventory|made|produce|events?|feedback|delete|remove|update)\b/i;
 const PRICE_AND_SALES_REQUEST = /(?:\b(?:price|selling price)\b.*\b(?:monthly sales|units per month)\b|\b(?:monthly sales|units per month)\b.*\b(?:price|selling price)\b)/i;
@@ -459,6 +497,9 @@ export function isCompoundActionRequest(input: string): boolean {
 
 export function trackerAssistantTemplate(input: string, today: string, context: TrackerTemplateContext = {}): TrackerTemplateAction {
   const offlineResponse = { response: "I couldn't complete that request with the built-in helper. Try one tracker change at a time, or use the tracker form." };
+  if (isBulkTrackerDeleteRequest(input)) {
+    return { response: BULK_TRACKER_DELETE_RESPONSE };
+  }
   if (isCompoundActionRequest(input)) {
     return offlineResponse;
   }
@@ -496,7 +537,7 @@ export function trackerAssistantTemplate(input: string, today: string, context: 
     .find((candidate) => new RegExp(`\\b${candidate.replace(" ", "\\s+")}\\b`, "i").test(input)) ?? null;
   const named = input.match(/\bexpense\s+(?:named|called)\s+(.+?)(?=\s+today\b|\s+on\s+20\d{2}-\d{2}-\d{2}\b|$)/i)?.[1]?.trim();
   const spentOn = input.match(/\b(?:spent|paid)\s+\$\s*[0-9]+(?:\.[0-9]{1,2})?\s+(?:on|for)\s+(.+?)(?=\s+(?:for|in)\s+(?:Materials|Packaging|Booth Fee|Marketing|Tools|Other)\b|\s+today\b|\s+on\s+20\d{2}-\d{2}-\d{2}\b|$)/i)?.[1]?.trim();
-  const name = named ?? spentOn ?? null;
+  const name = named || spentOn ? cleanAssistantRecordName(named ?? spentOn ?? "") : null;
 
   if (!name || !amountMatch || !category || !date) {
     const needed = [!name && "the expense name", !amountMatch && "the amount", !category && "the category", !date && "today or a YYYY-MM-DD date"].filter(Boolean);

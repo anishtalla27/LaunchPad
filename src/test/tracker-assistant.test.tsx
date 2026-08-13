@@ -116,6 +116,31 @@ describe("Track My Business AI assistant", () => {
     });
   });
 
+  it("cleans punctuation from a natural-language expense name", async () => {
+    seedTracker();
+    renderTracker();
+    await sendMessage("Today I spent $3.50 on test packaging.");
+
+    expect(await screen.findByText("Recorded the test packaging expense for $3.50.")).toBeInTheDocument();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ name: string }> };
+    expect(saved.expenses).toMatchObject([{ name: "test packaging" }]);
+  });
+
+  it("refuses bulk deletion with a clear message and no model call", async () => {
+    seedTracker({
+      expenses: [{ id: "exp-keep", date: "2026-07-15", name: "Table fee", amount: 10, category: "Booth Fee", note: "" }],
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    renderTracker();
+    await sendMessage("Delete all my tracker data.");
+
+    expect(await screen.findByText(/can't delete all tracker data through the assistant/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing was deleted/i)).toBeInTheDocument();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: Array<{ id: string }> };
+    expect(saved.expenses.map((item) => item.id)).toEqual(["exp-keep"]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("updates existing expense and goal records by exact ID", async () => {
     seedTracker({
       expenses: [{ id: "exp-1", date: "2026-07-15", name: "Posters", amount: 12, category: "Marketing", note: "" }],

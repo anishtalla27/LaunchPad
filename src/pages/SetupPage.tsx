@@ -4,7 +4,13 @@ import { useAppState } from "@/context/AppStateContext";
 import { Hero1 } from "@/components/ui/hero-1";
 import { ProgressSteps } from "@/components/ui/progress-steps";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
-import { getSetupExamples, getSetupQuickOptions, setupConversationTemplate, categoryFromDescription } from "@/lib/ai-templates";
+import {
+  categoryFromDescription,
+  foodSafetyBoundaryResponse,
+  getSetupExamples,
+  getSetupQuickOptions,
+  setupConversationTemplate,
+} from "@/lib/ai-templates";
 import { generateAI, type AIProgress } from "@/lib/ai-provider";
 import { getAIErrorMessage } from "@/lib/ai-service-error";
 import { extractJsonObject } from "@/lib/safe-json";
@@ -168,6 +174,13 @@ export default function SetupPage() {
   const callAI = useCallback(async (history: Message[]) => {
     setIsTyping(true);
     try {
+      const lastUserInput = [...history].reverse().find((message) => message.role === "user")?.content ?? "";
+      const foodSafetyAnswer = foodSafetyBoundaryResponse(lastUserInput);
+      if (foodSafetyAnswer) {
+        setMessages((prev) => [...prev, { role: "assistant", content: foodSafetyAnswer }]);
+        return;
+      }
+
       const fallbackText = setupConversationTemplate(history, mode);
       const deterministicResponse = history.length === 0 || fallbackText.includes("PRODUCT_COMPLETE");
       const text = deterministicResponse

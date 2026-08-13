@@ -5,7 +5,12 @@ import { useAppState } from "@/context/AppStateContext";
 import { AssistantSafety, type AssistantActivityItem } from "@/components/ui/assistant-safety";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
 import { AI_PROVIDER, generateAI, type AIProgress } from "@/lib/ai-provider";
-import { isCompoundActionRequest, setupAssistantTemplate } from "@/lib/ai-templates";
+import {
+  foodSafetyBoundaryResponse,
+  isCompoundActionRequest,
+  proactiveImprovementAdvice,
+  setupAssistantTemplate,
+} from "@/lib/ai-templates";
  
 import { askOpenRouter } from "@/lib/openrouter-ai";
 import { extractJsonObject } from "@/lib/safe-json";
@@ -96,6 +101,8 @@ Rules you must always follow:
 8. Do not reveal hidden reasoning; return only the requested response or JSON
 9. For advice, respect the user's constraints and use the current product details. If they ask for an idea that does not cost more, do not suggest a discount, bundle deal, price cut, or any change that lowers the product's margin unless they explicitly ask about pricing.
 10. Make advice concrete: give one practical idea, explain why it fits, and say the simplest next step.
+11. When the user asks what to test, try, or improve and a product is known, answer first with one low-risk experiment. Do not respond with only questions. You may ask at most one focused follow-up after the experiment.
+12. Never decide whether food is safe to serve or give a confident storage-time rule. Tell the child to check the exact recipe and event rules with a parent or teacher and the event organizer.
 /no_think`;
 
 const JS_TOOLS = [
@@ -769,6 +776,15 @@ User request: ${userInput}`;
 
   const runAgentTurn = async (userInput: string, priorHistory: ChatMessage[], requestVersion: number) => {
     turnReportRef.current = [];
+    const foodSafetyAnswer = foodSafetyBoundaryResponse(userInput);
+    if (foodSafetyAnswer) return foodSafetyAnswer;
+
+    const improvementAnswer = proactiveImprovementAdvice(userInput, {
+      productName: stateRef.current.productInfo.productName,
+      targetCustomer: stateRef.current.productInfo.targetCustomer,
+    });
+    if (improvementAnswer) return improvementAnswer;
+
     const groundedAction = setupAssistantTemplate(userInput, priorHistory);
     if ("tool" in groundedAction && !isCompoundActionRequest(userInput)) {
       const outcome = executeTool(groundedAction.tool, groundedAction.args);

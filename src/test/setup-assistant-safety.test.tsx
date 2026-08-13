@@ -140,4 +140,39 @@ describe("Setup assistant safety controls", () => {
     expect(within(history).getByText(/updated selling price/i)).toBeInTheDocument();
     expect(within(history).getByText(/updated expected monthly sales/i)).toBeInTheDocument();
   });
+
+  it("answers a clear improvement question before asking for more details", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const user = userEvent.setup();
+    renderSetupAssistant();
+    await user.click(screen.getByRole("button", { name: /open assistant chat/i }));
+
+    await user.type(
+      screen.getByPlaceholderText("Type a message..."),
+      "I sell brownie flights to classmates. What one practical improvement should I test first?"
+    );
+    await user.click(screen.getByRole("button", { name: /send message to helper/i }));
+
+    expect(await screen.findByText(/ask 3 classmates to compare/i)).toBeInTheDocument();
+    expect(screen.getByText(/keeping the price the same/i)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not give authoritative food-safety timing advice", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const user = userEvent.setup();
+    renderSetupAssistant();
+    await user.click(screen.getByRole("button", { name: /open assistant chat/i }));
+
+    await user.type(
+      screen.getByPlaceholderText("Type a message..."),
+      "Can I leave brownie flights unrefrigerated all day at a school event?"
+    );
+    await user.click(screen.getByRole("button", { name: /send message to helper/i }));
+
+    expect(await screen.findByText(/can't confirm that food is safe/i)).toBeInTheDocument();
+    expect(screen.getByText(/parent or teacher and the event organizer/i)).toBeInTheDocument();
+    expect(screen.queryByText(/two hours/i)).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

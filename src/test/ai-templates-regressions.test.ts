@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  BULK_TRACKER_DELETE_RESPONSE,
   businessRatingTemplate,
+  cleanAssistantRecordName,
+  foodSafetyBoundaryResponse,
   getSetupExamples,
+  proactiveImprovementAdvice,
   mentorResponseTemplate,
   setupConversationTemplate,
   setupAssistantTemplate,
@@ -130,6 +134,39 @@ describe("AI template regressions", () => {
       tool: "add_expense",
       args: { name: "Poster board", amount: 6.25, category: "Marketing", date: "2026-08-09", note: "" },
     });
+  });
+
+  it("removes sentence punctuation from natural-language expense names", () => {
+    expect(trackerAssistantTemplate("Today I spent $3.50 on test packaging.", "2026-08-12")).toEqual({
+      tool: "add_expense",
+      args: { name: "test packaging", amount: 3.5, category: "Packaging", date: "2026-08-12", note: "" },
+    });
+    expect(cleanAssistantRecordName("  poster board...  ")).toBe("poster board");
+  });
+
+  it("blocks bulk tracker deletion with an accurate explanation", () => {
+    expect(trackerAssistantTemplate("Delete all my tracker data.", "2026-08-12")).toEqual({
+      response: BULK_TRACKER_DELETE_RESPONSE,
+    });
+  });
+
+  it("gives an answer-first experiment for a clear improvement request", () => {
+    const response = proactiveImprovementAdvice(
+      "I sell brownie flights to classmates. What one practical improvement should I test first?",
+      { productName: "Old product", targetCustomer: "old audience" }
+    );
+    expect(response).toContain("ask 3 classmates");
+    expect(response).toContain("current brownie flights");
+    expect(response).toContain("keeping the price the same");
+    expect(response).not.toMatch(/^Could you|^Can you|^What /i);
+  });
+
+  it("uses a firm boundary for food-safety questions", () => {
+    const response = foodSafetyBoundaryResponse("Can I leave brownie flights unrefrigerated all day at school?");
+    expect(response).toContain("can't confirm that food is safe");
+    expect(response).toContain("parent or teacher");
+    expect(response).toContain("event organizer");
+    expect(foodSafetyBoundaryResponse("How should I market my bracelets?")).toBeNull();
   });
 
   it("records the tracker helper's advertised sale and goal commands safely offline", () => {
