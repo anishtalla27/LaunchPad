@@ -99,6 +99,11 @@ describe("Results presentation helpers", () => {
     expect(breakEvenLabel(metrics({ breakEvenUnits: 0 }))).toMatch(/^0 sales/);
   });
 
+  it("uses the shared currency rounding in financial prose", () => {
+    expect(variableCostExplanation(metrics({ variableCostPerUnit: 1.575 }))).toContain("$1.58");
+    expect(fixedCostAllocationExplanation(metrics({ monthlyFixedCost: 1.575, fixedCostPerUnit: 1.575 }))).toContain("$1.58");
+  });
+
   it("labels comparison direction explicitly", () => {
     expect(comparisonDirection(5, 8, true)).toBe("better");
     expect(comparisonDirection(3, 4, false)).toBe("worse");

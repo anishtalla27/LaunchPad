@@ -75,7 +75,7 @@ describe("ResultsPage redesigned report", () => {
     expect(screen.getAllByText("+$80.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("66.7%").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: /monthly money flow/i })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /full cost per product/i })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /full cost per item/i })).toBeInTheDocument();
 
     await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
   });
@@ -137,7 +137,7 @@ describe("ResultsPage redesigned report", () => {
     // Revenue is still a real figure: it needs only the price and the sales goal.
     expect(screen.getAllByText("$2.25").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: /costs and profit cannot be calculated until costs are added/i })).toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /full cost per product/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /full cost per item/i })).not.toBeInTheDocument();
 
     const printRows = [...container.querySelectorAll(".results-print-row")];
     for (const label of [
@@ -232,6 +232,20 @@ describe("ResultsPage redesigned report", () => {
     await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(3));
   });
 
+  it("submits the results mentor with Enter exactly once", async () => {
+    const user = userEvent.setup();
+    seedCreateState();
+    renderResults();
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole("button", { name: /ask your ai mentor/i }));
+    await user.type(screen.getByLabelText("Ask your AI mentor"), "What should I test first?");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByText("What should I test first?")).toHaveLength(1);
+  });
+
   it("renders complete print content while keeping controls screen-only", async () => {
     seedCreateState();
     const { container } = renderResults();
@@ -265,7 +279,7 @@ describe("ResultsPage redesigned report", () => {
     await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(window.localStorage.getItem("launchpad_results_analysis_cache_v1")).not.toBeNull());
     const cache = JSON.parse(window.localStorage.getItem("launchpad_results_analysis_cache_v1") ?? "{}") as { contextKey?: string };
-    cache.contextKey = cache.contextKey?.replace(/^v4:/, "v3:");
+    cache.contextKey = cache.contextKey?.replace(/^v5:/, "v4:");
     window.localStorage.setItem("launchpad_results_analysis_cache_v1", JSON.stringify(cache));
     firstRender.unmount();
     aiMocks.generateAI.mockClear();

@@ -1,3 +1,8 @@
+import { categoryFromDescription } from "@/lib/product-type";
+import { formatMoney } from "@/lib/pricing-math";
+
+export { categoryFromDescription } from "@/lib/product-type";
+
 export interface TemplateChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -38,14 +43,6 @@ interface SetupAnswers {
 }
 
 export type SetupJourneyMode = "create" | "improve";
-
-export function categoryFromDescription(description: string) {
-  const value = description.toLowerCase();
-  if (/food|drink|snack|cookie|cake|lemonade/.test(value)) return "Food & Beverage";
-  if (/app|game|website|digital|download/.test(value)) return "Digital Product";
-  if (/service|wash|walk|lesson|help/.test(value)) return "Service";
-  return "Physical Product";
-}
 
 function wordCount(value: string) {
   return value.split(/\s+/).filter(Boolean).length;
@@ -379,23 +376,35 @@ export function businessRatingTemplate(input: BusinessTemplateInput) {
   const healthyMargin = input.marginPct >= 25;
   const rating = !profitable ? 2 : healthyMargin ? 4.5 : input.marginPct >= 10 ? 3.5 : 3;
   const verdict = profitable
-    ? `${input.productName} can earn about $${input.profitPerUnit.toFixed(2)} per sale. ${healthyMargin ? "That gives you a strong cushion for surprises - great planning!" : "You have a working plan, and testing a slightly higher price or lower costs could make it even stronger."}`
+    ? `${input.productName} can earn about $${formatMoney(input.profitPerUnit)} per sale. ${healthyMargin ? "That gives you a strong cushion for surprises - great planning!" : "You have a working plan, and testing a slightly higher price or lower costs could make it even stronger."}`
     : `${input.productName} currently costs more to make than its selling price. Try raising the price or lowering costs so every sale helps your business grow.`;
   return { rating, verdict };
 }
 
 export function customerReviewsTemplate(input: BusinessTemplateInput): TemplateReview[] {
   const names = ["Maya", "Leo", "Ava", "Noah", "Zoe", "Eli", "Mia", "Sam", "Nora", "Ben"];
+  const ages = [12, 14, 11, 13, 10, 15, 12, 14, 11, 13];
+  const customer = (input.targetCustomer || "its customers").trim().replace(/[.!?,;:]+$/g, "");
+  const price = `$${formatMoney(input.sellingPrice)}`;
+  const reactions = [
+    `${input.productName} sounds fun and easy to understand. I would want to see the colors or choices before picking mine.`,
+    `I like that ${input.productName} is made for ${customer}. A quick photo or sample would help me decide.`,
+    `The idea is interesting, but I would want to know exactly what comes with it before paying ${price}.`,
+    `${input.productName} feels like something I could share with a friend. The special feature makes it memorable.`,
+    `The name caught my attention, and the plan sounds clear. I would be curious to try a small first version.`,
+    `I might buy ${input.productName}, but I would compare the ${price} price with another option first.`,
+    `This seems useful for ${customer}. Showing how it works in one short example would make it even stronger.`,
+    `I like the idea and would tell a friend about it if the first one worked well.`,
+    `I understand the product, but I still have questions about how long it lasts and what makes it different.`,
+    `${input.productName} has a friendly idea behind it. A few customer photos or comments would build my trust.`,
+  ];
   return names.map((name, index) => {
     const constructive = index === 2 || index === 5 || index === 8;
-    const age = index % 4 === 0 ? 34 + index : 9 + (index % 6);
     return {
       name,
-      age,
+      age: ages[index],
       rating: constructive ? 3 : index % 3 === 0 ? 5 : 4,
-      text: constructive
-        ? `The idea for ${input.productName} sounds interesting. I'd want to learn a little more before deciding if the $${input.sellingPrice.toFixed(2)} price is right for me.`
-        : `${input.productName} sounds like a fun idea for ${input.targetCustomer || "its customers"}. The plan is easy to understand, and I would be curious to try it!`,
+      text: reactions[index],
       tag: constructive ? "Needs work 🔧" : "Love it ❤️",
     };
   });
@@ -409,9 +418,9 @@ export function mentorResponseTemplate(input: BusinessTemplateInput, question: s
   }
 
   const questionText = question.toLowerCase();
-  const price = `$${input.sellingPrice.toFixed(2)}`;
-  const cost = `$${input.costPerUnit.toFixed(2)}`;
-  const profit = `$${input.profitPerUnit.toFixed(2)}`;
+  const price = `$${formatMoney(input.sellingPrice)}`;
+  const cost = `$${formatMoney(input.costPerUnit)}`;
+  const profit = `$${formatMoney(input.profitPerUnit)}`;
   const margin = `${input.marginPct.toFixed(1)}%`;
 
   if (/\b(lower|reduce|decrease|change|raise|increase)\b.*\bprice\b|\bprice\b.*\b(lower|reduce|decrease|change|raise|increase)\b/.test(questionText)) {

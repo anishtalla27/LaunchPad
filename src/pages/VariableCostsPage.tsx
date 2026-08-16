@@ -33,6 +33,7 @@ import {
   isVariableCostComplete,
   variableCostPerProduct,
 } from "@/lib/pricing-math";
+import { saleUnitLabels } from "@/lib/product-type";
 
 const CATEGORY_OPTIONS: Array<{ value: VariableCostCategory; label: string }> = [
   { value: "Materials", label: "Materials" },
@@ -211,11 +212,11 @@ function VariableCostEditor({
 
 export default function VariableCostsPage() {
   const navigate = useNavigate();
-  const { state, addVariableCost, updateVariableCost, deleteVariableCost } = useAppState();
+  const { state, addVariableCost, updateVariableCost, deleteVariableCost, updateProductInfo } = useAppState();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [deleteCandidateId, setDeleteCandidateId] = useState<string | null>(null);
   const [assistantHighlight, setAssistantHighlight] = useState(false);
-  const serviceMode = /service/i.test(state.productInfo.category);
+  const { service: serviceMode } = saleUnitLabels(state.productInfo);
 
   const activeItem = state.variableCosts.find((item) => item.id === activeId) ?? null;
   const completeItems = state.variableCosts.filter(isVariableCostComplete);
@@ -260,6 +261,26 @@ export default function VariableCostsPage() {
           </div>
           <SaveStatus className="m-0 rounded-full border border-sky-soft bg-white px-4 py-2 text-left" />
         </header>
+
+        <section className="mt-6 rounded-2xl border border-sky-soft bg-white p-5 shadow-card" aria-labelledby="offering-type-heading">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-end">
+            <div>
+              <h2 id="offering-type-heading" className="text-lg font-extrabold text-navy">What are you selling?</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">Choose the type so LaunchPad uses the right words for costs, pricing, and results. This does not change your math.</p>
+            </div>
+            <label className={stitchLabelClass}>
+              Product or service
+              <select
+                value={/^service$/i.test(state.productInfo.category.trim()) ? "service" : "product"}
+                onChange={(event) => updateProductInfo({ category: event.target.value === "service" ? "Service" : "Physical Product" })}
+                className={`${stitchInputClass} mt-1 w-full`}
+              >
+                <option value="product">Physical product</option>
+                <option value="service">Service</option>
+              </select>
+            </label>
+          </div>
+        </section>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(19rem,0.85fr)]">
           <div className="min-w-0 space-y-6">

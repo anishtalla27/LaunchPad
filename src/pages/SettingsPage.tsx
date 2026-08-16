@@ -33,7 +33,9 @@ export default function SettingsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const recovery = params.get("mode") === "recovery";
   const returnTarget = settingsReturnTarget(location.state);
-  const providers = auth.session?.user.identities?.map((item) => item.provider).join(", ") || (auth.isAnonymous ? "Guest" : "Email");
+  const identityProviders = auth.session?.user.identities?.map((item) => item.provider) ?? [];
+  const providers = identityProviders.join(", ") || (auth.isAnonymous ? "Guest" : "Unknown");
+  const hasEmailIdentity = identityProviders.includes("email");
 
   const changePassword = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -70,11 +72,19 @@ export default function SettingsPage() {
         <section className="mt-6 rounded-3xl border-2 border-sky-soft bg-white p-6 shadow-card">
           {auth.isPermanent ? <>
             <div className="flex items-start gap-3"><Cloud className="mt-1 h-6 w-6 text-sky-deep" /><div><h2 className="text-xl font-extrabold text-ink">Synced account</h2><p className="text-sm text-muted">{auth.session?.user.email}</p><p className="mt-1 text-xs font-semibold text-muted">Sign-in method: {providers}</p></div></div>
-            <form onSubmit={changePassword} className="mt-6 border-t border-muted-line pt-5">
-              <label className="text-sm font-bold text-ink">{recovery ? "Choose a new password" : "Change password"}<input type="password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border-2 border-sky-soft px-3 outline-none focus:border-coral" placeholder="At least 8 characters" /></label>
-              <button disabled={auth.busy} className="mt-3 min-h-11 rounded-xl bg-coral-dark px-4 font-bold text-white disabled:opacity-50">Update password</button>
-            </form>
-            <button type="button" disabled={auth.busy || !auth.session?.user.email} onClick={async () => { const result = await auth.sendPasswordReset(auth.session?.user.email ?? ""); setNotice(result.message ?? null); }} className="mt-3 min-h-11 rounded-xl bg-aqua px-4 text-sm font-bold text-sky-deep disabled:opacity-50">Email me a password reset link</button>
+            {hasEmailIdentity ? <>
+              <form onSubmit={changePassword} className="mt-6 border-t border-muted-line pt-5">
+                <label className="text-sm font-bold text-ink">{recovery ? "Choose a new password" : "Change password"}<input type="password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border-2 border-sky-soft px-3 outline-none focus:border-coral" placeholder="At least 8 characters" /></label>
+                <button disabled={auth.busy} className="mt-3 min-h-11 rounded-xl bg-coral-dark px-4 font-bold text-white disabled:opacity-50">Update password</button>
+              </form>
+              <button type="button" disabled={auth.busy || !auth.session?.user.email} onClick={async () => { const result = await auth.sendPasswordReset(auth.session?.user.email ?? ""); setNotice(result.message ?? null); }} className="mt-3 min-h-11 rounded-xl bg-aqua px-4 text-sm font-bold text-sky-deep disabled:opacity-50">Email me a password reset link</button>
+            </> : (
+              <div className="mt-6 rounded-2xl border border-sky-soft bg-aqua-faint px-4 py-3 text-sm font-semibold leading-relaxed text-ink">
+                {identityProviders.includes("google")
+                  ? "This account signs in with Google. Continue with Google when you return; LaunchPad does not add a separate password to this account."
+                  : "Use your connected sign-in provider when you return. Password changes are managed by that provider."}
+              </div>
+            )}
             <button type="button" disabled={auth.busy} onClick={async () => { const result = await auth.signOut(); if (result.ok) navigate("/"); }} className="mt-6 min-h-11 rounded-xl border-2 border-danger px-4 font-bold text-danger hover:bg-red-50">Sign out</button>
           </> : <>
             <div className="mb-5 flex items-start gap-3"><HardDrive className="mt-1 h-6 w-6 text-coral-dark" /><div><h2 className="text-xl font-extrabold text-ink">Saving as a guest</h2><p className="text-sm text-muted">{auth.availability === "local-only" ? "Your work stays in this browser. Cloud accounts are not offered in this release." : "Your work is saved on this device and under a private anonymous Supabase user."}</p></div></div>

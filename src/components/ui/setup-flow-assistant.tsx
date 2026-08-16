@@ -15,6 +15,8 @@ import {
 import { askOpenRouter } from "@/lib/openrouter-ai";
 import { extractJsonObject } from "@/lib/safe-json";
 import { limitProductName } from "@/lib/product-name";
+import { formatMoney } from "@/lib/pricing-math";
+import { buildStateSystemNote, fixedCostAnswer } from "@/lib/setup-assistant-grounding";
 import type {
   AppState,
   FixedCostCategory,
@@ -239,10 +241,6 @@ function getPositiveNumber(value: unknown): number | null {
   return value;
 }
 
-function formatMoney(value: number): string {
-  return value.toFixed(2);
-}
-
 function cloneAppState(state: AppState): AppState {
   return JSON.parse(JSON.stringify(state)) as AppState;
 }
@@ -253,44 +251,6 @@ function sameAppState(left: AppState, right: AppState): boolean {
 
 function activityLabel(message: string): string {
   return message.trim().replace(/[.]$/, "");
-}
-
-function buildStateSystemNote(state: AppState): string {
-  const visibleState = {
-    journeyMode: state.journeyMode,
-    productInfo: {
-      name: state.productInfo.productName,
-      description: state.productInfo.productDescription,
-      targetCustomer: state.productInfo.targetCustomer,
-      specialFeature: state.productInfo.specialFeature,
-      category: state.productInfo.category,
-      currentChallenge: state.productInfo.currentChallenge,
-      improvementGoal: state.productInfo.improvementGoal,
-      inspiration: state.productInfo.inspiration,
-    },
-    fixedCosts: state.fixedCosts.map((item) => ({
-      id: item.id,
-      name: item.name,
-      amount: item.totalCost,
-      type: item.type,
-      months: item.monthsOfUse,
-      category: item.category,
-    })),
-    variableCosts: state.variableCosts.map((item) => ({
-      id: item.id,
-      name: item.name,
-      pricePerPack: item.pricePerPack,
-      unitsPerPack: item.unitsPerPack,
-      unitsPerProduct: item.unitsPerProduct,
-      category: item.category,
-    })),
-    pricing: {
-      sellingPrice: state.pricing.sellingPrice,
-      unitsPerMonth: state.pricing.unitsPerMonth,
-    },
-  };
-
-  return `Current product state (source of truth):\n${JSON.stringify(visibleState, null, 2)}`;
 }
 
 function extractToolCalls(message: {
@@ -779,6 +739,9 @@ User request: ${userInput}`;
     const foodSafetyAnswer = foodSafetyBoundaryResponse(userInput);
     if (foodSafetyAnswer) return foodSafetyAnswer;
 
+    const fixedCostsAnswer = fixedCostAnswer(userInput, stateRef.current);
+    if (fixedCostsAnswer) return fixedCostsAnswer;
+
     const improvementAnswer = proactiveImprovementAdvice(userInput, {
       productName: stateRef.current.productInfo.productName,
       targetCustomer: stateRef.current.productInfo.targetCustomer,
@@ -792,7 +755,7 @@ User request: ${userInput}`;
       addToast(outcome.toast);
       return outcome.result;
     }
-    if (/\bfixed cost\b/i.test(userInput) && "response" in groundedAction) {
+    if (/\bfixed costs?\b/i.test(userInput) && "response" in groundedAction) {
       return groundedAction.response;
     }
 
@@ -1096,6 +1059,11 @@ User request: ${userInput}`;
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (!isResponding && inputValue.trim()) event.currentTarget.form?.requestSubmit();
+                }}
                 placeholder={isResponding ? "LaunchPad is thinking..." : "Type a message..."}
                 disabled={isResponding}
                 className="flex-1 bg-white outline-none text-sm text-ink placeholder-muted-soft px-2"

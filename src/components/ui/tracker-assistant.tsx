@@ -649,7 +649,7 @@ export function TrackerAssistant() {
     const previousWrite = fingerprint ? recentWritesRef.current.get(fingerprint) : undefined;
     const isRecentDuplicate = ADD_ONLY_TOOLS.has(toolName) && previousWrite !== undefined && Date.now() - previousWrite < DUPLICATE_WINDOW_MS;
     if (isRecentDuplicate) {
-      return { ok: true, message: "That exact action was already recorded, so I did not add a duplicate." };
+      return { ok: true, changed: false, message: "That exact action was already recorded, so I did not add a duplicate." };
     }
     const outcome = execute(toolName, parsedArgs);
     if (outcome.ok && outcome.changed !== false) {
@@ -665,8 +665,7 @@ export function TrackerAssistant() {
   };
 
   const run = async (userInput: string, history: ChatMessage[]) => {
-    const turnResults: string[] = [];
-    let working: ApiMessage[] = [
+    const working: ApiMessage[] = [
       { role: "system", content: SYSTEM_PROMPT },
       ...history.slice(-8).map((item) => ({ role: item.role, content: item.content })),
       { role: "system", content: stateNote(dataRef.current) },
@@ -677,7 +676,6 @@ export function TrackerAssistant() {
       const response = await askOpenRouter({ messages: working, tools: TOOLS, toolChoice: "auto", maxTokens: 500, temperature: 0, seed: ASSISTANT_SEED });
       const calls = (response.tool_calls ?? []) as ToolCall[];
       if (calls.length === 0) {
-        if (turnResults.length > 0) return turnResults.join(" ");
         return response.content?.trim() || "Tell me what you want to track, and I’ll help.";
       }
       const clarification = calls.find((call) => call.function?.name === "ask_clarification");
@@ -692,19 +690,33 @@ export function TrackerAssistant() {
           : outcome.message;
       }
 
-      const results: ApiMessage[] = [];
+      const changed: string[] = [];
+      const unchanged: string[] = [];
+      const failed: string[] = [];
       for (const call of calls) {
         const toolName = call.function?.name ?? "unknown";
         const parsedArgs = argsOf(call.function?.arguments);
         const outcome = executeSafely(toolName, parsedArgs);
-        turnResults.push(outcome.ok ? `Succeeded: ${outcome.message}` : `Failed: ${outcome.error}`);
-        results.push({ role: "tool", tool_call_id: call.id ?? `tool-${step}`, name: toolName, content: JSON.stringify(outcome.ok ? { result: outcome.message } : { isError: true, error: outcome.error }) });
+        if (!outcome.ok) failed.push(outcome.error);
+        else if (outcome.changed === false) unchanged.push(outcome.message);
+        else changed.push(outcome.message);
       }
-      working = [...working, { role: "assistant", content: response.content ?? "", tool_calls: calls }, ...results, { role: "system", content: stateNote(dataRef.current) }];
+      const successfulEffects = [...new Set(changed)];
+      const noOpEffects = [...new Set(unchanged)];
+      const failures = [...new Set(failed)];
+      if (successfulEffects.length > 0) {
+        const summary = successfulEffects.join(" ");
+        return failures.length > 0
+          ? `${summary} I could not complete the remaining ${failures.length === 1 ? "change" : "changes"}: ${failures.join(" ")}`
+          : summary;
+      }
+      if (failures.length > 0) {
+        const noOpSummary = noOpEffects.length > 0 ? `${noOpEffects.join(" ")} ` : "";
+        return `${noOpSummary}I could not complete the requested ${failures.length === 1 ? "change" : "changes"}: ${failures.join(" ")}`;
+      }
+      if (noOpEffects.length > 0) return noOpEffects.join(" ");
     }
-    return turnResults.length > 0
-      ? turnResults.join(" ")
-      : "I couldn’t finish that safely. Please try one change at a time.";
+    return "I couldn’t finish that safely. Please try one change at a time.";
   };
 
   const submitText = async (value: string) => {
@@ -771,8 +783,8 @@ export function TrackerAssistant() {
       setMessages((items) => [...items, { role: "assistant", content: answer }]);
     } catch {
       if (lastRunChangedRef.current) {
-        const successes = pendingActivityRef.current?.labels ?? [];
-        setMessages((items) => [...items, { role: "assistant", content: `${successes.map((label) => `Succeeded: ${label}`).join(" ")} Failed: the helper could not finish the remaining action. Check the tracker before trying again.` }]);
+        const successes = [...new Set(pendingActivityRef.current?.labels ?? [])];
+        setMessages((items) => [...items, { role: "assistant", content: `${successes.join(" ")} The helper could not finish the remaining action. Check the tracker before trying again.` }]);
       } else {
         const fallback = trackerAssistantTemplate(clean, localToday(), { inventory: dataRef.current.inventory.map(({ id, name }) => ({ id, name })) });
         if ("tool" in fallback) {
@@ -856,7 +868,7 @@ export function TrackerAssistant() {
 
           <form onSubmit={(event) => { event.preventDefault(); void submitText(input); }} className="border-t border-sky-soft bg-white p-2.5">
             <div className="flex items-center gap-2 rounded-full border border-sky-soft px-2 py-1.5">
-              <input value={input} onChange={(event) => setInput(event.target.value)} disabled={working} placeholder={working ? "Updating…" : "Tell me what happened…"} className="min-w-0 flex-1 bg-white px-2 text-sm text-ink outline-none" aria-label="Message the tracker assistant" />
+              <input value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key !== "Enter" || event.nativeEvent.isComposing) return; event.preventDefault(); if (!working && input.trim()) event.currentTarget.form?.requestSubmit(); }} disabled={working} placeholder={working ? "Updating…" : "Tell me what happened…"} className="min-w-0 flex-1 bg-white px-2 text-sm text-ink outline-none" aria-label="Message the tracker assistant" />
               <button type="submit" disabled={working || !input.trim()} className="flex h-11 w-11 items-center justify-center rounded-full bg-coral-dark text-white disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4" /></button>
             </div>
             {errorInput && !working && <button type="button" onClick={() => void submitText(errorInput)} className="mt-2 min-h-11 rounded-full bg-coral px-4 text-xs font-bold text-white">Retry last message</button>}

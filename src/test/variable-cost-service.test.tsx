@@ -38,4 +38,26 @@ describe("service variable-cost language", () => {
     expect(screen.getAllByText("Used per session").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByPlaceholderText(/travel, booking fee, helper time/i)).toBeInTheDocument();
   });
+
+  it("lets an existing misclassified record be corrected before cost entry", () => {
+    window.localStorage.clear();
+    window.localStorage.setItem(APP_STATE_STORAGE_KEY, JSON.stringify({
+      journeyMode: "create",
+      activeSavedProductId: null,
+      productInfo: {
+        id: "bracelet-plan", productName: "Friendship bracelets", productDescription: "Bracelets that help friends celebrate",
+        targetCustomer: "Students", specialFeature: "Custom colors", category: "Service",
+        currentChallenge: "", improvementGoal: "", inspiration: "",
+      },
+      fixedCosts: [], variableCosts: [], pricing: { sellingPrice: 6, unitsPerMonth: 20 },
+      improvementDraft: { currentProblem: "", currentPrice: "", currentCosts: "", proposedChange: "", expectedBenefit: "" },
+    }));
+
+    render(<AppStateProvider><MemoryRouter><VariableCostsPage /></MemoryRouter></AppStateProvider>);
+    const typeControl = screen.getByRole("combobox", { name: /product or service/i });
+    expect(typeControl).toHaveValue("service");
+    fireEvent.change(typeControl, { target: { value: "product" } });
+    expect(typeControl).toHaveValue("product");
+    expect(screen.getByText("No per-product inputs added.")).toBeInTheDocument();
+  });
 });

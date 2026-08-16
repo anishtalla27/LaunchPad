@@ -28,7 +28,8 @@ import type { JourneyMode } from "@/context/AppStateContext";
 import { generateAI } from "@/lib/ai-provider";
 import { businessRatingTemplate, customerReviewsTemplate, mentorResponseTemplate } from "@/lib/ai-templates";
 import { storageGetItem } from "@/lib/identity-storage";
-import { calculatePricingMetrics } from "@/lib/pricing-math";
+import { calculatePricingMetrics, formatMoney } from "@/lib/pricing-math";
+import { isServiceProduct } from "@/lib/product-type";
 import { hasRecordedCosts } from "@/lib/results-presentation";
 import { extractJsonObject } from "@/lib/safe-json";
 import { saveCurrentProduct, type SavedProductResults } from "@/lib/saved-products";
@@ -67,12 +68,23 @@ function isCustomerReview(value: unknown): value is CustomerReview {
   );
 }
 
+function cleanReview(review: CustomerReview): CustomerReview {
+  return {
+    ...review,
+    text: review.text.replace(/\s+/g, " ").replace(/([.!?])(?:\s*[.!?])+/g, "$1").trim(),
+  };
+}
+
+function normalizedReviewText(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
 function cacheKeyForContext(context: string): string {
   let hash = 0;
   for (let index = 0; index < context.length; index += 1) {
     hash = (hash * 31 + context.charCodeAt(index)) | 0;
   }
-  return `v4:${context.length}:${(hash >>> 0).toString(36)}`;
+  return `v5:${context.length}:${(hash >>> 0).toString(36)}`;
 }
 
 function readCachedResults(contextKey: string): ResultsAnalysisCache | null {
@@ -142,9 +154,9 @@ function feedbackFallbackFor(
     praises: [
       `${productName} has a clear target customer in “${targetCustomer},” which gives the plan a focused starting point.`,
       !costsRecorded
-        ? `You entered a $${sellingPrice.toFixed(2)} price, which gives the plan a starting point for testing.`
+        ? `You entered a $${formatMoney(sellingPrice)} price, which gives the plan a starting point for testing.`
         : profitPerUnit > 0
-        ? `At $${sellingPrice.toFixed(2)}, each planned sale earns about $${profitPerUnit.toFixed(2)} after the full cost of the item.`
+        ? `At $${formatMoney(sellingPrice)}, each planned sale earns about $${formatMoney(profitPerUnit)} after the full cost of the item.`
         : "You included the product costs and expected sales needed to see that the current price needs more work.",
       specialFeature
         ? `The special feature, ${specialFeature}, gives customers a specific reason to consider the product.`
@@ -171,9 +183,7 @@ export default function ResultsPage() {
   const mode: JourneyMode = state.journeyMode ?? "create";
   const metrics = calculatePricingMetrics(state);
   const costsRecorded = hasRecordedCosts(fixedCosts, variableCosts);
-  const isPhysicalPlan = /physical/i.test(productInfo.category) ||
-    (/\b(?:kit|box|card|token|bracelet|food|drink|cup|seed|craft|package)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`) &&
-      !/\b(?:digital|app|website|download)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`));
+  const isPhysicalPlan = !isServiceProduct(productInfo) && !/digital/i.test(productInfo.category);
 
   const productInfoComplete =
     productInfo.productName.trim() !== "" &&
@@ -228,17 +238,17 @@ Inspiration: ${productInfo.inspiration || "Not provided"}
 
 Materials/ingredients already included: ${existingMaterialNames.length > 0 ? existingMaterialNames.join(", ") : "None listed"}
 Fixed costs already included: ${existingFixedCostNames.length > 0 ? existingFixedCostNames.join(", ") : "None listed"}
-Fixed costs (monthly total): ${costsRecorded ? `$${metrics.monthlyFixedCost.toFixed(2)}` : "Not calculated because no costs are recorded"}
+Fixed costs (monthly total): ${costsRecorded ? `$${formatMoney(metrics.monthlyFixedCost)}` : "Not calculated because no costs are recorded"}
 Cost entries recorded: ${costsRecorded ? "Yes" : "No. Profitability cannot be confirmed yet."}
-Variable cost per unit: ${costsRecorded ? `$${metrics.variableCostPerUnit.toFixed(2)}` : "Not calculated"}
-Cost per unit (total): ${costsRecorded ? `$${metrics.fullCostPerUnit.toFixed(2)}` : "Not calculated"}
-Selling price: $${metrics.sellingPrice.toFixed(2)}
-Profit per unit: ${costsRecorded ? `$${metrics.profitPerUnit.toFixed(2)}` : "Not calculated"}
+Variable cost per unit: ${costsRecorded ? `$${formatMoney(metrics.variableCostPerUnit)}` : "Not calculated"}
+Cost per unit (total): ${costsRecorded ? `$${formatMoney(metrics.fullCostPerUnit)}` : "Not calculated"}
+Selling price: $${formatMoney(metrics.sellingPrice)}
+Profit per unit: ${costsRecorded ? `$${formatMoney(metrics.profitPerUnit)}` : "Not calculated"}
 Profit margin: ${costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : "Not calculated"}
 Estimated units per month: ${metrics.unitsPerMonth}
 ${mode === "improve" ? `
-Current (before) price: ${improvementDraft.currentPrice === "" ? "Not provided" : `$${Number(improvementDraft.currentPrice).toFixed(2)}`}
-Current (before) cost to make one: ${improvementDraft.currentCosts === "" ? "Not provided" : `$${Number(improvementDraft.currentCosts).toFixed(2)}`}
+Current (before) price: ${improvementDraft.currentPrice === "" ? "Not provided" : `$${formatMoney(Number(improvementDraft.currentPrice))}`}
+Current (before) cost to make one: ${improvementDraft.currentCosts === "" ? "Not provided" : `$${formatMoney(Number(improvementDraft.currentCosts))}`}
 Current problem: ${improvementDraft.currentProblem || "Not provided"}
 Proposed change: ${improvementDraft.proposedChange || "Not provided"}
 Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provided"}` : ""}
@@ -326,8 +336,10 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
         (costsRecorded || (mentionsCostWork(improvements[0] ?? "") && !praises.some(praisesUnverifiedProfit)));
       const nextFeedback = feedbackValid ? { praises, improvements } : feedbackFallback;
 
-      const validReviews = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview) : [];
+      const validReviews = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview).map(cleanReview) : [];
+      const uniqueReviewTexts = new Set(validReviews.map((review) => normalizedReviewText(review.text)));
       const reviewsValid = validReviews.length >= 10 &&
+        uniqueReviewTexts.size >= 10 &&
         !validReviews.some((review) => contradictsPhysicalProduct(review.text, isPhysicalPlan)) &&
         (costsRecorded || !validReviews.some((review) => praisesUnverifiedProfit(review.text)));
       const nextReviews = reviewsValid ? validReviews.slice(0, 10) : reviewsFallback;
@@ -522,7 +534,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
           {mode === "improve" && (improvementDraft.currentPrice !== "" || improvementDraft.currentCosts !== "") && (
             <ImprovementComparison draft={improvementDraft} metrics={metrics} costsRecorded={costsRecorded} />
           )}
-          <FinancialOverview metrics={metrics} variableCosts={variableCosts} costsRecorded={costsRecorded} />
+          <FinancialOverview product={productInfo} metrics={metrics} variableCosts={variableCosts} costsRecorded={costsRecorded} />
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
             <FeedbackSection feedback={feedbackSummary} status={analysisStatuses.feedback} />
             <ActionPlan steps={nextSteps} status={analysisStatuses.nextSteps} onTracker={() => navigate("/tracker")} />

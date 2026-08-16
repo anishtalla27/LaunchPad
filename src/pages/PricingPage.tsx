@@ -24,9 +24,11 @@ import {
 import { calculatePricingMetrics, formatMoney } from "@/lib/pricing-math";
 import { signedMoneyText } from "@/lib/format";
 import { ADD_COSTS_LABEL, breakEvenLabel, hasRecordedCosts, pricingFeedbackGrade } from "@/lib/results-presentation";
+import { saleUnitLabels } from "@/lib/product-type";
 
 const PRICE_STEP = 0.01;
 const UNITS_STEP = 1;
+export const ADD_SALES_LABEL = "Add a sales goal";
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -106,17 +108,19 @@ export default function PricingPage() {
   const metrics = calculatePricingMetrics(state);
   const costsRecorded = hasRecordedCosts(state.fixedCosts, state.variableCosts);
   const recordedCostCount = state.fixedCosts.length + state.variableCosts.length;
-  const serviceMode = /service/i.test(state.productInfo.category);
-  const saleUnit = serviceMode ? "session" : "item";
-  const saleUnits = serviceMode ? "sessions" : "units";
+  const unitLabels = saleUnitLabels(state.productInfo);
+  const serviceMode = unitLabels.service;
+  const saleUnit = unitLabels.singular;
+  const saleUnits = unitLabels.salesPlural;
+  const hasSalesGoal = metrics.unitsPerMonth > 0;
 
   const canProceed =
     state.pricing.sellingPrice !== "" &&
     Number(state.pricing.sellingPrice) > 0 &&
     state.pricing.unitsPerMonth !== "" &&
     Number(state.pricing.unitsPerMonth) > 0;
-  const profitable = metrics.profitPerUnit > 0;
-  const belowCost = costsRecorded && metrics.sellingPrice > 0 && metrics.fullCostPerUnit > 0 && metrics.sellingPrice < metrics.fullCostPerUnit;
+  const profitable = hasSalesGoal && metrics.profitPerUnit > 0;
+  const belowCost = costsRecorded && hasSalesGoal && metrics.sellingPrice > 0 && metrics.fullCostPerUnit > 0 && metrics.sellingPrice < metrics.fullCostPerUnit;
   const priceError = touched.sellingPrice && (state.pricing.sellingPrice === "" || Number(state.pricing.sellingPrice) <= 0);
   const unitsError = touched.unitsPerMonth && (state.pricing.unitsPerMonth === "" || Number(state.pricing.unitsPerMonth) <= 0);
 
@@ -266,7 +270,7 @@ export default function PricingPage() {
                       <p className="mt-3 rounded-xl bg-coral-softer px-4 py-3 text-sm font-bold text-coral-dark">
                         Below your ${formatMoney(metrics.fullCostPerUnit)} full cost. You can continue, but this plan loses ${formatMoney(Math.abs(metrics.profitPerUnit))} per sale.
                       </p>
-                    ) : metrics.fullCostPerUnit > 0 ? (
+                    ) : hasSalesGoal && metrics.fullCostPerUnit > 0 ? (
                       <p className="mt-3 text-sm font-semibold text-muted">Your estimated full cost is ${formatMoney(metrics.fullCostPerUnit)} per {saleUnit}.</p>
                     ) : null}
                   </div>
@@ -315,10 +319,10 @@ export default function PricingPage() {
               </StitchCard>
 
               <section id="pricing-summary" className="scroll-mt-28 grid gap-4 sm:grid-cols-2">
-                <SummaryMetric label={`Profit per ${saleUnit}`} value={costsRecorded ? signedMoneyText(metrics.profitPerUnit) : ADD_COSTS_LABEL} helper={costsRecorded ? `Selling price minus the full cost of one ${saleUnit}.` : "Add your costs before calculating profit."} tone={!costsRecorded ? "navy" : profitable ? "success" : "danger"} />
-                <SummaryMetric label="Estimated monthly profit" value={costsRecorded ? signedMoneyText(metrics.monthlyProfit) : ADD_COSTS_LABEL} helper={costsRecorded ? `Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.` : "Add your costs before estimating monthly profit."} tone={!costsRecorded ? "navy" : metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
+                <SummaryMetric label={`Profit per ${saleUnit}`} value={!costsRecorded ? ADD_COSTS_LABEL : !hasSalesGoal ? ADD_SALES_LABEL : signedMoneyText(metrics.profitPerUnit)} helper={!costsRecorded ? "Add your costs before calculating profit." : !hasSalesGoal ? "Add planned monthly sales before allocating fixed costs to each sale." : `Selling price minus the full cost of one ${saleUnit}.`} tone={!costsRecorded || !hasSalesGoal ? "navy" : profitable ? "success" : "danger"} />
+                <SummaryMetric label="Estimated monthly profit" value={costsRecorded ? signedMoneyText(metrics.monthlyProfit) : ADD_COSTS_LABEL} helper={costsRecorded ? hasSalesGoal ? `Based on ${metrics.unitsPerMonth.toLocaleString()} planned monthly sales.` : "With no planned sales, this correctly shows the monthly fixed-cost loss." : "Add your costs before estimating monthly profit."} tone={!costsRecorded ? "navy" : metrics.monthlyProfit >= 0 ? "sky" : "danger"} />
                 <SummaryMetric label="Monthly revenue" value={`$${formatMoney(metrics.monthlyRevenue)}`} helper="Selling price multiplied by planned monthly sales." tone="coral" />
-                <SummaryMetric label="Profit margin" value={costsRecorded ? `${metrics.marginPct.toFixed(1)}%` : ADD_COSTS_LABEL} helper={costsRecorded ? "The share of each sale left after full cost." : "Add your costs before calculating a margin."} tone={costsRecorded && metrics.marginPct >= 15 ? "success" : "navy"} />
+                <SummaryMetric label="Profit margin" value={!costsRecorded ? ADD_COSTS_LABEL : !hasSalesGoal ? ADD_SALES_LABEL : `${metrics.marginPct.toFixed(1)}%`} helper={!costsRecorded ? "Add your costs before calculating a margin." : !hasSalesGoal ? "Add planned monthly sales before calculating a full-cost margin." : "The share of each sale left after full cost."} tone={costsRecorded && hasSalesGoal && metrics.marginPct >= 15 ? "success" : "navy"} />
               </section>
 
               <section id="pricing-insights" className={`scroll-mt-28 rounded-3xl border-2 p-6 ${costsRecorded && profitable && !belowCost ? "border-sky bg-aqua" : "border-coral/40 bg-coral-softer"}`}>
@@ -349,14 +353,14 @@ export default function PricingPage() {
 
                   <div className="mt-5 space-y-3">
                     {[
-                      ["Variable cost", metrics.variableCostPerUnit, `Cost directly tied to one ${saleUnit}.`],
-                      ["Fixed cost allocation", metrics.fixedCostPerUnit, "Monthly overhead divided by planned sales."],
-                      [`Full cost per ${saleUnit}`, metrics.fullCostPerUnit, "Variable cost plus allocated fixed cost."],
-                    ].map(([label, value, helper], index) => (
+                      ["Variable cost", metrics.variableCostPerUnit, `Cost directly tied to one ${saleUnit}.`, false],
+                      ["Fixed cost allocation", metrics.fixedCostPerUnit, "Monthly overhead divided by planned sales.", true],
+                      [`Full cost per ${saleUnit}`, metrics.fullCostPerUnit, "Variable cost plus allocated fixed cost.", true],
+                    ].map(([label, value, helper, needsSalesGoal], index) => (
                       <div key={String(label)} className={`rounded-2xl p-4 ${index === 2 ? "border border-coral/30 bg-coral-softer" : "border border-[#E7D6D0] bg-[#FCF8FB]"}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-ink">{String(label)}</span>
-                          <span className={`text-xl font-extrabold tabular-nums ${index === 2 ? "text-coral-dark" : "text-navy"}`}>{costsRecorded ? `$${formatMoney(Number(value))}` : ADD_COSTS_LABEL}</span>
+                          <span className={`text-xl font-extrabold tabular-nums ${index === 2 ? "text-coral-dark" : "text-navy"}`}>{!costsRecorded ? ADD_COSTS_LABEL : needsSalesGoal && !hasSalesGoal ? ADD_SALES_LABEL : `$${formatMoney(Number(value))}`}</span>
                         </div>
                         <p className="mt-1 text-xs font-semibold leading-relaxed text-muted">{String(helper)}</p>
                       </div>

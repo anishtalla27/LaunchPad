@@ -160,6 +160,23 @@ describe("Stitch pricing redesign behavior", () => {
     expect(screen.getAllByText("Add costs to calculate").length).toBeGreaterThanOrEqual(8);
   });
 
+  it("hides per-sale claims until a sales goal exists while retaining the monthly loss", () => {
+    seedState({ pricing: { sellingPrice: 8.25, unitsPerMonth: 0 } });
+
+    render(
+      <AppStateProvider>
+        <MemoryRouter initialEntries={["/setup/pricing"]}>
+          <PricingPage />
+        </MemoryRouter>
+      </AppStateProvider>
+    );
+
+    expect(screen.getAllByText("Add a sales goal").length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText("−$20.00")).toBeInTheDocument();
+    expect(screen.queryByText(/profit per item.*\$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/full cost per item.*\$/i)).not.toBeInTheDocument();
+  });
+
   it("does not use partial costs to block or size a Pricing Lab experiment", () => {
     seedState({
       fixedCosts: [],

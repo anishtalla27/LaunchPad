@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   BULK_TRACKER_DELETE_RESPONSE,
   businessRatingTemplate,
+  categoryFromDescription,
   cleanAssistantRecordName,
+  customerReviewsTemplate,
   foodSafetyBoundaryResponse,
   getSetupExamples,
   proactiveImprovementAdvice,
@@ -14,6 +16,25 @@ import {
 } from "@/lib/ai-templates";
 
 describe("AI template regressions", () => {
+  it("defaults bracelet descriptions to a physical product even when they say helps", () => {
+    expect(categoryFromDescription("A bracelet that helps friends celebrate together")).toBe("Physical Product");
+    expect(categoryFromDescription("One-on-one math tutoring service")).toBe("Service");
+  });
+
+  it("creates ten normalized, unique fallback customer reactions", () => {
+    const reviews = customerReviewsTemplate({
+      productName: "Sunshine Bracelets",
+      targetCustomer: "kids who like gifts.",
+      sellingPrice: 6,
+      costPerUnit: 2,
+      profitPerUnit: 4,
+      marginPct: 66.7,
+    });
+    expect(reviews).toHaveLength(10);
+    expect(new Set(reviews.map((review) => review.text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim())).size).toBe(10);
+    expect(reviews.some((review) => review.text.includes("gifts.."))).toBe(false);
+  });
+
   it("does not show generic outcome claims as product-description examples", () => {
     const history: TemplateChatMessage[] = [
       { role: "user", content: "I already have an idea" },

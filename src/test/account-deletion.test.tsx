@@ -7,7 +7,7 @@ import { AccountDeletionDialog } from "@/components/ui/account-deletion-dialog";
 
 const auth = vi.hoisted(() => ({
   availability: "cloud",
-  session: { user: { id: "account-user", email: "owner@example.test", is_anonymous: false, identities: [] } },
+  session: { user: { id: "account-user", email: "owner@example.test", is_anonymous: false, identities: [{ provider: "google" }] } },
   userId: "account-user",
   isAnonymous: false,
   isPermanent: true,
@@ -25,6 +25,14 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => auth }));
 describe("account deletion controls", () => {
   beforeEach(() => {
     auth.deleteAccount.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  it("hides password controls for a Google-only account", () => {
+    render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+
+    expect(screen.getByText(/signs in with Google/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /update password/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /password reset/i })).not.toBeInTheDocument();
   });
 
   it("requires an explicit DELETE confirmation before deleting", async () => {

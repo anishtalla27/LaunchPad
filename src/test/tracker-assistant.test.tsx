@@ -161,8 +161,8 @@ describe("Track My Business AI assistant", () => {
       expect(saved.expenses[0].amount).toBe(18);
       expect(saved.goals[0].target).toBe(30);
     });
-    expect(screen.getByText(/succeeded: updated the posters expense/i)).toBeInTheDocument();
-    expect(screen.getByText(/succeeded: updated the goal/i)).toBeInTheDocument();
+    expect(screen.getByText(/updated the posters expense.*updated the goal/i)).toBeInTheDocument();
+    expect(screen.queryByText(/succeeded:/i)).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     const historyButton = screen.getByRole("button", { name: /open ai change history/i });
@@ -174,7 +174,7 @@ describe("Track My Business AI assistant", () => {
   it("does not duplicate an identical add action returned twice", async () => {
     seedTracker();
     const duplicateCall = { function: { name: "add_expense", arguments: JSON.stringify({ name: "Posters", amount: 12, category: "Marketing", date: "2026-07-15" }) } };
-    vi.spyOn(globalThis, "fetch")
+    const fetchSpy = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(aiResponse({ tool_calls: [{ id: "call-1", ...duplicateCall }, { id: "call-2", ...duplicateCall }] }))
       .mockResolvedValueOnce(aiResponse({ content: "Recorded Posters once." }));
 
@@ -185,6 +185,22 @@ describe("Track My Business AI assistant", () => {
       const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: unknown[] };
       expect(saved.expenses).toHaveLength(1);
     });
+    expect(screen.getAllByText(/Recorded the Posters expense for \$12\.00/i)).toHaveLength(1);
+    expect(screen.queryByText(/succeeded:|failed:/i)).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("submits the tracker helper with Enter exactly once", async () => {
+    seedTracker();
+    const user = userEvent.setup();
+    renderTracker();
+    await user.click(screen.getByRole("button", { name: /open tracker assistant/i }));
+    await user.type(screen.getByRole("textbox", { name: /message the tracker assistant/i }), "Add a $12 Marketing expense named Posters today");
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText(/Recorded the Posters expense for \$12\.00/i)).toBeInTheDocument();
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as { expenses: unknown[] };
+    expect(saved.expenses).toHaveLength(1);
   });
 
   it("asks for missing expense details without changing tracker data", async () => {

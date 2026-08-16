@@ -5,6 +5,46 @@ import type { TrackerData } from "@/context/TrackerContext";
 const emptyTracker: TrackerData = { inventory: [], materials: [], sales: [], expenses: [], events: [], goals: [], feedback: [], productionRecords: [] };
 
 describe("guest account import", () => {
+  it("skips an active draft already represented by an identical saved plan", () => {
+    const improvementDraft = { currentProblem: "", currentPrice: "" as const, currentCosts: "" as const, proposedChange: "", expectedBenefit: "" };
+    const savedProduct = {
+      id: "saved-bracelet",
+      createdAt: "2026-08-12T10:00:00.000Z",
+      updatedAt: "2026-08-12T10:00:00.000Z",
+      journeyMode: "create" as const,
+      productInfo: { id: "saved-info", productName: "Sunshine Friendship Bracelets", productDescription: "Colorful bracelets for friends", targetCustomer: "Students", specialFeature: "Custom colors", category: "Physical Product", currentChallenge: "", improvementGoal: "", inspiration: "" },
+      fixedCosts: [{ id: "saved-fixed", name: "Tools", totalCost: 30, type: "one-time" as const, monthsOfUse: 10, category: "Equipment" as const }],
+      variableCosts: [{ id: "saved-variable", name: "Beads", pricePerPack: 5, unitsPerPack: 100, unitsPerProduct: 12, category: "Materials" as const }],
+      pricing: { sellingPrice: 6, unitsPerMonth: 20 },
+      summary: { sellingPrice: 6, costPerUnit: 1, profitPerUnit: 5, monthlyRevenue: 120, monthlyProfit: 100, profitMargin: 83.3, breakEvenUnits: 1 },
+      improvementDraft,
+    };
+    const snapshot: PendingGuestImport = {
+      importId: "semantic-aaaa-bbbb-cccc-123456789012",
+      sourceUserId: "guest-user",
+      createdAt: new Date().toISOString(),
+      savedProducts: [savedProduct],
+      tracker: null,
+      sidecars: {},
+      appState: {
+        journeyMode: "create",
+        activeSavedProductId: null,
+        productInfo: { ...savedProduct.productInfo, id: "draft-info" },
+        fixedCosts: savedProduct.fixedCosts.map((item) => ({ ...item, id: "draft-fixed" })),
+        variableCosts: savedProduct.variableCosts.map((item) => ({ ...item, id: "draft-variable" })),
+        pricing: savedProduct.pricing,
+        improvementDraft,
+      },
+    };
+
+    const result = buildGuestImport(snapshot, "account-user", [], emptyTracker, true);
+    expect(result.products).toHaveLength(1);
+
+    snapshot.appState!.productInfo.specialFeature = "Glow-in-the-dark beads";
+    const different = buildGuestImport(snapshot, "account-user", [], emptyTracker, true);
+    expect(different.products).toHaveLength(2);
+  });
+
   it("preserves a draft-only guest setup during account conversion", () => {
     const snapshot: PendingGuestImport = {
       importId: "draftonly-aaaa-bbbb-cccc-123456789012",

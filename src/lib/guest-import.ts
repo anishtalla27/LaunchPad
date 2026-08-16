@@ -112,6 +112,42 @@ function activeDraftAsProduct(snapshot: PendingGuestImport): SavedProduct | null
   };
 }
 
+function semanticPlan(product: SavedProduct) {
+  return {
+    journeyMode: product.journeyMode,
+    productInfo: {
+      productName: product.productInfo.productName,
+      productDescription: product.productInfo.productDescription,
+      targetCustomer: product.productInfo.targetCustomer,
+      specialFeature: product.productInfo.specialFeature,
+      category: product.productInfo.category,
+      currentChallenge: product.productInfo.currentChallenge,
+      improvementGoal: product.productInfo.improvementGoal,
+      inspiration: product.productInfo.inspiration,
+    },
+    fixedCosts: product.fixedCosts.map((item) => ({
+      name: item.name,
+      totalCost: item.totalCost,
+      type: item.type,
+      monthsOfUse: item.monthsOfUse,
+      category: item.category,
+    })),
+    variableCosts: product.variableCosts.map((item) => ({
+      name: item.name,
+      pricePerPack: item.pricePerPack,
+      unitsPerPack: item.unitsPerPack,
+      unitsPerProduct: item.unitsPerProduct,
+      category: item.category,
+    })),
+    pricing: product.pricing,
+    improvementDraft: product.improvementDraft ?? null,
+  };
+}
+
+export function plansAreSemanticallyIdentical(left: SavedProduct, right: SavedProduct): boolean {
+  return JSON.stringify(semanticPlan(left)) === JSON.stringify(semanticPlan(right));
+}
+
 export function buildGuestImport(
   snapshot: PendingGuestImport,
   destinationUserId: string,
@@ -125,7 +161,7 @@ export function buildGuestImport(
 
   const sourceProducts = [...snapshot.savedProducts];
   const draftProduct = activeDraftAsProduct(snapshot);
-  if (hasRemoteDraft && draftProduct && !sourceProducts.some((item) => item.id === draftProduct.id)) {
+  if (hasRemoteDraft && draftProduct && !sourceProducts.some((item) => item.id === draftProduct.id || plansAreSemanticallyIdentical(item, draftProduct))) {
     sourceProducts.push(draftProduct);
   }
   const remappedProducts = sourceProducts.map((product) => remapProduct(product, snapshot.importId));

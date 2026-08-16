@@ -9,6 +9,7 @@ import {
   type AppState,
 } from "@/context/AppStateContext";
 import { SetupFlowAssistant } from "@/components/ui/setup-flow-assistant";
+import { fixedCostAnswer } from "@/lib/setup-assistant-grounding";
 
 function seedSetupState() {
   const state: AppState = {
@@ -65,6 +66,29 @@ describe("Setup assistant safety controls", () => {
     vi.restoreAllMocks();
     window.localStorage.clear();
     seedSetupState();
+  });
+
+  it("answers the reported fixed-cost total from deterministic monthly equivalents", () => {
+    const state = JSON.parse(window.localStorage.getItem(APP_STATE_STORAGE_KEY) ?? "{}") as AppState;
+    state.fixedCosts = [
+      { id: "monthly", name: "Booth rent", totalCost: 55, type: "monthly", monthsOfUse: "", category: "Rent" },
+      { id: "annual", name: "Website", totalCost: 120, type: "one-time", monthsOfUse: 12, category: "Other" },
+      { id: "equipment", name: "Tools", totalCost: 30, type: "one-time", monthsOfUse: 10, category: "Equipment" },
+    ];
+
+    expect(fixedCostAnswer("What are all my fixed costs each month?", state)).toContain("$55.00 + $10.00 + $3.00 = $68.00");
+  });
+
+  it("submits the setup helper with Enter exactly once", async () => {
+    const user = userEvent.setup();
+    renderSetupAssistant();
+    await user.click(screen.getByRole("button", { name: /open assistant chat/i }));
+    const input = screen.getByPlaceholderText("Type a message...");
+    await user.type(input, "Add table fee as a monthly fixed cost for $12 Rent");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.getByLabelText("Current fixed costs")).toHaveTextContent("table fee"));
+    expect(screen.getAllByText("Add table fee as a monthly fixed cost for $12 Rent")).toHaveLength(1);
   });
 
   it("shows the privacy summary and undoes a fixed-cost change", async () => {
