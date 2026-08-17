@@ -40,9 +40,9 @@ describe("landing account navigation", () => {
     expect(screen.getByText("Settings destination")).toBeInTheDocument();
   });
 
-  it("keeps both sample shortcuts at least 44px tall", () => {
+  it("does not expose internal sample shortcuts on the landing page", () => {
     renderLanding();
-    expect(screen.getByRole("button", { name: "Business sample" })).toHaveClass("min-h-11");
-    expect(screen.getByRole("button", { name: "Setup sample" })).toHaveClass("min-h-11");
+    expect(screen.queryByRole("button", { name: "Business sample" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Setup sample" })).not.toBeInTheDocument();
   });
 });

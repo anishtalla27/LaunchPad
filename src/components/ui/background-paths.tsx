@@ -2,19 +2,10 @@
 
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Calculator, ClipboardList, FlaskConical, Lightbulb, Settings, TrendingUp } from "lucide-react";
+import { ArrowRight, ClipboardList, Lightbulb, Settings, TrendingUp } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
-import { useTracker } from "@/context/TrackerContext";
 import type { JourneyMode } from "@/context/AppStateContext";
-import { enqueueProductSave } from "@/lib/supabase/product-repository";
 import { LegalFooter } from "@/components/ui/legal-footer";
-import { readSavedProducts, writeSavedProducts } from "@/lib/saved-products";
-import {
-    buildSampleSavedProducts,
-    buildSampleTrackerData,
-    mergeSampleSavedProducts,
-    mergeSampleTrackerData,
-} from "@/lib/sample-business";
 import logo from "../../../logo.png";
 
 function FloatingPaths({
@@ -86,26 +77,11 @@ export function HomeBackgroundAnimation() {
 export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
     const words = title.split(" ");
     const navigate = useNavigate();
-    const { beginJourney, loadTestProject } = useAppState();
-    const { data: trackerData, hydrateData } = useTracker();
+    const { beginJourney } = useAppState();
 
     const start = (mode: JourneyMode) => {
         beginJourney(mode);
         navigate("/setup");
-    };
-
-    const startTestProject = () => {
-        loadTestProject();
-        const sampleProducts = buildSampleSavedProducts();
-        writeSavedProducts(mergeSampleSavedProducts(readSavedProducts(), sampleProducts));
-        sampleProducts.forEach((product) => enqueueProductSave(product));
-        hydrateData(mergeSampleTrackerData(trackerData, buildSampleTrackerData()));
-        navigate("/tracker?sample=loaded");
-    };
-
-    const startSetupSample = () => {
-        loadTestProject();
-        navigate("/setup/pricing");
     };
 
     return (
@@ -126,24 +102,6 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                     </button>
                 </nav>
                 <img src={logo} alt="LaunchPad logo" className="h-9 w-auto sm:h-11" />
-            </div>
-            <div className="absolute left-4 top-20 z-20 flex items-start gap-2 sm:left-8 sm:top-6">
-                <button
-                    type="button"
-                    onClick={startTestProject}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-coral-dark px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-coral active:scale-[0.98]"
-                >
-                    <FlaskConical className="h-4 w-4" />
-                    Business sample
-                </button>
-                <button
-                    type="button"
-                    onClick={startSetupSample}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-sky-soft bg-white px-3 py-2 text-xs font-bold text-sky-deep shadow-sm transition hover:border-coral hover:text-coral-dark active:scale-[0.98]"
-                >
-                    <Calculator className="h-4 w-4" />
-                    Setup sample
-                </button>
             </div>
             <HomeBackgroundAnimation />
 
