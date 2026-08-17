@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import LegalPage from "@/pages/LegalPage";
 
@@ -31,6 +32,24 @@ describe("publication policy pages", () => {
     expect(screen.getByRole("heading", { name: "Device saving and security" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Calculations and built-in guidance" })).toBeInTheDocument();
     expect(screen.queryByText(/permanent account-deletion control/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the Supabase-backed contact form only on the terms page and confirms submission", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { unmount } = render(<MemoryRouter initialEntries={["/privacy"]}><LegalPage /></MemoryRouter>);
+    expect(screen.queryByRole("button", { name: "Send message" })).not.toBeInTheDocument();
+    unmount();
+
+    render(<MemoryRouter initialEntries={["/terms"]}><LegalPage /></MemoryRouter>);
+    await user.type(screen.getByLabelText(/^Name/), "Jamie");
+    await user.selectOptions(screen.getByLabelText(/^Message type/), "Feedback");
+    await user.type(screen.getByLabelText(/^Message \*/), "This is a helpful planning tool.");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => expect(screen.getByText("Message sent. Thank you!")).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith("/api/contact", expect.objectContaining({ method: "POST" }));
   });
 
   it("does not claim an affiliation or publish another organization's contact details", () => {

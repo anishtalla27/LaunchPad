@@ -22,6 +22,10 @@ const ownerScopedKeysMigration = readFileSync(
   join(process.cwd(), "supabase/migrations/20260812165000_owner_scoped_primary_keys.sql"),
   "utf8"
 );
+const supportSubmissionsMigration = readFileSync(
+  join(process.cwd(), "supabase/migrations/20260817004710_support_submissions.sql"),
+  "utf8"
+);
 
 const ownedTables = [
   "products", "product_drafts", "fixed_costs", "variable_costs", "pricing_data",
@@ -96,5 +100,15 @@ describe("Supabase schema security", () => {
       expect(ownerScopedKeysMigration).toMatch(new RegExp(`add constraint ${table}_pkey primary key \\([^;]*owner_id\\)`));
     });
     expect(ownerScopedKeysMigration).not.toContain("drop table");
+  });
+
+  it("allows support submissions without exposing them to public reads", () => {
+    expect(supportSubmissionsMigration).toContain("create table public.support_submissions");
+    expect(supportSubmissionsMigration).toContain("alter table public.support_submissions enable row level security");
+    expect(supportSubmissionsMigration).toContain("revoke all on table public.support_submissions from anon, authenticated");
+    expect(supportSubmissionsMigration).toContain("grant insert on table public.support_submissions to anon, authenticated");
+    expect(supportSubmissionsMigration).toContain("for insert\nto anon, authenticated");
+    expect(supportSubmissionsMigration).not.toMatch(/grant\s+select/i);
+    expect(supportSubmissionsMigration).not.toMatch(/for\s+select/i);
   });
 });

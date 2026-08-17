@@ -1,5 +1,6 @@
 import { ArrowLeft, ExternalLink, ShieldCheck } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ContactForm } from "@/components/ui/contact-form";
 import { LegalFooter } from "@/components/ui/legal-footer";
 import { legalConfig, LEGAL_EFFECTIVE_DATE } from "@/lib/legal-config";
 import { CHILD_DATA_MODE } from "@/lib/release-safety";
@@ -20,6 +21,7 @@ const privacy: LegalDocument = {
       items: CHILD_DATA_MODE === "local-only"
         ? [
             "Product plans, costs, prices, inventory, sales, goals, and other business information you choose to enter remain in this browser.",
+            "Contact-form entries, including a name and message plus any optional email, message type, or subject you choose to provide.",
             "Limited device, request, and security information processed by the hosting provider to deliver and protect the site.",
           ]
         : [
@@ -27,6 +29,7 @@ const privacy: LegalDocument = {
             "An email address and authentication records when an email account is created.",
             "Device and security information needed to operate sign-in, prevent abuse, and keep the service reliable.",
             "Messages and relevant plan details sent to the AI helper when you choose to use an AI feature.",
+            "Contact-form entries, including a name and message plus any optional email, message type, or subject you choose to provide.",
           ],
     },
     {
@@ -34,10 +37,12 @@ const privacy: LegalDocument = {
       paragraphs: CHILD_DATA_MODE === "local-only"
         ? [
             "LaunchPad saves business plans and tracker records in this browser. This release does not offer cloud accounts, and its built-in guidance does not send plan or chat content to an external AI provider.",
+            "Contact-form submissions are stored in Supabase, separately from browser-saved business plans, so the operator can review and respond to them.",
             "LaunchPad is hosted on Vercel, which processes limited technical request information needed to deliver and secure the site. Do not put names, addresses, school details, or other personal information into product plans.",
           ]
         : [
             "LaunchPad saves a working copy in this browser. Account data is also stored in Supabase and protected so each user can access only their own records.",
+            "Contact-form submissions are stored in Supabase, separately from business plans and account records, so the operator can review and respond to them.",
             "LaunchPad is hosted on Vercel. Do not put names, addresses, school details, or other personal information into product plans or AI messages.",
           ],
     },
@@ -46,12 +51,14 @@ const privacy: LegalDocument = {
       items: CHILD_DATA_MODE === "local-only"
         ? [
             "Provide calculations, business planning, tracking, device saving, and built-in guidance in this browser.",
+            "Respond to contact requests, investigate reported issues, and use feedback to improve LaunchPad.",
             "Deliver and protect the website, investigate failures, and prevent misuse.",
             "Meet legal obligations and respond to valid safety or rights requests.",
           ]
         : [
             "Provide calculations, business planning, tracking, saving, and account features.",
             "Generate requested AI guidance and enforce usage limits.",
+            "Respond to contact requests, investigate reported issues, and use feedback to improve LaunchPad.",
             "Protect accounts, investigate failures, and prevent misuse.",
             "Meet legal obligations and respond to valid safety or rights requests.",
           ],
@@ -269,9 +276,10 @@ export default function LegalPage() {
                   {legalConfig.contactEmail} <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </a>
               </div>
-            ) : (
+            ) : pathname !== "/terms" ? (
               <p className="mt-3 text-sm leading-relaxed text-muted">LaunchPad does not currently publish a dedicated contact channel. Cloud accounts and AI features are active in this release.</p>
-            )}
+            ) : null}
+            {pathname === "/terms" ? <ContactForm /> : null}
           </section>
         </div>
       </main>
