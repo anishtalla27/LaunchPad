@@ -9,6 +9,8 @@ type BrandLogoProps = Omit<SVGProps<SVGSVGElement>, "children"> & {
 
 /**
  * LaunchPad's lift mark turns a stable platform into a clear path upward.
+ * The teal app tile keeps the mark distinct on every surface and matches the
+ * public favicon and approved compact brand treatment.
  * Keeping the logo inline lets the wordmark use the app's self-hosted Fredoka
  * face and keeps the primary teal, orange, and white identity consistent.
  */
@@ -26,16 +28,17 @@ export function BrandLogo({
 
   return (
     <svg
-      viewBox={markOnly ? "0 0 68 64" : "0 0 360 64"}
+      viewBox={markOnly ? "0 0 64 64" : "0 0 360 64"}
       xmlns="http://www.w3.org/2000/svg"
       className={cn("block shrink-0", className)}
       {...labelProps}
       {...props}
     >
-      <ellipse cx="34" cy="39" rx="32" ry="18" fill="#5AC8DB" />
-      <ellipse cx="34" cy="38" rx="19" ry="9.5" fill="#FFFFFF" />
-      <path d="M30 14h8l9 48H21z" fill="#FFFFFF" />
-      <circle cx="34" cy="13" r="9" fill="#F46C3E" stroke="#FFFFFF" strokeWidth="2.5" />
+      <rect x="2" y="2" width="60" height="60" rx="16" fill="#5AC8DB" />
+      <ellipse cx="32" cy="38" rx="23" ry="13" fill="#FFFFFF" />
+      <ellipse cx="32" cy="37" rx="14" ry="7" fill="#5AC8DB" />
+      <path d="M29 14h6l8 42H21z" fill="#FFFFFF" />
+      <circle cx="32" cy="14" r="8" fill="#F46C3E" stroke="#FFFFFF" strokeWidth="2.5" />
       {!markOnly && (
         <text
           x="80"
