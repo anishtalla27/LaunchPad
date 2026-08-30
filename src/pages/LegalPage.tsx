@@ -4,7 +4,7 @@ import { ContactForm } from "@/components/ui/contact-form";
 import { LegalFooter } from "@/components/ui/legal-footer";
 import { legalConfig, LEGAL_EFFECTIVE_DATE } from "@/lib/legal-config";
 import { CHILD_DATA_MODE } from "@/lib/release-safety";
-import logo from "../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 interface LegalDocument {
   title: string;
@@ -225,7 +225,7 @@ export default function LegalPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
           </button>
           <Link to="/" className="flex min-h-11 items-center gap-2 rounded-xl px-2 font-display font-bold text-ink">
-            <img src={logo} alt="" className="h-8 w-auto sm:h-10" />
+            <BrandLogo decorative className="h-8 w-auto sm:h-10" />
             <span className="sr-only sm:not-sr-only">LaunchPad</span>
           </Link>
         </div>

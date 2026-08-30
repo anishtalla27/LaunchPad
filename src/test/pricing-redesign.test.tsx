@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AppStateProvider, useAppState } from "@/context/AppStateContext";
 import FixedCostsPage from "@/pages/FixedCostsPage";
@@ -83,6 +83,11 @@ describe("Stitch pricing redesign behavior", () => {
     for (const label of ["Variable Costs", "Pricing", "Pricing Lab"]) {
       expect(screen.getAllByRole("button", { name: label }).every((button) => button.getAttribute("aria-disabled") === "true")).toBe(true);
     }
+
+    const mobileNavigation = screen.getAllByRole("navigation", { name: "Pricing setup" })[1];
+    expect(within(mobileNavigation).getByRole("button", { name: "Fixed Costs" })).toHaveTextContent("Fixed");
+    expect(within(mobileNavigation).getByRole("button", { name: "Variable Costs" })).toHaveTextContent("Variable");
+    expect(within(mobileNavigation).getByRole("button", { name: "Pricing Lab" })).toHaveTextContent("Lab");
   });
 
   it("uses the Pricing page space for a single Lab invitation instead of section tabs", () => {

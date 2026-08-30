@@ -23,7 +23,7 @@ import {
   type ImprovementIntakeValues,
 } from "@/lib/improvement-intake";
 import { Bot } from "lucide-react";
-import logo from "../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 // ─── types ────────────────────────────────────────────────────────────────────
 
@@ -296,20 +296,19 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
   if (mode === "improve" && !hasExistingProductData) {
     return (
       <div
-        className="relative min-h-screen flex flex-col overflow-hidden launchpad-fade-in"
+        className="relative flex min-h-[100dvh] flex-col overflow-hidden launchpad-fade-in md:min-h-screen"
         style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}
       >
         <HomeBackgroundAnimation />
-        <header className="flex items-center justify-between px-6 py-3 border-b border-sky-soft bg-white sticky top-0 z-20">
+        <header className="sticky top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-sky-soft bg-white px-3 py-2 md:flex md:justify-between md:gap-0 md:px-6 md:py-3">
           <button
             onClick={() => navigate("/")}
-            className="min-h-11 rounded-xl border-2 border-muted-line bg-white px-4 text-ink font-semibold text-sm hover:bg-aqua active:scale-[0.98] transition-colors"
+            className="min-h-11 whitespace-nowrap rounded-xl border-2 border-muted-line bg-white px-3 text-sm font-semibold text-ink transition-colors hover:bg-aqua active:scale-[0.98] md:px-4"
           >
             Back
           </button>
-          <div className="flex items-center gap-2">
-            <img src={logo} width={150} height={150} alt="LaunchPad logo" />
-            <div className="font-bold text-md">LaunchPad</div>
+          <div className="flex min-w-0 items-center justify-center gap-2">
+            <BrandLogo className="h-9 w-auto max-w-[9.5rem] sm:h-10 sm:max-w-none" />
           </div>
           <div className="w-16" />
         </header>
@@ -343,7 +342,6 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
 
   return (
     <Hero1
-      logoSrc={logo}
       onBack={() => navigate("/")}
       onContinue={() => navigate("/setup/costs")}
       continueDisabled={!isComplete}
@@ -376,13 +374,13 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
           <Bubble key={i} msg={msg} />
         ))}
         {!isTyping && !isComplete && quickOptions.length > 0 && (
-          <div className="ml-10 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 sm:ml-10">
             {quickOptions.map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => sendAnswer(option)}
-                className="min-h-11 rounded-xl bg-coral-dark px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-coral"
+                className="min-h-11 w-full rounded-xl bg-coral-dark px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-coral sm:w-auto"
               >
                 {option}
               </button>
@@ -390,7 +388,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
           </div>
         )}
         {!isTyping && !isComplete && exampleOptions.length > 0 && (
-          <div className="ml-10 flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 sm:ml-10">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-soft">
               Example answers — click to use
             </p>

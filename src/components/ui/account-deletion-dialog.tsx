@@ -61,7 +61,7 @@ export function AccountDeletionDialog({ busy, deviceOnly = false, isGuest, onCan
         aria-describedby="account-delete-description"
         aria-labelledby="account-delete-title"
         aria-modal="true"
-        className="w-full max-w-md rounded-3xl border-2 border-danger/30 bg-white p-6 shadow-lift"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border-2 border-danger/30 bg-white p-5 shadow-lift md:p-6"
         onMouseDown={(event) => event.stopPropagation()}
         role="dialog"
       >

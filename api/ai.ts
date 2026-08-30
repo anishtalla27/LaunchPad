@@ -22,7 +22,7 @@ export const config = {
 };
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "google/gemini-3.1-flash-lite";
+const DEFAULT_MODEL = "google/gemini-3.1-flash";
 const MAX_TOKENS_CAP = 3000;
 const DEFAULT_MAX_TOKENS = 600;
 const TIMEOUT_MS = 20_000;

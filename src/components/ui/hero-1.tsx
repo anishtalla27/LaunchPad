@@ -4,9 +4,9 @@ import * as React from "react";
 import { Sparkles, Send } from "lucide-react";
 import { ChronicleButton } from "@/components/ui/chronicle-button";
 import { HomeBackgroundAnimation } from "@/components/ui/background-paths";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 interface Hero1Props {
-  logoSrc: string;
   onBack: () => void;
   onContinue: () => void;
   continueDisabled: boolean;
@@ -23,7 +23,6 @@ interface Hero1Props {
 }
 
 const Hero1 = ({
-  logoSrc,
   onBack,
   onContinue,
   continueDisabled,
@@ -64,23 +63,22 @@ const Hero1 = ({
 
   return (
     <div
-      className="relative min-h-screen flex flex-col overflow-hidden launchpad-fade-in"
+      className="relative flex min-h-[100dvh] flex-col overflow-hidden launchpad-fade-in md:min-h-screen"
       style={{
         background:
           "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)",
       }}
     >
       <HomeBackgroundAnimation />
-      <header className="flex items-center justify-between px-6 py-3 border-b border-sky-soft bg-white sticky top-0 z-20">
+      <header className="sticky top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-sky-soft bg-white px-3 py-2 md:flex md:justify-between md:gap-0 md:px-6 md:py-3">
         <button
           onClick={onBack}
-          className="min-h-11 rounded-xl border-2 border-muted-line bg-white px-4 text-ink font-semibold text-sm hover:bg-aqua active:scale-[0.98] transition-colors"
+          className="min-h-11 whitespace-nowrap rounded-xl border-2 border-muted-line bg-white px-3 text-sm font-semibold text-ink transition-colors hover:bg-aqua active:scale-[0.98] md:px-4"
         >
           Back
         </button>
-        <div className="flex items-center gap-2">
-          <img src={logoSrc} width={150} height={150} alt="LaunchPad logo" />
-          <div className="font-display font-semibold text-md">LaunchPad</div>
+        <div className="flex min-w-0 items-center justify-center gap-2">
+          <BrandLogo className="h-9 w-auto max-w-[9.5rem] sm:h-10 sm:max-w-none" />
         </div>
         <div className="flex items-center gap-2">
           <ChronicleButton
@@ -90,7 +88,7 @@ const Hero1 = ({
             customBackground="#E4551F"
             customForeground="#ffffff"
             hoverForeground="#ffffff"
-            width="130px"
+            width="clamp(88px, 22vw, 130px)"
             borderRadius="999px"
             disabled={continueDisabled}
           />
@@ -110,7 +108,7 @@ const Hero1 = ({
             </div>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold leading-[0.97] tracking-tight text-ink">
+          <h1 className="text-[2.1rem] font-extrabold leading-[0.97] tracking-tight text-ink sm:text-5xl md:text-6xl">
             {title}
           </h1>
 
@@ -160,7 +158,7 @@ const Hero1 = ({
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="bg-white flex-1 outline-none text-ink placeholder-muted-soft pl-3 pr-2 text-[15px]"
+                    className="min-w-0 flex-1 bg-white pl-3 pr-2 text-[15px] text-ink outline-none placeholder-muted-soft"
                   />
                   {controlled && (
                     <button
@@ -170,7 +168,7 @@ const Hero1 = ({
                       aria-label="Send answer to setup chat"
                     >
                       <Send className="w-4 h-4" />
-                      <span>Send</span>
+                      <span className="hidden min-[360px]:inline">Send</span>
                     </button>
                   )}
                 </div>

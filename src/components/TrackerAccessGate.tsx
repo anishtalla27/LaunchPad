@@ -5,7 +5,7 @@ import { AuthPanel } from "@/components/ui/auth-panel";
 import { useAuth } from "@/context/AuthContext";
 import { rawStorageGetItem, rawStorageSetItem } from "@/lib/identity-storage";
 import TrackerPage from "@/pages/TrackerPage";
-import logo from "../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 export const TRACKER_GUEST_ACCESS_KEY = "launchpad_tracker_guest_access_v1";
 
@@ -15,17 +15,17 @@ export default function TrackerAccessGate() {
   const [guestAllowed, setGuestAllowed] = useState(() => rawStorageGetItem(TRACKER_GUEST_ACCESS_KEY) === "1");
 
   if (auth.availability === "starting") {
-    return <main className="flex min-h-screen items-center justify-center bg-aqua"><p className="rounded-2xl bg-white px-5 py-4 font-bold text-ink shadow-card" role="status">Loading your saved work…</p></main>;
+    return <main className="flex min-h-[100dvh] items-center justify-center bg-aqua md:min-h-screen"><p className="rounded-2xl bg-white px-5 py-4 font-bold text-ink shadow-card" role="status">Loading your saved work…</p></main>;
   }
   if (auth.availability === "local-only" || auth.isPermanent || guestAllowed) return <TrackerPage />;
 
   return (
-    <main id="main-content" className="min-h-screen bg-gradient-to-b from-white via-[#f4fbfc] to-aqua px-4 py-8">
+    <main id="main-content" className="min-h-[100dvh] bg-gradient-to-b from-white via-[#f4fbfc] to-aqua px-4 py-8 md:min-h-screen">
       <div className="mx-auto max-w-4xl">
         <button type="button" onClick={() => navigate(-1)} className="mb-5 min-h-11 rounded-xl border-2 border-muted-line bg-white px-4 text-sm font-bold text-ink hover:bg-aqua">Back</button>
         <section className="grid overflow-hidden rounded-4xl border-2 border-sky-soft bg-white shadow-card md:grid-cols-[1.05fr_.95fr]">
           <div className="bg-navy p-7 text-white sm:p-10">
-            <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
+            <BrandLogo tone="light" className="h-14 w-auto" />
             <p className="mt-7 text-xs font-extrabold uppercase tracking-[0.18em] text-sky">Track My Business</p>
             <h1 className="mt-2 font-display text-4xl font-bold leading-tight">Keep your progress safe</h1>
             <p className="mt-4 leading-relaxed text-white/80">An account lets you open your products, sales, inventory, and goals on another device. It is completely optional.</p>

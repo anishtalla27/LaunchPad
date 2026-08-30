@@ -60,7 +60,7 @@ import {
   stitchPrimaryButtonClass,
   stitchSecondaryButtonClass,
 } from "@/components/ui/setup-workspace-shell";
-import logo from "../../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 export interface BusinessRating {
   rating: number;
@@ -144,19 +144,19 @@ export function ResultsHeader({
 }) {
   return (
     <header className="results-screen-only sticky top-0 z-30 border-b border-[#E7D6D0] bg-white/95 backdrop-blur">
-      <div className="mx-auto grid min-h-16 max-w-[1280px] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto grid min-h-16 max-w-[1280px] grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-2 px-3 md:grid-cols-[auto_1fr_auto] md:gap-3 md:px-6 lg:px-10">
         <button type="button" onClick={onBack} className="min-h-11 rounded-xl px-2 text-sm font-bold text-ink transition hover:bg-aqua active:scale-[0.98]">
           Back
         </button>
-        <img src={logo} alt="LaunchPad" className="mx-auto h-10 w-auto sm:h-11" />
+        <BrandLogo className="mx-auto h-10 w-auto md:h-11" />
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onProducts} className="hidden min-h-11 rounded-full border-2 border-[#DEC0B7] bg-white px-4 text-sm font-extrabold text-ink transition hover:bg-aqua active:scale-[0.98] sm:inline-flex sm:items-center">
             My Products
           </button>
-          <button type="button" onClick={onTracker} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-coral-dark px-3 text-sm font-extrabold text-white transition hover:bg-coral-deeper active:scale-[0.98] sm:px-5">
+          <button type="button" onClick={onTracker} aria-label="Track My Business" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-coral-dark px-3 text-sm font-extrabold text-white transition hover:bg-coral-deeper active:scale-[0.98] min-[360px]:px-5 max-[359px]:w-11 max-[359px]:justify-center max-[359px]:px-0">
             <ClipboardList className="h-4 w-4" />
             <span className="hidden md:inline">Track My Business</span>
-            <span className="md:hidden">Tracker</span>
+            <span className="hidden min-[360px]:inline md:hidden">Tracker</span>
           </button>
         </div>
       </div>

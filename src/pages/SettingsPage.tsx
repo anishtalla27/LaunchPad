@@ -7,7 +7,7 @@ import { LegalFooter } from "@/components/ui/legal-footer";
 import { useAuth } from "@/context/AuthContext";
 import { SaveStatus } from "@/components/ui/save-status";
 import { clearAllLaunchpadDeviceData } from "@/lib/identity-storage";
-import logo from "../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 type SettingsReturnState = {
   returnTo?: string;
@@ -59,17 +59,17 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white via-[#f4fbfc] to-aqua">
-      <header className="flex items-center justify-between border-b border-sky-soft bg-white px-4 py-3">
-        <button onClick={() => navigate(returnTarget.path)} className="min-h-11 rounded-xl border-2 border-muted-line px-4 text-sm font-bold">Back to {returnTarget.label}</button>
-        <img src={logo} alt="LaunchPad logo" className="h-12 w-auto" />
-        <SaveStatus />
+    <div className="min-h-[100dvh] bg-gradient-to-b from-white via-[#f4fbfc] to-aqua md:min-h-screen">
+      <header className="grid grid-cols-[4.5rem_minmax(0,1fr)_4.5rem] items-center gap-x-3 gap-y-1 border-b border-sky-soft bg-white px-4 py-2 md:flex md:justify-between md:gap-0 md:py-3">
+        <button onClick={() => navigate(returnTarget.path)} aria-label={`Back to ${returnTarget.label}`} className="min-h-11 w-full whitespace-nowrap rounded-xl border-2 border-muted-line px-2 text-sm font-bold md:w-auto md:px-4"><span className="md:hidden">Back</span><span className="hidden md:inline">Back to {returnTarget.label}</span></button>
+        <BrandLogo className="h-10 w-auto max-w-full justify-self-center md:h-12" />
+        <SaveStatus className="col-span-3 row-start-2 mt-0 min-w-0 md:col-auto md:row-auto md:mt-2" />
       </header>
       <main id="main-content" className="mx-auto max-w-2xl px-4 py-8">
-        <h1 className="font-display text-4xl font-bold text-ink">Account settings</h1>
+        <h1 className="font-display text-3xl font-bold text-ink md:text-4xl">Account settings</h1>
         <p className="mt-1 text-muted">Choose how your LaunchPad work is saved.</p>
 
-        <section className="mt-6 rounded-3xl border-2 border-sky-soft bg-white p-6 shadow-card">
+        <section className="mt-6 rounded-3xl border-2 border-sky-soft bg-white p-4 shadow-card md:p-6">
           {auth.isPermanent ? <>
             <div className="flex items-start gap-3"><Cloud className="mt-1 h-6 w-6 text-sky-deep" /><div><h2 className="text-xl font-extrabold text-ink">Synced account</h2><p className="text-sm text-muted">{auth.session?.user.email}</p><p className="mt-1 text-xs font-semibold text-muted">Sign-in method: {providers}</p></div></div>
             {hasEmailIdentity ? <>
@@ -93,7 +93,7 @@ export default function SettingsPage() {
           {(notice || auth.error) && <p role="status" className="mt-4 rounded-xl bg-aqua px-3 py-2 text-sm font-semibold">{auth.error ?? notice}</p>}
         </section>
 
-        <section className="mt-6 rounded-3xl border-2 border-danger/25 bg-white p-6 shadow-card">
+        <section className="mt-6 rounded-3xl border-2 border-danger/25 bg-white p-4 shadow-card md:p-6">
           <h2 className="text-xl font-extrabold text-ink">Your data</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             {auth.session

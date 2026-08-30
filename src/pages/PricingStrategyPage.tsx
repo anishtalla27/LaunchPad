@@ -9,7 +9,7 @@ import { useAppState } from "@/context/AppStateContext";
 import { storageGetItem } from "@/lib/identity-storage";
 import { calculatePricingMetrics, roundMoney } from "@/lib/pricing-math";
 import { hasRecordedCosts } from "@/lib/results-presentation";
-import logo from "../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 type Strategy = "cost-plus" | "market" | "value";
 type PriceInputValue = number | "";
@@ -262,13 +262,13 @@ export default function PricingStrategyPage() {
   }
 
   return (
-    <div className="min-h-screen launchpad-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-6 py-4">
-        <button onClick={() => navigate("/setup/pricing-lab/strategies")} className="min-h-11 rounded-xl bg-coral-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-coral">
+    <div className="min-h-[100dvh] launchpad-fade-in md:min-h-screen" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-3 py-2 md:px-6 md:py-4">
+        <button onClick={() => navigate("/setup/pricing-lab/strategies")} className="min-h-11 shrink-0 whitespace-nowrap rounded-xl bg-coral-dark px-3 text-sm font-semibold text-white transition-colors hover:bg-coral md:px-4">
           Methods
         </button>
-        <img src={logo} alt="LaunchPad logo" className="h-14 w-auto" />
-        <div className="w-16" />
+        <BrandLogo className="h-11 w-auto max-w-[10.5rem] md:h-14 md:max-w-none" />
+        <div className="w-12 md:w-16" />
       </header>
 
       <main id="main-content" className="assistant-clearance transition-[padding] px-4 py-5">

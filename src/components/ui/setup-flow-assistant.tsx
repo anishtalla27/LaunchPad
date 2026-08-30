@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { Bot, MessageCircle, Send, X } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
 import { AssistantSafety, type AssistantActivityItem } from "@/components/ui/assistant-safety";
+import { SETUP_ASSISTANT_OPEN_EVENT } from "@/components/ui/setup-assistant-trigger";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
 import { AI_PROVIDER, generateAI, type AIProgress } from "@/lib/ai-provider";
 import {
@@ -308,6 +309,7 @@ export function SetupFlowAssistant() {
   const productIdRef = useRef(state.productInfo.id);
   const requestVersionRef = useRef(0);
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  const externalTriggerRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
   const turnReportRef = useRef<string[]>([]);
 
@@ -341,7 +343,10 @@ export function SetupFlowAssistant() {
   }, [isOpen]);
 
   React.useLayoutEffect(() => {
-    if (wasOpenRef.current && !isOpen) toggleButtonRef.current?.focus();
+    if (wasOpenRef.current && !isOpen) {
+      const focusTarget = externalTriggerRef.current ?? toggleButtonRef.current;
+      focusTarget?.focus();
+    }
     wasOpenRef.current = isOpen;
   }, [isOpen]);
 
@@ -373,6 +378,25 @@ export function SetupFlowAssistant() {
   }, []);
 
   const isSetupRoute = location.pathname.startsWith("/setup");
+
+  useEffect(() => {
+    if (!isSetupRoute) return;
+    const openFromWorkspace = () => {
+      externalTriggerRef.current = document.activeElement as HTMLElement | null;
+      setIsOpen(true);
+    };
+    window.addEventListener(SETUP_ASSISTANT_OPEN_EVENT, openFromWorkspace);
+    return () => window.removeEventListener(SETUP_ASSISTANT_OPEN_EVENT, openFromWorkspace);
+  }, [isSetupRoute]);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined" || window.innerWidth >= 768) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   const addToast = (text: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -949,7 +973,15 @@ User request: ${userInput}`;
 
   return (
     <>
-      <div className="fixed bottom-24 right-6 z-50 flex flex-col items-end gap-2 pointer-events-none">
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-[45] bg-navy/35 md:hidden"
+          aria-hidden="true"
+          onMouseDown={() => setIsOpen(false)}
+        />
+      )}
+
+      <div className="pointer-events-none fixed bottom-24 right-3 z-50 flex flex-col items-end gap-2 md:right-6">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -966,12 +998,12 @@ User request: ${userInput}`;
         onKeyDown={(event) => {
           if (event.key === "Escape") setIsOpen(false);
         }}
-        className={`fixed bottom-24 right-2 sm:right-6 z-50 w-[calc(100vw-1rem)] sm:w-[340px] max-w-[calc(100vw-1rem)] transition-all duration-200 ${
+        className={`fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] top-[max(0.5rem,env(safe-area-inset-top))] z-50 w-auto max-w-none transition-all duration-200 md:inset-x-auto md:bottom-24 md:right-6 md:top-auto md:w-[340px] md:max-w-[calc(100vw-1rem)] ${
           isOpen ? "translate-y-0 opacity-100 pointer-events-auto" : "translate-y-3 opacity-0 pointer-events-none"
         }`}
       >
-        <div className="rounded-2xl border border-sky-soft bg-white shadow-[0_12px_28px_rgba(43,43,43,0.18)] overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2.5 border-b border-sky-soft bg-aqua">
+        <div role="dialog" aria-modal="true" aria-label="LaunchPad Helper" className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-soft bg-white shadow-[0_12px_28px_rgba(43,43,43,0.18)] md:block md:h-auto">
+          <div className="flex flex-none items-center justify-between border-b border-sky-soft bg-aqua px-3 py-2.5">
             <div className="flex items-center gap-2">
               <div className="h-7 w-7 rounded-full bg-coral-dark text-white flex items-center justify-center">
                 <Bot className="h-4 w-4" />
@@ -993,7 +1025,7 @@ User request: ${userInput}`;
 
           <AssistantSafety activities={safetyActivities} onUndo={handleUndoActivity} />
 
-          <div className="h-[340px] overflow-y-auto px-3 py-3 bg-white">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-white px-3 py-3 md:h-[340px] md:flex-none">
             {localAIProgress && (
               <div className="mb-2 rounded-xl border border-sky-soft bg-aqua px-3 py-2 text-xs text-ink">
                 <p className="font-semibold">
@@ -1053,7 +1085,7 @@ User request: ${userInput}`;
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="border-t border-sky-soft p-2.5 bg-white">
+          <form onSubmit={handleSubmit} className="flex-none border-t border-sky-soft bg-white p-2.5">
             <div className="flex items-center gap-2 rounded-full border border-sky-soft px-2 py-1.5">
               <input
                 type="text"
@@ -1095,8 +1127,11 @@ User request: ${userInput}`;
       <button
         ref={toggleButtonRef}
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full bg-coral-dark text-white shadow-[0_10px_22px_rgba(31,44,50,0.18)] hover:bg-coral-deeper transition-colors flex items-center justify-center"
+        onClick={() => {
+          externalTriggerRef.current = null;
+          setIsOpen((prev) => !prev);
+        }}
+        className="fixed bottom-6 right-6 z-50 hidden h-14 w-14 items-center justify-center rounded-full bg-coral-dark text-white shadow-[0_10px_22px_rgba(31,44,50,0.18)] transition-colors hover:bg-coral-deeper md:flex"
         aria-label={isOpen ? "Hide assistant chat" : "Open assistant chat"}
       >
         <MessageCircle className="h-6 w-6" />

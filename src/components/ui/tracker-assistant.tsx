@@ -387,9 +387,23 @@ function stateNote(data: TrackerData): string {
   })}`;
 }
 
-export function TrackerAssistant() {
+interface TrackerAssistantProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function TrackerAssistant({
+  open: controlledOpen,
+  onOpenChange,
+}: TrackerAssistantProps = {}) {
   const tracker = useTracker();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean | ((current: boolean) => boolean)) => {
+    const resolved = typeof next === "function" ? next(open) : next;
+    if (controlledOpen === undefined) setUncontrolledOpen(resolved);
+    onOpenChange?.(resolved);
+  };
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [working, setWorking] = useState(false);
@@ -404,6 +418,7 @@ export function TrackerAssistant() {
   const pendingActivityRef = useRef<PendingActivity | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
+  const openTriggerRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -443,8 +458,23 @@ export function TrackerAssistant() {
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { if (open) bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, open, working]);
   useEffect(() => {
-    if (wasOpenRef.current && !open) toggleButtonRef.current?.focus();
+    if (!wasOpenRef.current && open) {
+      openTriggerRef.current = document.activeElement as HTMLElement | null;
+    }
+    if (wasOpenRef.current && !open) {
+      const focusTarget = openTriggerRef.current ?? toggleButtonRef.current;
+      focusTarget?.focus();
+    }
     wasOpenRef.current = open;
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || typeof window === "undefined" || window.innerWidth >= 768) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, [open]);
 
   const execute = (name: string, args: Record<string, unknown> | null): ToolResult => {
@@ -838,16 +868,24 @@ export function TrackerAssistant() {
 
   return (
     <>
+      {open && (
+        <div
+          className="fixed inset-0 z-[45] bg-navy/35 md:hidden"
+          aria-hidden="true"
+          onMouseDown={() => setOpen(false)}
+        />
+      )}
       <div
+        id="tracker-assistant-panel"
         inert={!open}
         aria-hidden={!open}
         onKeyDown={(event) => {
           if (event.key === "Escape") setOpen(false);
         }}
-        className={`fixed bottom-36 right-2 z-50 w-[calc(100vw-1rem)] max-w-[370px] transition-all sm:right-6 md:bottom-24 ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
+        className={`fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] top-[max(0.5rem,env(safe-area-inset-top))] z-50 w-auto max-w-none transition-all md:inset-x-auto md:bottom-24 md:right-6 md:top-auto md:w-[370px] ${open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"}`}
       >
-        <section className="overflow-hidden rounded-xl border border-[#e3ebec] bg-white shadow-[0_18px_44px_rgba(47,48,69,0.16)]" aria-label="Track My Business AI assistant">
-          <header className="flex items-center justify-between border-b border-[#e3ebec] bg-[#2f3045] px-3 py-3 text-white">
+        <section role="dialog" aria-modal="true" className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-[#e3ebec] bg-white shadow-[0_18px_44px_rgba(47,48,69,0.16)] md:block md:h-auto" aria-label="Track My Business AI assistant">
+          <header className="flex flex-none items-center justify-between border-b border-[#e3ebec] bg-[#2f3045] px-3 py-3 text-white">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[#5ac8db]"><Bot className="h-4 w-4" /></span>
               <div><p className="text-sm font-bold text-white">Business tracker helper</p><p className="text-[11px] text-white/65">Tell me what happened</p></div>
@@ -857,7 +895,7 @@ export function TrackerAssistant() {
 
           <AssistantSafety activities={safetyActivities} onUndo={handleUndoActivity} />
 
-          <div className="h-[360px] overflow-y-auto bg-white px-3 py-3" aria-live="polite">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-white px-3 py-3 md:h-[360px] md:flex-none" aria-live="polite">
             {messages.length === 0 && <div className="rounded-lg border border-[#e3ebec] bg-[#f2fafb] px-3 py-3 text-xs leading-relaxed text-[#5b6472]">Try: “I sold 3 bracelets for $6 each today,” “I spent $8 on beads for Materials today,” or “Add a goal to sell 20 keychains.”</div>}
             <div className="flex flex-col gap-2.5">
               {messages.map((message, index) => <div key={`${message.role}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}><div className={`max-w-[84%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm ${message.role === "user" ? "rounded-tr-sm bg-coral-dark text-white" : "rounded-tl-sm border border-sky-soft bg-white text-ink"}`}>{message.role === "assistant" ? <MarkdownMessage>{message.content}</MarkdownMessage> : message.content}</div></div>)}
@@ -866,7 +904,7 @@ export function TrackerAssistant() {
             </div>
           </div>
 
-          <form onSubmit={(event) => { event.preventDefault(); void submitText(input); }} className="border-t border-sky-soft bg-white p-2.5">
+          <form onSubmit={(event) => { event.preventDefault(); void submitText(input); }} className="flex-none border-t border-sky-soft bg-white p-2.5">
             <div className="flex items-center gap-2 rounded-full border border-sky-soft px-2 py-1.5">
               <input value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key !== "Enter" || event.nativeEvent.isComposing) return; event.preventDefault(); if (!working && input.trim()) event.currentTarget.form?.requestSubmit(); }} disabled={working} placeholder={working ? "Updating…" : "Tell me what happened…"} className="min-w-0 flex-1 bg-white px-2 text-sm text-ink outline-none" aria-label="Message the tracker assistant" />
               <button type="submit" disabled={working || !input.trim()} className="flex h-11 w-11 items-center justify-center rounded-full bg-coral-dark text-white disabled:opacity-40" aria-label="Send message"><Send className="h-4 w-4" /></button>
@@ -876,7 +914,7 @@ export function TrackerAssistant() {
         </section>
       </div>
 
-      <button ref={toggleButtonRef} type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-20 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-xl bg-[#2f3045] text-[#5ac8db] shadow-[0_10px_22px_rgba(47,48,69,0.22)] transition hover:-translate-y-0.5 hover:bg-[#25263a] md:bottom-6 md:right-6" aria-label={open ? "Hide tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
+      <button ref={toggleButtonRef} type="button" onClick={() => setOpen((value) => !value)} className="fixed bottom-6 right-6 z-50 hidden h-14 w-14 items-center justify-center rounded-xl bg-[#2f3045] text-[#5ac8db] shadow-[0_10px_22px_rgba(47,48,69,0.22)] transition hover:-translate-y-0.5 hover:bg-[#25263a] md:flex" aria-label={open ? "Hide tracker assistant" : "Open tracker assistant"}><MessageCircle className="h-6 w-6" /></button>
     </>
   );
 }

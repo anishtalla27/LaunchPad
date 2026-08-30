@@ -43,7 +43,7 @@ export function DeleteConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-confirm-title"
-        className="w-full max-w-sm rounded-3xl border-2 border-coral/30 bg-white px-5 py-5 shadow-lift animate-pop"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl border-2 border-coral/30 bg-white px-5 py-5 shadow-lift animate-pop"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 id="delete-confirm-title" className="text-xl font-extrabold text-ink">

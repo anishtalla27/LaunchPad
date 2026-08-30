@@ -8,6 +8,14 @@ A premium, playful, age-appropriate design system for young entrepreneurs (rough
 
 Warm, encouraging, and concrete — a friendly coach, never babyish and never corporate. Sentence-case headings, direct error copy (no "Oops!"), and honest, slightly-messy sample numbers. Emoji and celebratory moments are welcome because they fit the audience; AI clichés ("Elevate", "Seamless", "Unleash", "Next-Gen") are not.
 
+### Brand identity
+
+LaunchPad stands on its own as a product brand. The lift mark combines an L-shaped platform with a rising idea: the grounded white stroke represents a plan, the sky path shows forward motion, and the coral point is the business idea gaining momentum. It intentionally avoids the literal rocket symbol common to products named “Launch.”
+
+- Use [`BrandLogo`](src/components/ui/brand-logo.tsx) in product UI so the wordmark uses the self-hosted Fredoka face and can switch to its dark-surface treatment.
+- Standalone exports live in [`public/brand`](public/brand): `launchpad-logo.svg` for the full lockup and `launchpad-mark.svg` for compact applications.
+- Keep clear space around the mark equal to roughly one-quarter of its width. Do not recolor, rotate, outline, or add partner marks to the primary lockup.
+
 ## 2. Color
 
 Six-color core system. One accent (coral) carries primary action; sky is the decorative highlight; navy anchors dark contrast blocks.

@@ -14,6 +14,7 @@ import {
   Flag,
   Goal,
   History,
+  MessageCircle,
   Package,
   PackagePlus,
   Plus,
@@ -846,6 +847,8 @@ export default function StitchTrackerPage() {
   const activeTab: TabKey = TABS.some((tab) => tab.key === requestedTab) ? requestedTab as TabKey : "overview";
   const focusSale = searchParams.get("action") === "new-sale";
   const sampleLoaded = searchParams.get("sample") === "loaded";
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const assistantTriggerRef = useRef<HTMLButtonElement>(null);
   const accountLabel = auth.isPermanent && auth.session?.user.email ? auth.session.user.email : "Guest";
   const openSettings = () => navigate("/settings", { state: { returnTo: `${location.pathname}${location.search}`, returnLabel: "Track My Business" } });
 
@@ -858,10 +861,10 @@ export default function StitchTrackerPage() {
   return (
     <div className="min-h-[100dvh] bg-[#f2fafb] text-[#2b2b2b]">
       <header className="sticky top-0 z-40 flex h-16 items-center border-b border-[#e3ebec] bg-[#f2fafb]/95 backdrop-blur">
-        <button type="button" onClick={() => navigate("/")} className="flex h-full w-52 items-center border-r border-[#e3ebec] px-4 text-left font-display text-base font-bold text-[#c6440f] md:px-5">LaunchPad</button>
-        <nav className="ml-auto flex items-center gap-1 px-3 text-xs font-semibold sm:gap-2 sm:px-5" aria-label="Business links">
+        <button type="button" onClick={() => navigate("/")} className="flex h-full min-w-0 shrink items-center whitespace-nowrap px-4 text-left font-display text-base font-bold text-[#c6440f] md:w-52 md:flex-none md:border-r md:border-[#e3ebec] md:px-5">LaunchPad</button>
+        <nav className="ml-auto flex min-w-0 items-center gap-1 px-2 text-xs font-semibold sm:gap-2 sm:px-5" aria-label="Business links">
           <button type="button" onClick={() => navigate("/results")} className="hidden rounded-lg px-3 py-2 text-[#3a3b45] hover:bg-[#f2fafb] sm:block">Results</button>
-          {auth.availability !== "local-only" && !auth.isPermanent && <button type="button" onClick={openSettings} className="min-h-11 rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
+          {auth.availability !== "local-only" && !auth.isPermanent && <button type="button" onClick={openSettings} className="min-h-11 shrink-0 whitespace-nowrap rounded-lg bg-[#c6440f] px-3 font-bold text-white transition hover:bg-[#9c3208]">Log in</button>}
           <SaveStatus className="flex min-h-8 items-center" />
           <button type="button" onClick={openSettings} aria-label="Account settings" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#3a3b45] hover:bg-[#f2fafb]"><Settings className="h-4 w-4" /></button>
         </nav>
@@ -885,8 +888,11 @@ export default function StitchTrackerPage() {
         </div></main>
       </div>
 
-      <nav className="tracker-mobile-nav fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-[#e3ebec] bg-[#f2fafb]/95 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden" aria-label="Mobile business tracker sections">{TABS.map((tab) => { const Icon = tab.icon; const selected = tab.key === activeTab; return <button key={tab.key} type="button" onClick={() => setTab(tab.key)} aria-current={selected ? "page" : undefined} className={`flex min-h-12 min-w-16 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[9px] font-bold ${selected ? "bg-[#e4f5f6] text-[#0f5566]" : "text-[#5b6472]"}`}><Icon className="h-4 w-4" />{tab.label}</button>; })}</nav>
-      <TrackerAssistant />
+      <nav className="tracker-mobile-nav fixed inset-x-0 bottom-0 z-40 flex overflow-hidden border-t border-[#e3ebec] bg-[#f2fafb]/95 px-1 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden" aria-label="Mobile business tracker sections">
+        {TABS.map((tab) => { const Icon = tab.icon; const selected = tab.key === activeTab; return <button key={tab.key} type="button" onClick={() => setTab(tab.key)} aria-current={selected ? "page" : undefined} className={`flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[8px] font-bold min-[360px]:text-[9px] ${selected ? "bg-[#e4f5f6] text-[#0f5566]" : "text-[#5b6472]"}`}><Icon className="h-4 w-4" />{tab.label}</button>; })}
+        <button ref={assistantTriggerRef} type="button" onClick={() => setAssistantOpen((value) => !value)} aria-expanded={assistantOpen} aria-controls="tracker-assistant-panel" className={`flex min-h-12 min-w-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[8px] font-bold min-[360px]:text-[9px] ${assistantOpen ? "bg-[#2f3045] text-[#5ac8db]" : "text-[#5b6472]"}`}><MessageCircle className="h-4 w-4" />Helper</button>
+      </nav>
+      <TrackerAssistant open={assistantOpen} onOpenChange={setAssistantOpen} />
     </div>
   );
 }

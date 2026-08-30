@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { TrackerProvider } from "@/context/TrackerContext";
 import TrackerPage from "@/pages/TrackerPage";
@@ -29,6 +30,18 @@ describe("Tracker navigation without Events or Insights", () => {
     }
     expect(desktop.queryByRole("button", { name: /events|insights/i })).not.toBeInTheDocument();
     expect(mobile.queryByRole("button", { name: /events|insights/i })).not.toBeInTheDocument();
+    expect(mobile.getByRole("button", { name: "Helper" })).toBeInTheDocument();
+  });
+
+  it("opens the mobile helper from the bottom navigation and restores focus", async () => {
+    const user = userEvent.setup();
+    renderTab("overview");
+    const helper = screen.getByRole("button", { name: "Helper" });
+
+    await user.click(helper);
+    expect(screen.getByRole("dialog", { name: /track my business ai assistant/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /close tracker assistant/i }));
+    expect(helper).toHaveFocus();
   });
 
   it.each(["events", "insights"])("falls back to Overview for the removed %s tab", (tab) => {

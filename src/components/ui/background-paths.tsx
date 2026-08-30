@@ -6,7 +6,7 @@ import { ArrowRight, ClipboardList, Lightbulb, Settings, TrendingUp } from "luci
 import { useAppState } from "@/context/AppStateContext";
 import type { JourneyMode } from "@/context/AppStateContext";
 import { LegalFooter } from "@/components/ui/legal-footer";
-import logo from "../../../logo.png";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 function FloatingPaths({
     position,
@@ -86,7 +86,7 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
 
     return (
         <div
-            className="relative flex min-h-[100dvh] w-full items-start justify-center overflow-hidden pb-10 pt-40 md:items-center md:py-28"
+            className="relative flex min-h-[100dvh] w-full items-start justify-center overflow-hidden pb-10 pt-32 md:items-center md:py-28"
             style={{
                 background:
                     "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)",
@@ -101,7 +101,7 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                         <Settings className="h-4 w-4" /><span className="hidden lg:inline">Settings</span>
                     </button>
                 </nav>
-                <img src={logo} alt="LaunchPad logo" className="h-9 w-auto sm:h-11" />
+                <BrandLogo className="h-9 w-auto sm:h-11" />
             </div>
             <HomeBackgroundAnimation />
 
@@ -112,11 +112,11 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                     transition={{ duration: 1 }}
                     className="mx-auto max-w-4xl"
                 >
-                    <h1 className="mb-4 text-6xl font-bold leading-[0.92] tracking-tight text-ink sm:text-7xl md:text-8xl">
+                    <h1 className="mb-4 whitespace-nowrap text-[clamp(3.2rem,16vw,4.5rem)] font-bold leading-[0.92] tracking-tight text-ink md:text-8xl">
                         {words.map((word, wordIndex) => (
                             <span
                                 key={wordIndex}
-                                className="mr-4 inline-block last:mr-0"
+                                className="mr-3 inline-block whitespace-nowrap last:mr-0 md:mr-4"
                             >
                                 {word.split("").map((letter, letterIndex) => (
                                     <motion.span

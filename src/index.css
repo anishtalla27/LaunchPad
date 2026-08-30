@@ -625,6 +625,37 @@ p {
   }
 }
 
+/* ── Phone-only responsive safety ──
+   Keep these rules below the existing md breakpoint so tablet/desktop rendering
+   continues to use the original layout without any responsive overrides. */
+@media (max-width: 767px) {
+  main,
+  section,
+  article,
+  aside,
+  form,
+  label,
+  input,
+  select,
+  textarea {
+    min-width: 0;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+
+  [role="dialog"] {
+    overscroll-behavior: contain;
+  }
+
+  .launchpad-feature-cta:hover {
+    transform: none;
+  }
+}
+
 /* ── Floating assistant clearance ──
    The helper panel is fixed to the bottom-right and sits above the page, so any
    control underneath it stops responding to clicks while it is open. Reserving a

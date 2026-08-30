@@ -9,6 +9,7 @@ import {
   type AppState,
 } from "@/context/AppStateContext";
 import { SetupFlowAssistant } from "@/components/ui/setup-flow-assistant";
+import { SetupAssistantTrigger } from "@/components/ui/setup-assistant-trigger";
 import { fixedCostAnswer } from "@/lib/setup-assistant-grounding";
 
 function seedSetupState() {
@@ -133,6 +134,24 @@ describe("Setup assistant safety controls", () => {
     await user.click(screen.getByRole("button", { name: /close assistant/i }));
     expect(document.documentElement).not.toHaveAttribute("data-assistant-open");
     expect(screen.getByRole("button", { name: /open assistant chat/i })).toHaveFocus();
+  });
+
+  it("opens from the mobile workspace trigger and restores focus when closed", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppStateProvider>
+        <MemoryRouter initialEntries={["/setup/costs"]}>
+          <SetupAssistantTrigger />
+          <SetupFlowAssistant />
+        </MemoryRouter>
+      </AppStateProvider>
+    );
+
+    const trigger = screen.getAllByRole("button", { name: /open assistant chat/i })[0];
+    await user.click(trigger);
+    expect(screen.getByRole("dialog", { name: "LaunchPad Helper" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /close assistant/i }));
+    expect(trigger).toHaveFocus();
   });
 
   it("executes both parts of a compound pricing request and records both changes", async () => {

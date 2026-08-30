@@ -3,21 +3,23 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { Settings } from "lucide-react";
+import { SetupAssistantTrigger } from "@/components/ui/setup-assistant-trigger";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { useAppState } from "@/context/AppStateContext";
 import { isFixedCostComplete, isVariableCostComplete } from "@/lib/pricing-math";
-import logo from "../../../logo.png";
 
 export type SetupWorkspacePage = "fixed" | "variable" | "pricing" | "lab";
 
 const SETUP_TABS: Array<{
   id: SetupWorkspacePage;
   label: string;
+  shortLabel: string;
   route: string;
 }> = [
-  { id: "fixed", label: "Fixed Costs", route: "/setup/costs" },
-  { id: "variable", label: "Variable Costs", route: "/setup/variable-costs" },
-  { id: "pricing", label: "Pricing", route: "/setup/pricing" },
-  { id: "lab", label: "Pricing Lab", route: "/setup/pricing-lab" },
+  { id: "fixed", label: "Fixed Costs", shortLabel: "Fixed", route: "/setup/costs" },
+  { id: "variable", label: "Variable Costs", shortLabel: "Variable", route: "/setup/variable-costs" },
+  { id: "pricing", label: "Pricing", shortLabel: "Pricing", route: "/setup/pricing" },
+  { id: "lab", label: "Pricing Lab", shortLabel: "Lab", route: "/setup/pricing-lab" },
 ];
 
 export function SetupWorkspaceShell({
@@ -49,7 +51,7 @@ export function SetupWorkspaceShell({
             className="min-h-11 shrink-0 rounded-xl px-1 transition active:scale-[0.98]"
             aria-label="LaunchPad home"
           >
-            <img src={logo} alt="LaunchPad" className="h-10 w-auto" />
+            <BrandLogo className="h-10 w-auto" />
           </button>
 
           <nav className="hidden h-16 items-stretch md:flex" aria-label="Pricing setup">
@@ -79,14 +81,17 @@ export function SetupWorkspaceShell({
             })}
           </nav>
 
-          <Link
-            to="/settings"
-            state={{ returnTo: `${location.pathname}${location.search}`, returnLabel: "setup" }}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-navy transition hover:bg-aqua active:scale-[0.98]"
-            aria-label="Settings"
-          >
-            <Settings className="h-5 w-5" />
-          </Link>
+          <div className="flex items-center">
+            <SetupAssistantTrigger className="md:hidden" />
+            <Link
+              to="/settings"
+              state={{ returnTo: `${location.pathname}${location.search}`, returnLabel: "setup" }}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-navy transition hover:bg-aqua active:scale-[0.98]"
+              aria-label="Settings"
+            >
+              <Settings className="h-5 w-5" />
+            </Link>
+          </div>
         </div>
 
         <nav className="grid grid-cols-4 border-t border-sky-soft bg-white md:hidden" aria-label="Pricing setup">
@@ -100,6 +105,7 @@ export function SetupWorkspaceShell({
                 onClick={() => enabled && navigate(tab.route)}
                 aria-current={active ? "page" : undefined}
                 aria-disabled={!enabled}
+                aria-label={tab.label}
                 className={`min-h-12 border-b-[3px] px-1 text-[11px] font-extrabold leading-tight transition-colors ${
                   active
                     ? "border-coral text-coral-dark"
@@ -108,7 +114,7 @@ export function SetupWorkspaceShell({
                       : "cursor-not-allowed border-transparent text-muted-soft/50"
                 }`}
               >
-                {tab.label}
+                {tab.shortLabel}
               </button>
             );
           })}
