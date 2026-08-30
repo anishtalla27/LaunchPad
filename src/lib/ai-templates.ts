@@ -1,5 +1,6 @@
 import { categoryFromDescription } from "@/lib/product-type";
 import { formatMoney } from "@/lib/pricing-math";
+import { scoreRubric } from "@/lib/business-evaluation";
 
 export { categoryFromDescription } from "@/lib/product-type";
 
@@ -365,18 +366,35 @@ export function setupConversationTemplate(history: TemplateChatMessage[], mode: 
   return `${mode === "improve" ? "Great—now let's rebuild the numbers and make a focused improvement plan! 📈" : "Amazing! I've got everything I need. Let's build your price! 🚀"}\n\nPRODUCT_COMPLETE\n${JSON.stringify(completion)}`;
 }
 
+/**
+ * The degraded entry point to LaunchPad's one and only rating rubric, for the
+ * callers that hold a product summary rather than the whole plan. It scores the
+ * components it cannot see at their best case, so this can never report a
+ * *harsher* number than the full `evaluateBusinessPlan` path would — two paths
+ * disagreeing about the same plan is exactly the inconsistency the rubric
+ * exists to prevent.
+ */
 export function businessRatingTemplate(input: BusinessTemplateInput) {
-  if (input.costsRecorded === false) {
+  const costsRecorded = input.costsRecorded !== false;
+  const { rating } = scoreRubric({
+    costsRecorded,
+    marginPct: input.marginPct,
+    profitPerUnit: input.profitPerUnit,
+    breakEvenUnits: 0,
+    unitsPerMonth: 1,
+    monthlyFixedCost: 0,
+    costEntryCount: 3,
+    productClarity: 1,
+  });
+  if (!costsRecorded) {
     return {
-      rating: 2.5,
+      rating,
       verdict: `Add the materials, fees, and other costs for ${input.productName} before trusting this profit estimate. Your price is entered, but the plan is not ready for a profitability rating yet.`,
     };
   }
   const profitable = input.profitPerUnit > 0;
-  const healthyMargin = input.marginPct >= 25;
-  const rating = !profitable ? 2 : healthyMargin ? 4.5 : input.marginPct >= 10 ? 3.5 : 3;
   const verdict = profitable
-    ? `${input.productName} can earn about $${formatMoney(input.profitPerUnit)} per sale. ${healthyMargin ? "That gives you a strong cushion for surprises - great planning!" : "You have a working plan, and testing a slightly higher price or lower costs could make it even stronger."}`
+    ? `${input.productName} can earn about $${formatMoney(input.profitPerUnit)} per sale. ${rating >= 4.5 ? "That gives you a strong cushion for surprises - great planning!" : "You have a working plan, and testing a slightly higher price or lower costs could make it even stronger."}`
     : `${input.productName} currently costs more to make than its selling price. Try raising the price or lowering costs so every sale helps your business grow.`;
   return { rating, verdict };
 }

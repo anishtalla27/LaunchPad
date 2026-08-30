@@ -150,7 +150,7 @@ describe("ResultsPage redesigned report", () => {
     }
 
     const analysisPrompt = String((aiMocks.generateAI.mock.calls[0]?.[0] as { messages?: Array<{ content?: string }> })?.messages?.[0]?.content ?? "");
-    expect(analysisPrompt).toContain("Cost per unit (total): Not calculated");
+    expect(analysisPrompt).toContain("Full cost per item: not calculated (no costs recorded)");
     expect(analysisPrompt).not.toContain("Profit margin: 100.0%");
   });
 
@@ -279,7 +279,7 @@ describe("ResultsPage redesigned report", () => {
     await waitFor(() => expect(aiMocks.generateAI).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(window.localStorage.getItem("launchpad_results_analysis_cache_v1")).not.toBeNull());
     const cache = JSON.parse(window.localStorage.getItem("launchpad_results_analysis_cache_v1") ?? "{}") as { contextKey?: string };
-    cache.contextKey = cache.contextKey?.replace(/^v5:/, "v4:");
+    cache.contextKey = cache.contextKey?.replace(/^v6:/, "v5:");
     window.localStorage.setItem("launchpad_results_analysis_cache_v1", JSON.stringify(cache));
     firstRender.unmount();
     aiMocks.generateAI.mockClear();
