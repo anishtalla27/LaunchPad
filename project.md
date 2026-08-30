@@ -27,6 +27,21 @@ The app is designed to feel playful while teaching core business concepts:
 
 ---
 
+## Editions and branches — read before making any change
+
+This codebase ships as **two editions** that differ only by logo:
+
+| Branch | Edition | Logo |
+| --- | --- | --- |
+| `codex/launchpad-release` | Little CEOs Foundation | `logo.png` |
+| `codex/launchpad-public` | Standalone LaunchPad | `BrandLogo` / `public/brand/*.svg` |
+
+**Every functional change must land on both branches. Branding must never cross
+between them.** See [EDITIONS.md](EDITIONS.md) for the file-by-file rules, how to
+port a change, and the current drift between the two.
+
+---
+
 ## 2) Tech stack
 
 - **Framework:** React 19
