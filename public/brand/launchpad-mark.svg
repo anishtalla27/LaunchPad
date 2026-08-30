@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LaunchPad mark">
-  <rect x="4" y="4" width="56" height="56" rx="18" fill="#2F3045"/>
-  <path d="M18 17v21c0 5 3 8 8 8h21" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M27 36c1-8 6-14 14-18" fill="none" stroke="#5AC8DB" stroke-width="4.5" stroke-linecap="round"/>
-  <circle cx="42" cy="17" r="7" fill="#F46C3E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 64" role="img" aria-label="LaunchPad mark">
+  <ellipse cx="34" cy="39" rx="32" ry="18" fill="#5AC8DB"/>
+  <ellipse cx="34" cy="38" rx="19" ry="9.5" fill="#FFFFFF"/>
+  <path d="M30 14h8l9 48H21z" fill="#FFFFFF"/>
+  <circle cx="34" cy="13" r="9" fill="#F46C3E" stroke="#FFFFFF" stroke-width="2.5"/>
 </svg>
