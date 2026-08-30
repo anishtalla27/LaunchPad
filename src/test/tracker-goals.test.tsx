@@ -104,4 +104,17 @@ describe("Goals form (M6, M7)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update" }));
     expect(screen.getByText(/15 of 30 followers/i)).toBeInTheDocument();
   });
+
+  it("requires a unit before saving a custom goal", () => {
+    renderGoals();
+    fireEvent.click(screen.getByRole("button", { name: /add goal/i }));
+
+    fireEvent.change(screen.getByPlaceholderText(/save up \$100/i), { target: { value: "Grow audience" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "custom" } });
+    fireEvent.change(screen.getByPlaceholderText("e.g. 50"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: /save goal/i }));
+
+    expect(screen.getByText(/name what this goal counts/i)).toBeInTheDocument();
+    expect(screen.queryByText("Grow audience", { selector: "p.text-base" })).not.toBeInTheDocument();
+  });
 });

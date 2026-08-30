@@ -24,6 +24,7 @@ describe("Track My Business account gate", () => {
   beforeEach(() => {
     window.localStorage.clear();
     authState.isPermanent = false;
+    authState.availability = "cloud";
   });
 
   it("offers optional account choices on first tracker entry", () => {
@@ -45,5 +46,12 @@ describe("Track My Business account gate", () => {
     authState.isPermanent = true;
     render(<MemoryRouter><TrackerAccessGate /></MemoryRouter>);
     expect(screen.getByText("Tracker loaded")).toBeInTheDocument();
+  });
+
+  it("opens directly when the published release is device-only", () => {
+    authState.availability = "local-only";
+    render(<MemoryRouter><TrackerAccessGate /></MemoryRouter>);
+    expect(screen.getByText("Tracker loaded")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /keep your progress safe/i })).not.toBeInTheDocument();
   });
 });

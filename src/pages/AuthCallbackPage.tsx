@@ -1,13 +1,14 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { safeAuthNext } from "@/lib/auth-navigation";
 import logo from "../../logo.png";
 
 export default function AuthCallbackPage() {
   const auth = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/tracker";
+  const next = safeAuthNext(params.get("next"));
   const oauthError = params.get("error_description");
 
   useEffect(() => {

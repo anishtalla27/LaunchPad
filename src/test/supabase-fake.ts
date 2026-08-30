@@ -105,6 +105,17 @@ export class FakeSupabase {
     return new FakeQuery(rows, this.userId);
   }
 
+  async rpc(functionName: string) {
+    if (functionName !== "touch_user_activity") return { data: null, error: null };
+    const rows = this.tables.get("user_activity") ?? [];
+    this.tables.set("user_activity", rows);
+    const touchedAt = new Date().toISOString();
+    const existing = rows.find((row) => row.owner_id === this.userId);
+    if (existing) existing.last_active_at = touchedAt;
+    else rows.push({ owner_id: this.userId, last_active_at: touchedAt });
+    return { data: touchedAt, error: null };
+  }
+
   asClient(): SupabaseClient {
     return this as unknown as SupabaseClient;
   }

@@ -33,12 +33,12 @@ Before this integration, LaunchPad used these localStorage records:
 
 | Key | Contents | Role after integration |
 | --- | --- | --- |
-| `priceit_app_state_v1` | Active journey, active saved-product ID, product info, fixed/variable costs, pricing, and improvement draft | Limited recovery cache for the active draft |
+| `launchpad_app_state_v1` | Active journey, active saved-product ID, product info, fixed/variable costs, pricing, and improvement draft | Limited recovery cache for the active draft |
 | `launchpad_saved_products_v1` | Saved-product aggregates, summaries, pricing experiments, and cached AI results | Local read-through/recovery cache; Supabase is authoritative after bootstrap |
-| `priceit_tracker_v1` | Inventory, materials, sales, expenses, events, goals, and feedback | Local responsive/offline cache; normalized Supabase tracker tables are authoritative |
-| `priceit_pricing_lab_draft_v1` | Quick pricing-lab values | Active draft recovery cache |
-| `priceit_pricing_strategy_draft_v1` | Strategy inputs | Active draft recovery cache |
-| `priceit_results_analysis_cache_v1` | Structured AI results | Active draft recovery cache and saved `ai_results` payload |
+| `launchpad_tracker_v1` | Inventory, materials, sales, expenses, events, goals, and feedback | Local responsive/offline cache; normalized Supabase tracker tables are authoritative |
+| `launchpad_pricing_lab_draft_v1` | Quick pricing-lab values | Active draft recovery cache |
+| `launchpad_pricing_strategy_draft_v1` | Strategy inputs | Active draft recovery cache |
+| `launchpad_results_analysis_cache_v1` | Structured AI results | Active draft recovery cache and saved `ai_results` payload |
 
 `launchpad_draft_cache_meta_v1` and `launchpad_tracker_cache_meta_v1` record whether a local cache has changes that have not yet been confirmed by Supabase. Local data is not removed during migration.
 
@@ -93,7 +93,7 @@ These are browser-safe identifiers. Never add a Supabase secret or service-role 
 ## Supabase project setup
 
 1. Enable Anonymous Sign-Ins in Authentication settings.
-2. Before broad public use, add a CAPTCHA/Turnstile token flow and pass its token to `signInAnonymously`. Do not enable CAPTCHA in the dashboard until that client flow is configured, or anonymous sign-in will fail.
+2. Keep CAPTCHA disabled while this device-only release does not offer cloud accounts. Revisit abuse protection before enabling cloud sign-in.
 3. Link the project with the Supabase CLI.
 4. Apply `supabase/migrations/202607150001_launchpad_persistence.sql`.
 5. Run `supabase test db` against a local or disposable environment to execute `supabase/tests/rls.sql`.

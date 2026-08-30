@@ -1,0 +1,3 @@
+# Short Claude Code Prompt
+
+Read and follow `CLAUDE-MANUAL-PUBLISH-QA.md` completely. Run LaunchPad locally, manually click through every user flow and control, test several different child-business ideas, stress-test the AI for consistency and safe data changes, run all automated checks, and fix clear publication blockers with regression tests. If any step requires signing in to Supabase, Google, Vercel, OpenRouter, or another service, stop and ask me to take control and sign in; never enter or expose my credentials yourself. Do not deploy or publish. When testing is complete, create `CLAUDE-POST-TESTING-REPORT.md` using the required structure in the detailed brief and give an evidence-based `READY TO PUBLISH`, `CONDITIONALLY READY`, or `NOT READY` verdict.

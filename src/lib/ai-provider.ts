@@ -1,8 +1,9 @@
 import { askOpenRouterText } from "@/lib/openrouter-ai";
+import { EXTERNAL_AI_ALLOWED } from "@/lib/release-safety";
 
 export type AIProvider = "openrouter" | "template";
 export const AI_PROVIDER: AIProvider =
-  import.meta.env.VITE_AI_PROVIDER === "template" ? "template" : "openrouter";
+  EXTERNAL_AI_ALLOWED && import.meta.env.VITE_AI_PROVIDER !== "template" ? "openrouter" : "template";
 
 export interface AIMessage {
   role: "system" | "user" | "assistant";

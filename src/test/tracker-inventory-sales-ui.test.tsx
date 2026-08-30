@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { TrackerProvider } from "@/context/TrackerContext";
 import TrackerPage from "@/pages/TrackerPage";
 
-const TRACKER_STORAGE_KEY = "priceit_tracker_v1";
+const TRACKER_STORAGE_KEY = "launchpad_tracker_v1";
 
 function renderTab(tab: string) {
   return render(
@@ -58,6 +58,32 @@ describe("Tracker inventory & sales form guards (H5, H6)", () => {
     fireEvent.change(quantityInput, { target: { value: "2" } });
     expect(screen.queryByText(/whole number of NovaKnots/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save sale/i })).toBeEnabled();
+  });
+
+  it("labels remaining retail inventory as Revenue if sold", () => {
+    seedTracker({
+      inventory: [
+        { id: "inv-value", savedProductId: null, name: "Bracelet", quantityMade: 10, quantitySold: 3, costPerItem: 1, sellingPrice: 5, lowStockAt: 1 },
+      ],
+    });
+    renderTab("inventory");
+
+    expect(screen.getByText("Revenue if sold")).toBeInTheDocument();
+    expect(screen.getByText("$35.00")).toBeInTheDocument();
+    expect(screen.queryByText("Inventory value")).not.toBeInTheDocument();
+  });
+
+  it("gives tracker icon-only edit and delete controls a 44px target", () => {
+    seedTracker({
+      materials: [
+        { id: "mat-target", name: "Beads", quantityAvailable: 20, unitType: "beads", cost: 4, supplier: "", usedForProductId: null, usedForProductName: "", lowStockAt: 5 },
+      ],
+    });
+    renderTab("inventory");
+
+    expect(screen.getByRole("button", { name: "Edit material Beads" })).toHaveClass("min-h-11", "min-w-11");
+    expect(screen.getByRole("button", { name: "Delete material Beads" })).toHaveClass("min-h-11", "min-w-11");
+    expect(screen.getByRole("button", { name: "Account settings" })).toHaveClass("h-11", "w-11", "shrink-0");
   });
 
   it("H5: disables Add Made Products and shows a shortage when using more material than exists", () => {

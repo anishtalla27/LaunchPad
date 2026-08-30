@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { History, RotateCcw, Shield, X } from "lucide-react";
+import { AI_PROVIDER } from "@/lib/ai-provider";
+import { CLOUD_ACCOUNTS_ALLOWED } from "@/lib/release-safety";
 
 export interface AssistantActivityItem {
   id: string;
@@ -32,6 +34,9 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const hasActivityHistory = activities !== undefined && onUndo !== undefined;
   const activeCount = activities?.filter((item) => item.status === "active").length ?? 0;
+  const externalAI = AI_PROVIDER === "openrouter";
+  const privacyTitle = externalAI ? "AI and privacy" : "Helper and privacy";
+  const activitySource = externalAI ? "AI" : "helper";
 
   useEffect(() => {
     if (!openDialog) return;
@@ -73,7 +78,7 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
                 </span>
                 <div>
                   <h2 id={titleId} className="text-lg font-extrabold text-navy">
-                    {openDialog === "privacy" ? "AI and privacy" : "AI changes this session"}
+                    {openDialog === "privacy" ? privacyTitle : `${activitySource} changes this session`}
                   </h2>
                   <p className="mt-1 text-sm leading-relaxed text-muted">
                     {openDialog === "privacy"
@@ -87,7 +92,7 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
                 type="button"
                 onClick={() => setOpenDialog(null)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-muted-line bg-white text-ink transition hover:bg-aqua active:scale-[0.98]"
-                aria-label={`Close ${openDialog === "privacy" ? "AI and privacy" : "AI change history"}`}
+                aria-label={`Close ${openDialog === "privacy" ? privacyTitle : "helper change history"}`}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -100,8 +105,8 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
                 </p>
                 <ul className="list-disc space-y-2 pl-5 text-muted">
                   <li>Do not share your full name, home or school address, phone number, passwords, payment details, or private customer information.</li>
-                  <li>Messages sent to the live helper are processed by LaunchPad's AI provider to create a reply.</li>
-                  <li>Your business plan may be saved in this browser or in your LaunchPad account.</li>
+                  <li>{externalAI ? "Messages sent to the live helper are processed by LaunchPad's AI provider to create a reply." : "This release uses built-in guidance and does not send your message or plan to an external AI provider."}</li>
+                  <li>{CLOUD_ACCOUNTS_ALLOWED ? "Your business plan may be saved in this browser or in your LaunchPad account." : "Your business plan is saved in this browser in this release."}</li>
                   <li>Ask a trusted adult about taxes, permits, contracts, banking, safety rules, and big purchases.</li>
                 </ul>
                 <p className="rounded-xl border border-sky-soft bg-aqua-faint px-3 py-3 text-xs font-semibold text-muted">
@@ -112,7 +117,7 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
               <div className="mt-5">
                 {!activities?.length ? (
                   <p className="rounded-xl border border-sky-soft bg-aqua-faint px-3 py-4 text-sm text-muted">
-                    No AI changes yet. Changes made by the helper will appear here.
+                    No {activitySource} changes yet. Changes made by the helper will appear here.
                   </p>
                 ) : (
                   <ol className="space-y-3">
@@ -165,7 +170,7 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
             type="button"
             onClick={() => setOpenDialog("activity")}
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-sky-deep transition hover:bg-aqua active:scale-[0.98]"
-            aria-label={`Open AI change history. ${activeCount} active ${activeCount === 1 ? "change" : "changes"}.`}
+            aria-label={`Open ${activitySource} change history. ${activeCount} active ${activeCount === 1 ? "change" : "changes"}.`}
           >
             <History className="h-4 w-4" />
             <span>Changes</span>
@@ -180,8 +185,8 @@ export function AssistantSafety({ activities, onUndo }: AssistantSafetyProps) {
           type="button"
           onClick={() => setOpenDialog("privacy")}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sky-deep transition hover:bg-aqua active:scale-[0.98]"
-          aria-label="Open AI and privacy information"
-          title="AI and privacy"
+          aria-label={`Open ${privacyTitle.toLowerCase()} information`}
+          title={privacyTitle}
         >
           <Shield className="h-4 w-4" />
         </button>

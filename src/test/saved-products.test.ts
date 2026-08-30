@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { AppState } from "@/context/AppStateContext";
 import {
   SAVED_PRODUCTS_STORAGE_KEY,
+  getSavedProductStatus,
   readSavedProducts,
   saveCurrentProduct,
 } from "@/lib/saved-products";
@@ -102,5 +103,16 @@ describe("saved product persistence round trip", () => {
     const raw = window.localStorage.getItem(SAVED_PRODUCTS_STORAGE_KEY);
     expect(raw).toBeTruthy();
     expect(JSON.parse(raw!)).toHaveLength(1);
+  });
+
+  it("does not label a saved plan profitable while any cost row is incomplete", () => {
+    const saved = saveCurrentProduct(makeState({
+      fixedCosts: [
+        { id: "fc-1", name: "Table fee", totalCost: 9, type: "monthly", monthsOfUse: "", category: "Rent" },
+        { id: "fc-blank", name: "", totalCost: "", type: "monthly", monthsOfUse: "", category: "Other" },
+      ],
+    }))!;
+
+    expect(getSavedProductStatus(saved)).toBe("Missing costs");
   });
 });

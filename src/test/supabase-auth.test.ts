@@ -34,6 +34,6 @@ describe("anonymous Supabase session initialization", () => {
     expect(first).toBe(session);
     expect(second).toBe(session);
     expect(signInAnonymously).toHaveBeenCalledTimes(1);
+    expect(signInAnonymously).toHaveBeenCalledWith();
   });
 });
-

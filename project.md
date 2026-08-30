@@ -27,6 +27,21 @@ The app is designed to feel playful while teaching core business concepts:
 
 ---
 
+## Editions and branches — read before making any change
+
+This codebase ships as **two editions** that differ only by logo:
+
+| Branch | Edition | Logo |
+| --- | --- | --- |
+| `codex/launchpad-release` | Little CEOs Foundation | `logo.png` |
+| `codex/launchpad-public` | Standalone LaunchPad | `BrandLogo` / `public/brand/*.svg` |
+
+**Every functional change must land on both branches. Branding must never cross
+between them.** See [EDITIONS.md](EDITIONS.md) for the file-by-file rules, how to
+port a change, and the current drift between the two.
+
+---
+
 ## 2) Tech stack
 
 - **Framework:** React 19
@@ -41,7 +56,7 @@ The app is designed to feel playful while teaching core business concepts:
 - **State management:** React Context (`AppStateContext`)
 - **Persistence:** identity-scoped `localStorage` cache + Supabase cloud sync (anonymous or permanent account)
 - **AI providers:** OpenRouter (default), built-in templates (fallback)
-- **OpenRouter model:** `google/gemini-3.1-flash-lite`
+- **OpenRouter model:** `google/gemini-3.1-flash`
 
 Path alias is configured:
 - `@` → `src`
@@ -134,7 +149,7 @@ Each item:
 ## 6) Persistence keys
 
 - App setup/pricing state:
-  - `priceit_app_state_v1`
+  - `launchpad_app_state_v1`
 
 If this key is deleted, users lose saved setup and pricing progress.
 
@@ -253,8 +268,8 @@ Optional:
 
 - `VITE_AI_PROVIDER=openrouter|template` (defaults to `openrouter`)
 - `OPENROUTER_API_KEY=...` (server-side only; required only in OpenRouter mode)
-- `OPENROUTER_MODEL=google/gemini-3.1-flash-lite` (server-enforced model allowlist of one)
-- `VITE_OPENROUTER_MODEL=google/gemini-3.1-flash-lite`
+- `OPENROUTER_MODEL=google/gemini-3.1-flash` (server-enforced model allowlist of one)
+- `VITE_OPENROUTER_MODEL=google/gemini-3.1-flash`
 - `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` (browser auth and data sync)
 - `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` (server-side AI token validation and quota RPC)
 

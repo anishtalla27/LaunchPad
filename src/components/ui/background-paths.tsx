@@ -2,18 +2,10 @@
 
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Calculator, ClipboardList, FlaskConical, Lightbulb, TrendingUp } from "lucide-react";
+import { ArrowRight, ClipboardList, Lightbulb, Settings, TrendingUp } from "lucide-react";
 import { useAppState } from "@/context/AppStateContext";
-import { useTracker } from "@/context/TrackerContext";
 import type { JourneyMode } from "@/context/AppStateContext";
-import { enqueueProductSave } from "@/lib/supabase/product-repository";
-import { readSavedProducts, writeSavedProducts } from "@/lib/saved-products";
-import {
-    buildSampleSavedProducts,
-    buildSampleTrackerData,
-    mergeSampleSavedProducts,
-    mergeSampleTrackerData,
-} from "@/lib/sample-business";
+import { LegalFooter } from "@/components/ui/legal-footer";
 import logo from "../../../logo.png";
 
 function FloatingPaths({
@@ -85,56 +77,31 @@ export function HomeBackgroundAnimation() {
 export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
     const words = title.split(" ");
     const navigate = useNavigate();
-    const { beginJourney, loadTestProject } = useAppState();
-    const { data: trackerData, hydrateData } = useTracker();
+    const { beginJourney } = useAppState();
 
     const start = (mode: JourneyMode) => {
         beginJourney(mode);
         navigate("/setup");
     };
 
-    const startTestProject = () => {
-        loadTestProject();
-        const sampleProducts = buildSampleSavedProducts();
-        writeSavedProducts(mergeSampleSavedProducts(readSavedProducts(), sampleProducts));
-        sampleProducts.forEach((product) => enqueueProductSave(product));
-        hydrateData(mergeSampleTrackerData(trackerData, buildSampleTrackerData()));
-        navigate("/tracker?sample=loaded");
-    };
-
-    const startSetupSample = () => {
-        loadTestProject();
-        navigate("/setup/pricing");
-    };
-
     return (
         <div
-            className="relative flex min-h-screen w-full items-center justify-center overflow-hidden"
+            className="relative flex min-h-[100dvh] w-full items-start justify-center overflow-hidden pb-10 pt-40 md:items-center md:py-28"
             style={{
                 background:
                     "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)",
             }}
         >
-            <div className="absolute right-4 top-4 z-20 rounded-xl border border-sky-soft bg-white p-2 shadow-sm sm:right-8 sm:top-6">
-                <img src={logo} alt="LaunchPad logo" className="h-10 w-auto sm:h-12" />
-            </div>
-            <div className="absolute left-4 top-4 z-20 flex flex-col items-start gap-2 sm:left-8 sm:top-6 sm:flex-row">
-                <button
-                    type="button"
-                    onClick={startTestProject}
-                    className="inline-flex items-center gap-2 rounded-xl bg-coral-dark px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-coral active:scale-[0.98]"
-                >
-                    <FlaskConical className="h-4 w-4" />
-                    Business sample
-                </button>
-                <button
-                    type="button"
-                    onClick={startSetupSample}
-                    className="inline-flex items-center gap-2 rounded-xl border border-sky-soft bg-white px-3 py-2 text-xs font-bold text-sky-deep shadow-sm transition hover:border-coral hover:text-coral-dark active:scale-[0.98]"
-                >
-                    <Calculator className="h-4 w-4" />
-                    Setup sample
-                </button>
+            <div className="absolute right-4 top-4 z-20 flex items-center gap-1 rounded-xl border border-sky-soft bg-white p-1.5 shadow-sm sm:right-8 sm:top-6 sm:gap-2">
+                <nav className="flex items-center gap-1" aria-label="Account shortcuts">
+                    <button type="button" onClick={() => navigate("/tracker?tab=products")} className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold text-sky-deep transition hover:bg-aqua focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral" aria-label="My Products">
+                        <ClipboardList className="h-4 w-4" /><span className="hidden lg:inline">My Products</span>
+                    </button>
+                    <button type="button" onClick={() => navigate("/settings", { state: { returnTo: "/", returnLabel: "home" } })} className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2.5 text-xs font-bold text-sky-deep transition hover:bg-aqua focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral" aria-label="Settings">
+                        <Settings className="h-4 w-4" /><span className="hidden lg:inline">Settings</span>
+                    </button>
+                </nav>
+                <img src={logo} alt="LaunchPad logo" className="h-9 w-auto sm:h-11" />
             </div>
             <HomeBackgroundAnimation />
 
@@ -216,14 +183,14 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                     <button
                         type="button"
                         onClick={() => navigate("/tracker")}
-                        className="priceit-feature-cta mx-auto mt-5 flex w-full max-w-3xl items-center justify-between gap-4 rounded-3xl bg-white px-5 py-4 text-left transition-all"
+                        className="launchpad-feature-cta mx-auto mt-5 flex w-full max-w-3xl items-center justify-between gap-4 rounded-3xl bg-white px-5 py-4 text-left transition-all"
                     >
                         <div className="flex items-center gap-4">
                             <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl border-2 border-sky-soft bg-white text-sky-deep shadow-sm">
                                 <ClipboardList className="h-6 w-6" />
                             </span>
                             <span>
-                                <span className="priceit-cta-badge mb-1">Business dashboard</span>
+                                <span className="launchpad-cta-badge mb-1">Business dashboard</span>
                                 <span className="block text-lg font-extrabold text-ink">
                                     Track My Business
                                 </span>
@@ -232,10 +199,11 @@ export function BackgroundPaths({ title = "LaunchPad" }: { title?: string }) {
                                 </span>
                             </span>
                         </div>
-                        <span className="priceit-cta-arrow">Open →</span>
+                        <span className="launchpad-cta-arrow">Open →</span>
                     </button>
                 </motion.div>
             </div>
+            <LegalFooter className="absolute inset-x-0 bottom-1 z-20 px-4 sm:bottom-2" />
         </div>
     );
 }

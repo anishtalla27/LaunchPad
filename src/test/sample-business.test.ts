@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerData } from "@/context/TrackerContext";
 import {
   buildSampleSavedProducts,
@@ -8,6 +8,7 @@ import {
   mergeSampleTrackerData,
   SAMPLE_NAMESPACE_STORAGE_KEY,
   namespaceSampleIds,
+  sampleNamespace,
 } from "@/lib/sample-business";
 import { setActiveStorageScope, storageGetItem } from "@/lib/identity-storage";
 
@@ -169,5 +170,23 @@ describe("sample business cloud-id safety", () => {
     expect(result.id).toBe("real-inventory");
     expect(result.note).toBe("Sold at the sample fair");
     expect(result.child.id).toBe("sample-goal-revenue-abc123");
+  });
+
+  it("uses a stable random session namespace when browser storage is unavailable", () => {
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    });
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    });
+
+    const first = sampleNamespace();
+    const second = sampleNamespace();
+
+    expect(first).toBe(second);
+    expect(first).not.toBe("local");
+    expect(first.length).toBeGreaterThan(8);
+    getItem.mockRestore();
+    setItem.mockRestore();
   });
 });

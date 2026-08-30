@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Cloud, HardDrive, ShieldCheck } from "lucide-react";
 import { AuthPanel } from "@/components/ui/auth-panel";
 import { useAuth } from "@/context/AuthContext";
+import { rawStorageGetItem, rawStorageSetItem } from "@/lib/identity-storage";
 import TrackerPage from "@/pages/TrackerPage";
 import logo from "../../logo.png";
 
@@ -11,12 +12,12 @@ export const TRACKER_GUEST_ACCESS_KEY = "launchpad_tracker_guest_access_v1";
 export default function TrackerAccessGate() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const [guestAllowed, setGuestAllowed] = useState(() => window.localStorage.getItem(TRACKER_GUEST_ACCESS_KEY) === "1");
+  const [guestAllowed, setGuestAllowed] = useState(() => rawStorageGetItem(TRACKER_GUEST_ACCESS_KEY) === "1");
 
   if (auth.availability === "starting") {
     return <main className="flex min-h-screen items-center justify-center bg-aqua"><p className="rounded-2xl bg-white px-5 py-4 font-bold text-ink shadow-card" role="status">Loading your saved work…</p></main>;
   }
-  if (auth.isPermanent || guestAllowed) return <TrackerPage />;
+  if (auth.availability === "local-only" || auth.isPermanent || guestAllowed) return <TrackerPage />;
 
   return (
     <main id="main-content" className="min-h-screen bg-gradient-to-b from-white via-[#f4fbfc] to-aqua px-4 py-8">
@@ -38,7 +39,7 @@ export default function TrackerAccessGate() {
             <h2 className="font-display text-2xl font-bold text-ink">Save across devices</h2>
             <p className="mb-5 mt-1 text-sm text-muted">Log in or create an account.</p>
             <AuthPanel />
-            <button type="button" onClick={() => { window.localStorage.setItem(TRACKER_GUEST_ACCESS_KEY, "1"); setGuestAllowed(true); }} className="mt-5 min-h-11 w-full rounded-xl bg-aqua px-4 font-extrabold text-ink hover:bg-sky-soft">
+            <button type="button" onClick={() => { rawStorageSetItem(TRACKER_GUEST_ACCESS_KEY, "1"); setGuestAllowed(true); }} className="mt-5 min-h-11 w-full rounded-xl bg-aqua px-4 font-extrabold text-ink hover:bg-sky-soft">
               Continue without an account
             </button>
             <p className="mt-2 text-center text-xs text-muted">This choice is remembered on this device. You can sign in later from Settings.</p>

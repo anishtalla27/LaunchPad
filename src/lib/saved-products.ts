@@ -15,12 +15,13 @@ import {
 import { removeDraftCache, writeDraftCache } from "@/lib/supabase/draft-cache";
 import { storageGetItem } from "@/lib/identity-storage";
 import { calculatePricingMetrics } from "@/lib/pricing-math";
+import { hasRecordedCosts } from "@/lib/results-presentation";
 
 export const SAVED_PRODUCTS_STORAGE_KEY = "launchpad_saved_products_v1";
 
-export const PRICING_LAB_DRAFT_KEY = "priceit_pricing_lab_draft_v1";
-export const PRICING_STRATEGY_DRAFT_KEY = "priceit_pricing_strategy_draft_v1";
-export const RESULTS_CACHE_STORAGE_KEY = "priceit_results_analysis_cache_v1";
+export const PRICING_LAB_DRAFT_KEY = "launchpad_pricing_lab_draft_v1";
+export const PRICING_STRATEGY_DRAFT_KEY = "launchpad_pricing_strategy_draft_v1";
+export const RESULTS_CACHE_STORAGE_KEY = "launchpad_results_analysis_cache_v1";
 
 export interface SavedProductSummary {
   sellingPrice: number;
@@ -110,7 +111,7 @@ export function calculateSavedProductSummary(state: Pick<AppState, "fixedCosts" 
 
 export function getSavedProductStatus(product: SavedProduct): "Profitable" | "Needs work" | "Missing price" | "Missing costs" {
   if (product.summary.sellingPrice <= 0) return "Missing price";
-  if (product.fixedCosts.length === 0 && product.variableCosts.length === 0) return "Missing costs";
+  if (!hasRecordedCosts(product.fixedCosts, product.variableCosts)) return "Missing costs";
   if (product.summary.profitPerUnit > 0 && product.summary.monthlyProfit > 0) return "Profitable";
   return "Needs work";
 }

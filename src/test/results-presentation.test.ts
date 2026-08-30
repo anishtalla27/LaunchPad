@@ -6,7 +6,10 @@ import {
   buildUnitCostSegments,
   comparisonDirection,
   fixedCostAllocationExplanation,
+  hasRecordedCosts,
+  pricingFeedbackGrade,
   profitabilityStatus,
+  variableCostExplanation,
 } from "@/lib/results-presentation";
 
 function metrics(overrides: Partial<PricingMetrics> = {}): PricingMetrics {
@@ -30,6 +33,17 @@ function metrics(overrides: Partial<PricingMetrics> = {}): PricingMetrics {
 }
 
 describe("Results presentation helpers", () => {
+  it("does not treat unfinished cost editor rows as recorded costs", () => {
+    expect(hasRecordedCosts(
+      [{ id: "fixed-empty", name: "", totalCost: "", type: "monthly", monthsOfUse: "", category: "Other" }],
+      [{ id: "variable-empty", name: "", pricePerPack: "", unitsPerPack: "", unitsPerProduct: "", category: "Other" }]
+    )).toBe(false);
+    expect(hasRecordedCosts(
+      [{ id: "fixed-complete", name: "Rent", totalCost: 10, type: "monthly", monthsOfUse: "", category: "Rent" }],
+      [{ id: "variable-empty", name: "", pricePerPack: "", unitsPerPack: "", unitsPerProduct: "", category: "Other" }]
+    )).toBe(false);
+  });
+
   it("classifies profitable, break-even, and loss plans with a half-cent tolerance", () => {
     expect(profitabilityStatus(0.006).kind).toBe("profitable");
     expect(profitabilityStatus(0.004).kind).toBe("break-even");
@@ -46,6 +60,14 @@ describe("Results presentation helpers", () => {
       ["Fixed costs", 40],
       ["Loss", -25],
     ]);
+  });
+
+  it("suppresses every derived monthly value when costs have not been recorded", () => {
+    const data = buildMonthlyMoneyFlowData(metrics(), false);
+    expect(data).toEqual([{ key: "revenue", label: "Revenue", value: 200, color: "#17758A" }]);
+    expect(data.some((item) => item.key === "profit" || item.key === "fixed" || item.key === "variable")).toBe(false);
+    expect(fixedCostAllocationExplanation(metrics(), false)).toMatch(/have not been recorded/i);
+    expect(variableCostExplanation(metrics(), false)).toMatch(/have not been recorded/i);
   });
 
   it("keeps four largest inputs, groups the rest, and adds fixed cost per item", () => {
@@ -77,9 +99,24 @@ describe("Results presentation helpers", () => {
     expect(breakEvenLabel(metrics({ breakEvenUnits: 0 }))).toMatch(/^0 sales/);
   });
 
+  it("uses the shared currency rounding in financial prose", () => {
+    expect(variableCostExplanation(metrics({ variableCostPerUnit: 1.575 }))).toContain("$1.58");
+    expect(fixedCostAllocationExplanation(metrics({ monthlyFixedCost: 1.575, fixedCostPerUnit: 1.575 }))).toContain("$1.58");
+  });
+
   it("labels comparison direction explicitly", () => {
     expect(comparisonDirection(5, 8, true)).toBe("better");
     expect(comparisonDirection(3, 4, false)).toBe("worse");
     expect(comparisonDirection(3, 3, false)).toBe("unchanged");
+  });
+
+  it("uses the same pricing grade at every margin boundary", () => {
+    expect(pricingFeedbackGrade(30)).toBe("Looking good");
+    expect(pricingFeedbackGrade(29.99)).toBe("Workable");
+    expect(pricingFeedbackGrade(15)).toBe("Workable");
+    expect(pricingFeedbackGrade(14.99)).toBe("Thin margin");
+    expect(pricingFeedbackGrade(0.01)).toBe("Thin margin");
+    expect(pricingFeedbackGrade(0)).toBe("Losing money");
+    expect(pricingFeedbackGrade(-10)).toBe("Losing money");
   });
 });

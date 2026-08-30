@@ -128,6 +128,7 @@ interface TrackerContextValue {
   addInventoryItem: (item: Omit<InventoryItem, "id" | "quantitySold">) => void;
   updateInventoryItem: (id: string, updates: Partial<InventoryItem>) => void;
   deleteInventoryItem: (id: string) => void;
+  unlinkSavedProduct: (savedProductId: string) => void;
   initializeProductInventory: (item: Omit<InventoryItem, "id" | "quantitySold">) => void;
   makeProduct: (input: MakeProductInput) => void;
   // Materials
@@ -158,7 +159,7 @@ interface TrackerContextValue {
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
-export const TRACKER_STORAGE_KEY = "priceit_tracker_v1";
+export const TRACKER_STORAGE_KEY = "launchpad_tracker_v1";
 
 const defaultData: TrackerData = {
   inventory: [],
@@ -313,9 +314,29 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
     setData((prev) => ({
       ...prev,
       inventory: prev.inventory.filter((item) => item.id !== id),
+      materials: prev.materials.map((material) =>
+        material.usedForProductId === id
+          ? { ...material, usedForProductId: null, usedForProductName: "" }
+          : material
+      ),
       sales: prev.sales.map((sale) => sale.inventoryItemId === id ? { ...sale, inventoryItemId: null } : sale),
       productionRecords: prev.productionRecords.map((record) =>
         record.trackerProductId === id ? { ...record, trackerProductId: null } : record
+      ),
+    }));
+  }, []);
+
+  const unlinkSavedProduct = useCallback((savedProductId: string) => {
+    setData((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((item) =>
+        item.savedProductId === savedProductId ? { ...item, savedProductId: null } : item
+      ),
+      sales: prev.sales.map((sale) =>
+        sale.savedProductId === savedProductId ? { ...sale, savedProductId: null } : sale
+      ),
+      productionRecords: prev.productionRecords.map((record) =>
+        record.savedProductId === savedProductId ? { ...record, savedProductId: null } : record
       ),
     }));
   }, []);
@@ -427,6 +448,10 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
     setData((prev) => ({
       ...prev,
       materials: prev.materials.filter((item) => item.id !== id),
+      productionRecords: prev.productionRecords.map((record) => ({
+        ...record,
+        suppliesUsed: record.suppliesUsed.filter((usage) => usage.materialId !== id),
+      })),
     }));
   }, []);
 
@@ -627,6 +652,7 @@ export function TrackerProvider({ children }: { children: React.ReactNode }) {
         addInventoryItem,
         updateInventoryItem,
         deleteInventoryItem,
+        unlinkSavedProduct,
         initializeProductInventory,
         makeProduct,
         addMaterialItem,

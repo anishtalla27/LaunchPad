@@ -1,5 +1,17 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { IncomingHttpHeaders } from "node:http";
 import { createClient } from "@supabase/supabase-js";
+
+export interface ApiRequest {
+  method?: string;
+  headers: IncomingHttpHeaders;
+  body?: unknown;
+}
+
+export interface ApiResponse {
+  status: (statusCode: number) => ApiResponse;
+  json: (body: unknown) => void;
+  setHeader: (name: string, value: string) => void;
+}
 
 export const config = {
   api: {
@@ -10,7 +22,7 @@ export const config = {
 };
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const DEFAULT_MODEL = "google/gemini-3.1-flash-lite";
+const DEFAULT_MODEL = "google/gemini-3.1-flash";
 const MAX_TOKENS_CAP = 3000;
 const DEFAULT_MAX_TOKENS = 600;
 const TIMEOUT_MS = 20_000;
@@ -23,13 +35,17 @@ interface Message {
   name?: string;
 }
 
-function sendError(res: VercelResponse, status: number, code: string, details?: Record<string, unknown>) {
+function sendError(res: ApiResponse, status: number, code: string, details?: Record<string, unknown>) {
   res.status(status).json({ error: { code, ...details } });
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: ApiRequest, res: ApiResponse) {
+  res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {
     return sendError(res, 405, "METHOD_NOT_ALLOWED");
+  }
+  if (process.env.CHILD_DATA_MODE !== "verified-parental-consent") {
+    return sendError(res, 403, "EXTERNAL_AI_DISABLED");
   }
 
   const authorization = req.headers.authorization;
@@ -45,6 +61,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   });
   const { data: userData, error: userError } = await authClient.auth.getUser(accessToken);
   if (userError || !userData.user) return sendError(res, 401, "AUTH_FAILED");
+
+  const body = req.body as Record<string, unknown>;
+  if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
+    return sendError(res, 400, "INVALID_REQUEST");
+  }
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) {
+    return sendError(res, 500, "MISSING_API_KEY");
+  }
 
   const { data: quotaData, error: quotaError } = await authClient.rpc("consume_ai_rate_limit");
   if (quotaError || !quotaData || typeof quotaData !== "object") {
@@ -63,27 +89,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("X-RateLimit-Limit", String(quota.limit ?? 20));
   res.setHeader("X-RateLimit-Remaining", String(quota.remaining ?? 0));
 
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    return sendError(res, 500, "MISSING_API_KEY");
-  }
-
-  const body = req.body as Record<string, unknown>;
-
-  if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
-    return sendError(res, 400, "INVALID_REQUEST");
-  }
-
   const messages = body.messages as Message[];
   // The server owns the model choice so callers cannot use this proxy to select
   // an unexpectedly expensive OpenRouter model.
   const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
-  const temperature = typeof body.temperature === "number" ? body.temperature : undefined;
+  const temperature = typeof body.temperature === "number" && Number.isFinite(body.temperature)
+    ? Math.min(2, Math.max(0, body.temperature))
+    : undefined;
   const seed = typeof body.seed === "number" && Number.isSafeInteger(body.seed)
     ? body.seed
     : undefined;
-  const maxTokens = typeof body.max_tokens === "number"
-    ? Math.min(body.max_tokens, MAX_TOKENS_CAP)
+  const maxTokens = typeof body.max_tokens === "number" && Number.isFinite(body.max_tokens) && body.max_tokens > 0
+    ? Math.min(Math.floor(body.max_tokens), MAX_TOKENS_CAP)
     : DEFAULT_MAX_TOKENS;
   const tools = Array.isArray(body.tools) ? body.tools : undefined;
   const toolChoice = body.tool_choice != null ? body.tool_choice : undefined;

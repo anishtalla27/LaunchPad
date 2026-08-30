@@ -10,8 +10,8 @@ import { saveDraftRemote, saveProductRemote } from "@/lib/supabase/product-repos
 import { saveTrackerRemote } from "@/lib/supabase/tracker-repository";
 
 export const LOCAL_DATA_MIGRATION_VERSION = 1;
-const APP_STATE_KEY = "priceit_app_state_v1";
-const TRACKER_KEY = "priceit_tracker_v1";
+const APP_STATE_KEY = "launchpad_app_state_v1";
+const TRACKER_KEY = "launchpad_tracker_v1";
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;

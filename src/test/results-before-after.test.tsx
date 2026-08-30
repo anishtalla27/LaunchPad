@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AppStateProvider } from "@/context/AppStateContext";
 import ResultsPage from "@/pages/ResultsPage";
 
-const APP_STATE_STORAGE_KEY = "priceit_app_state_v1";
+const APP_STATE_STORAGE_KEY = "launchpad_app_state_v1";
 
 const aiMocks = vi.hoisted(() => ({
   generateAI: vi.fn(),
@@ -14,6 +14,7 @@ const aiMocks = vi.hoisted(() => ({
 // deterministic template fallback, exactly like the app's built-in
 // "template" provider mode.
 vi.mock("@/lib/ai-provider", () => ({
+  AI_PROVIDER: "openrouter",
   generateAI: aiMocks.generateAI,
 }));
 
@@ -128,13 +129,16 @@ describe("ResultsPage — Improve journey before/after comparison", () => {
 
     expect(prompts).toContain("Product: PocketPlan Cards");
     expect(prompts).toContain("Description: Cards that help kids plan their allowance");
-    expect(prompts).toContain("Materials/ingredients already included: Cardstock");
-    expect(prompts).toContain("Fixed costs already included: Craft table");
-    expect(prompts).toContain("Fixed costs (monthly total): $20.00");
-    expect(prompts).toContain("Variable cost per unit: $0.20");
+    expect(prompts).toContain("Materials and per-item inputs already listed: Cardstock");
+    expect(prompts).toContain("Fixed costs already listed: Craft table");
+    expect(prompts).toContain("Monthly fixed costs: $20.00");
+    expect(prompts).toContain("Variable cost per item: $0.20");
     expect(prompts).toContain("Selling price: $8.00");
-    expect(prompts).toContain("Profit per unit: $7.30");
+    expect(prompts).toContain("Profit per item: $7.30");
     expect(prompts).toContain("Profit margin: 91.3%");
-    expect(prompts).toContain("Estimated units per month: 40");
+    expect(prompts).toContain("Expected sales per month: 40");
+    // The plan's break-even is computed by LaunchPad and handed to the model, so
+    // it never has to derive it (and get it wrong) from the raw numbers.
+    expect(prompts).toContain("Break-even sales per month: 3 (plan expects 40)");
   });
 });

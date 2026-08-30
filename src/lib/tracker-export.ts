@@ -36,8 +36,11 @@ export function downloadTextFile(contents: string, filename: string, mimeType: s
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  anchor.hidden = true;
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  globalThis.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export function downloadTrackerBackup(data: TrackerData): void {

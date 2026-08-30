@@ -5,7 +5,7 @@ import {
 import { supabase } from "@/lib/supabase/client";
 
 export const OPENROUTER_MODEL =
-  import.meta.env.VITE_OPENROUTER_MODEL ?? "google/gemini-3.1-flash-lite";
+  import.meta.env.VITE_OPENROUTER_MODEL ?? "google/gemini-3.1-flash";
 
 const AI_ROUTE = "/api/ai";
 

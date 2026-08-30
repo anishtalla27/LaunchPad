@@ -26,14 +26,18 @@ import type {
 import { useAppState } from "@/context/AppStateContext";
 import type { JourneyMode } from "@/context/AppStateContext";
 import { generateAI } from "@/lib/ai-provider";
-import { businessRatingTemplate, customerReviewsTemplate } from "@/lib/ai-templates";
+import { customerReviewsTemplate, mentorResponseTemplate } from "@/lib/ai-templates";
+import { applyRewrites, evaluateBusinessPlan } from "@/lib/business-evaluation";
+import type { BusinessEvaluation, Finding } from "@/lib/business-evaluation";
 import { storageGetItem } from "@/lib/identity-storage";
 import { calculatePricingMetrics } from "@/lib/pricing-math";
+import { isServiceProduct } from "@/lib/product-type";
+import { hasRecordedCosts } from "@/lib/results-presentation";
 import { extractJsonObject } from "@/lib/safe-json";
 import { saveCurrentProduct, type SavedProductResults } from "@/lib/saved-products";
 import { writeDraftCache } from "@/lib/supabase/draft-cache";
 
-const RESULTS_CACHE_STORAGE_KEY = "priceit_results_analysis_cache_v1";
+const RESULTS_CACHE_STORAGE_KEY = "launchpad_results_analysis_cache_v1";
 
 interface ResultsAnalysisCache {
   contextKey: string;
@@ -66,12 +70,15 @@ function isCustomerReview(value: unknown): value is CustomerReview {
   );
 }
 
-function cacheKeyForContext(context: string): string {
-  let hash = 0;
-  for (let index = 0; index < context.length; index += 1) {
-    hash = (hash * 31 + context.charCodeAt(index)) | 0;
-  }
-  return `v3:${context.length}:${(hash >>> 0).toString(36)}`;
+function cleanReview(review: CustomerReview): CustomerReview {
+  return {
+    ...review,
+    text: review.text.replace(/\s+/g, " ").replace(/([.!?])(?:\s*[.!?])+/g, "$1").trim(),
+  };
+}
+
+function normalizedReviewText(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function readCachedResults(contextKey: string): ResultsAnalysisCache | null {
@@ -91,63 +98,16 @@ function writeCachedResults(cache: ResultsAnalysisCache) {
   writeDraftCache(RESULTS_CACHE_STORAGE_KEY, cache);
 }
 
-function buildNextStepsFallback(productName: string, targetCustomer: string, profitPerUnit: number, marginPct: number): string[] {
-  const name = productName || "your product";
-  const customer = targetCustomer || "your target customers";
-  const steps = [
-    `Show ${name} to 3 people who match ${customer} and ask what they would change.`,
-    `Record the real cost of every input you use for your first 5 products.`,
-  ];
-  if (profitPerUnit <= 0) {
-    steps.push("Lower one cost or test a higher price before selling more products.");
-    steps.push("Recalculate the plan after changing the price or costs so every sale can earn money.");
-  } else if (marginPct < 20) {
-    steps.push("Test a small price increase and ask customers whether the product still feels worth it.");
-    steps.push("Look for one input you can buy for less without lowering product quality.");
-  } else {
-    steps.push(`Offer ${name} to a small first group and record how many people decide to buy.`);
-    steps.push("Compare your real sales and costs with this plan at the end of the month.");
-  }
-  return steps.slice(0, 4);
+function mentionsCostWork(text: string): boolean {
+  return /\b(?:add|record|list|enter|check|track)\b[^.]{0,80}\b(?:cost|costs|fee|fees|material|materials|input|inputs)\b/i.test(text);
+}
+
+function praisesUnverifiedProfit(text: string): boolean {
+  return /\b(?:healthy|strong|great|good|excellent|amazing|profitable|profitability|looking good|high)\b[^.]{0,80}\b(?:profit|margin|earnings?)\b|\b(?:profit|margin|earnings?)\b[^.]{0,80}\b(?:healthy|strong|great|good|excellent|amazing|high)\b|\b(?:making|earning|keeping)\s+(?:plenty|lots?|a lot|good money)\b/i.test(text);
 }
 
 function contradictsPhysicalProduct(text: string, isPhysicalPlan: boolean): boolean {
   return isPhysicalPlan && /\b(?:digital product|downloadable|print[- ]at[- ]home|mobile app|website product)\b/i.test(text);
-}
-
-function feedbackFallbackFor(
-  productName: string,
-  targetCustomer: string,
-  specialFeature: string,
-  sellingPrice: number,
-  profitPerUnit: number,
-  marginPct: number,
-  costsRecorded: boolean
-): AIFeedbackSummary {
-  return {
-    praises: [
-      `${productName} has a clear target customer in “${targetCustomer},” which gives the plan a focused starting point.`,
-      !costsRecorded
-        ? `You entered a $${sellingPrice.toFixed(2)} price, which gives the plan a starting point for testing.`
-        : profitPerUnit > 0
-        ? `At $${sellingPrice.toFixed(2)}, each planned sale earns about $${profitPerUnit.toFixed(2)} after the full cost of the item.`
-        : "You included the product costs and expected sales needed to see that the current price needs more work.",
-      specialFeature
-        ? `The special feature, ${specialFeature}, gives customers a specific reason to consider the product.`
-        : "The product description gives customers a clear idea of what they would receive.",
-    ],
-    improvements: [
-      !costsRecorded
-        ? "Add every material, fee, and other cost before treating the profit estimate as real."
-        : profitPerUnit <= 0
-        ? "The planned price does not cover the full cost per item. Lower a real cost or test a higher price before selling."
-        : marginPct < 20
-          ? `The ${marginPct.toFixed(1)}% margin leaves little room for unexpected costs. Test a small price increase or find one input to reduce.`
-          : "Track the real cost of the first few products so you can confirm that the planned margin matches what happens.",
-      `Ask people who match “${targetCustomer}” what would make them choose this product and what price feels fair.`,
-      "Start with a small test batch and compare actual sales, costs, and customer comments with this plan.",
-    ],
-  };
 }
 
 export default function ResultsPage() {
@@ -156,10 +116,8 @@ export default function ResultsPage() {
   const { productInfo, fixedCosts, variableCosts, pricing, improvementDraft } = state;
   const mode: JourneyMode = state.journeyMode ?? "create";
   const metrics = calculatePricingMetrics(state);
-  const costsRecorded = fixedCosts.length > 0 || variableCosts.length > 0;
-  const isPhysicalPlan = /physical/i.test(productInfo.category) ||
-    (/\b(?:kit|box|card|token|bracelet|food|drink|cup|seed|craft|package)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`) &&
-      !/\b(?:digital|app|website|download)\b/i.test(`${productInfo.productName} ${productInfo.productDescription}`));
+  const costsRecorded = hasRecordedCosts(fixedCosts, variableCosts);
+  const isPhysicalPlan = !isServiceProduct(productInfo) && !/digital/i.test(productInfo.category);
 
   const productInfoComplete =
     productInfo.productName.trim() !== "" &&
@@ -188,47 +146,30 @@ export default function ResultsPage() {
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const hasRunRef = useRef(false);
 
-  const existingMaterialNames = useMemo(
-    () => variableCosts.map((item) => item.name.trim()).filter(Boolean),
-    [variableCosts]
+  const evaluation: BusinessEvaluation = useMemo(
+    () =>
+      evaluateBusinessPlan({
+        mode,
+        productInfo,
+        fixedCosts,
+        variableCosts,
+        improvementDraft,
+        metrics,
+        costsRecorded,
+      }),
+    // `metrics` is recomputed on every render, so depend on the plan inputs it
+    // is derived from instead of the object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mode, productInfo, fixedCosts, variableCosts, improvementDraft, pricing, costsRecorded]
   );
-  const existingFixedCostNames = useMemo(
-    () => fixedCosts.map((item) => item.name.trim()).filter(Boolean),
-    [fixedCosts]
-  );
+
   const alreadyHaveList = useMemo(
-    () => [...existingMaterialNames, ...existingFixedCostNames],
-    [existingMaterialNames, existingFixedCostNames]
+    () =>
+      [...variableCosts, ...fixedCosts]
+        .map((item) => item.name.trim())
+        .filter(Boolean),
+    [fixedCosts, variableCosts]
   );
-
-  const buildContext = useCallback(() => `
-Product: ${productInfo.productName || "Unnamed product"}
-Description: ${productInfo.productDescription || "No description"}
-Target customer: ${productInfo.targetCustomer || "Not specified"}
-Special feature: ${productInfo.specialFeature || "None"}
-Category: ${productInfo.category || "Other"}
-Journey: ${mode === "improve" ? "Improve an existing product" : "Create a new product"}
-Current challenge: ${productInfo.currentChallenge || "Not applicable"}
-Improvement goal: ${productInfo.improvementGoal || "Not applicable"}
-Inspiration: ${productInfo.inspiration || "Not provided"}
-
-Materials/ingredients already included: ${existingMaterialNames.length > 0 ? existingMaterialNames.join(", ") : "None listed"}
-Fixed costs already included: ${existingFixedCostNames.length > 0 ? existingFixedCostNames.join(", ") : "None listed"}
-Fixed costs (monthly total): $${metrics.monthlyFixedCost.toFixed(2)}
-Cost entries recorded: ${costsRecorded ? "Yes" : "No. Profitability cannot be confirmed yet."}
-Variable cost per unit: $${metrics.variableCostPerUnit.toFixed(2)}
-Cost per unit (total): $${metrics.fullCostPerUnit.toFixed(2)}
-Selling price: $${metrics.sellingPrice.toFixed(2)}
-Profit per unit: $${metrics.profitPerUnit.toFixed(2)}
-Profit margin: ${metrics.marginPct.toFixed(1)}%
-Estimated units per month: ${metrics.unitsPerMonth}
-${mode === "improve" ? `
-Current (before) price: ${improvementDraft.currentPrice === "" ? "Not provided" : `$${Number(improvementDraft.currentPrice).toFixed(2)}`}
-Current (before) cost to make one: ${improvementDraft.currentCosts === "" ? "Not provided" : `$${Number(improvementDraft.currentCosts).toFixed(2)}`}
-Current problem: ${improvementDraft.currentProblem || "Not provided"}
-Proposed change: ${improvementDraft.proposedChange || "Not provided"}
-Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provided"}` : ""}
-`.trim(), [costsRecorded, existingFixedCostNames, existingMaterialNames, improvementDraft, metrics, mode, productInfo]);
 
   useEffect(() => {
     if (missingPricing) {
@@ -242,9 +183,15 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
 
   const runAnalysis = useCallback(async () => {
     setAnalysisStatuses({ ...initialStatuses });
-    const context = buildContext();
+
+    // LaunchPad has already decided the rating and every finding. The model is
+    // only asked to re-word them, which is what makes two accounts with the same
+    // plan receive the same analysis instead of two different opinions.
+    const numbered = (findings: Finding[]) =>
+      findings.map((item, index) => `${index + 1}. ${item.text}`).join("\n");
+
     const alreadyHaveRule = alreadyHaveList.length > 0
-      ? `\n- The user ALREADY has these materials/costs: ${alreadyHaveList.join(", ")}. Do not recommend adding, buying, or including them again.`
+      ? `\n- The user ALREADY has these materials/costs: ${alreadyHaveList.join(", ")}. Never suggest buying or adding them again.`
       : "";
     const formatRule = isPhysicalPlan
       ? "\n- This is a physical product. Never call it digital, downloadable, an app, a website, or print-at-home."
@@ -254,9 +201,41 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
     // plan that had recorded no costs at all.
     const missingCostRule = costsRecorded
       ? ""
-      : "\n- No costs are recorded yet, so the profit and margin numbers are not real. Never praise or celebrate the profit, the margin, or having no costs. Treat listing the real costs as the first improvement and the first next step.";
+      : "\n- No costs are recorded, so the profit and margin are not real. Never praise or celebrate profit, margin, or having no costs.";
 
-    const analysisPrompt = `You are a friendly business mentor for kids aged 8-14. Build one internally consistent coaching report for this ${mode === "improve" ? "improvement plan" : "new business plan"}. Base every section only on the supplied facts and numbers. LaunchPad calculates the numeric business rating separately with a fixed rubric, so never create or discuss a numeric rating.\n\nBusiness data:\n${context}\n\nReturn ONLY valid JSON in this exact shape:\n{"feedback":{"praises":["...","...","..."],"improvements":["...","...","..."]},"reviews":[{"name":"string","age":number,"rating":number,"text":"2-3 natural sentences","tag":"Love it ❤️" or "Needs work 🔧"}],"nextSteps":["...","...","...","..."]}\n\nRules:\n- Give exactly 3 specific strengths, 3 concrete improvements, 10 fictional reactions, and 4 next steps.\n- Use 6-7 positive and 3-4 constructive reactions. Reactions are hypothetical, not real reviews.\n- Phrase untested outcomes as expectations, never completed facts.\n- Start every next step with a verb.\n- Address missing costs or negative profit before less important advice.\n- Reference real product details and numbers. Do not invent facts.${alreadyHaveRule}${formatRule}${missingCostRule}\n- Use short, age-appropriate language.`;
+    const analysisPrompt = [
+      `You are a warm business coach writing for a kid aged 8-14 who is ${mode === "improve" ? "improving an existing product" : "starting a new product"}.`,
+      "",
+      "LaunchPad has already analysed this plan with a fixed rubric. The findings below are FINAL. Do not add, remove, merge, reorder, or re-judge them, and never change a number, a name, or the meaning of a sentence.",
+      "",
+      "Your only jobs:",
+      "1. Rewrite each numbered finding in warmer, simpler language a 10-year-old reads easily. Keep it to 1-2 sentences and copy every number exactly as written, including the $ sign and the decimals.",
+      "2. Write 10 short, fictional customer reactions to the product.",
+      "",
+      "Business facts (the only facts you may use):",
+      evaluation.diagnostics,
+      "",
+      "STRENGTHS to rewrite, in this exact order:",
+      numbered(evaluation.strengths),
+      "",
+      "IMPROVEMENTS to rewrite, in this exact order:",
+      numbered(evaluation.improvements),
+      "",
+      "NEXT STEPS to rewrite, in this exact order (each must still start with a verb):",
+      numbered(evaluation.nextSteps),
+      "",
+      'Return ONLY valid JSON in this exact shape:',
+      '{"feedback":{"praises":["rewrite of strength 1","rewrite of strength 2","..."],"improvements":["rewrite of improvement 1","..."]},"reviews":[{"name":"string","age":number,"rating":number,"text":"2-3 natural sentences","tag":"Love it ❤️" or "Needs work 🔧"}],"nextSteps":["rewrite of next step 1","..."]}',
+      "",
+      "Rules:",
+      `- "praises" must have exactly ${evaluation.strengths.length} items, "improvements" exactly ${evaluation.improvements.length}, and "nextSteps" exactly ${evaluation.nextSteps.length}, matching the findings above one to one.`,
+      "- Give exactly 10 reactions: 6 or 7 positive and 3 or 4 constructive. They are hypothetical, not real reviews.",
+      "- Reactions must reference the real product, its price, or its special feature, and must not invent facts or repeat each other.",
+      "- Phrase untested outcomes as expectations, never as things that already happened.",
+      "- Never state or discuss the numeric business rating.",
+      `${alreadyHaveRule}${formatRule}${missingCostRule}`,
+      "- Use short, age-appropriate language.",
+    ].join("\n");
 
     const templateInput = {
       productName: productInfo.productName,
@@ -267,23 +246,19 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
       marginPct: metrics.marginPct,
       costsRecorded,
     };
-    const ratingFallback = businessRatingTemplate(templateInput);
-    // The score is always calculated by LaunchPad's fixed financial rubric.
-    // AI may vary its coaching language, but identical inputs must never receive
-    // a different numeric rating because of model sampling or provider changes.
-    setBusinessRating(ratingFallback);
+    // The score and every finding come from LaunchPad's fixed rubric. AI may vary
+    // the wording, but identical inputs must never receive a different rating or
+    // different advice because of model sampling or a provider change.
+    const ratingResult: BusinessRating = { rating: evaluation.rating, verdict: evaluation.verdict };
+    setBusinessRating(ratingResult);
     setAnalysisStatuses((current) => ({ ...current, rating: "success" }));
-    const feedbackFallback = feedbackFallbackFor(
-      productInfo.productName,
-      productInfo.targetCustomer,
-      productInfo.specialFeature,
-      metrics.sellingPrice,
-      metrics.profitPerUnit,
-      metrics.marginPct,
-      costsRecorded
-    );
+
+    const feedbackFallback: AIFeedbackSummary = {
+      praises: evaluation.strengths.map((item) => item.text),
+      improvements: evaluation.improvements.map((item) => item.text),
+    };
+    const stepsFallback = evaluation.nextSteps.map((item) => item.text);
     const reviewsFallback = customerReviewsTemplate(templateInput).filter(isCustomerReview);
-    const stepsFallback = buildNextStepsFallback(productInfo.productName, productInfo.targetCustomer, metrics.profitPerUnit, metrics.marginPct);
 
     const combinedFallback = {
       feedback: feedbackFallback,
@@ -291,65 +266,85 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
       nextSteps: stepsFallback,
     };
 
+    // A rewrite is rejected when it drifts from the plan, whatever the model's
+    // reason: LaunchPad's own sentence is used for that one line instead.
+    const rewriteIsSafe = (text: string) =>
+      !contradictsPhysicalProduct(text, isPhysicalPlan) && (costsRecorded || !praisesUnverifiedProfit(text));
+
     try {
       const result = await generateAI({
         messages: [{ role: "user", content: analysisPrompt }],
         template: () => JSON.stringify(combinedFallback),
         maxTokens: 2600,
-        temperature: 0.1,
+        temperature: 0,
         seed: 314159,
         jsonMode: true,
       });
       const parsed = extractJsonObject(result.text);
+      const providerFallback = result.provider === "template";
 
       const feedbackData = parsed?.feedback && typeof parsed.feedback === "object" && !Array.isArray(parsed.feedback)
         ? parsed.feedback as Record<string, unknown>
         : null;
-      const praises = Array.isArray(feedbackData?.praises) ? feedbackData.praises.filter((item): item is string => typeof item === "string") : [];
-      const improvements = Array.isArray(feedbackData?.improvements) ? feedbackData.improvements.filter((item): item is string => typeof item === "string") : [];
-      const feedbackValid = praises.length >= 2 && improvements.length >= 2 && !contradictsPhysicalProduct([...praises, ...improvements].join(" "), isPhysicalPlan);
-      const nextFeedback = feedbackValid ? { praises, improvements } : feedbackFallback;
+      const praiseRewrite = applyRewrites(evaluation.strengths, feedbackData?.praises, rewriteIsSafe);
+      const improvementRewrite = applyRewrites(evaluation.improvements, feedbackData?.improvements, rewriteIsSafe);
+      const nextFeedback: AIFeedbackSummary = {
+        praises: praiseRewrite.text,
+        improvements: improvementRewrite.text,
+      };
 
-      const validReviews = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview) : [];
-      const reviewsValid = validReviews.length >= 10 && !validReviews.some((review) => contradictsPhysicalProduct(review.text, isPhysicalPlan));
+      // The first improvement and the first next step carry the missing-cost
+      // warning, so they are held to the stricter wording check as well.
+      const stepRewrite = applyRewrites(evaluation.nextSteps, parsed?.nextSteps, (text, item) => {
+        if (!rewriteIsSafe(text)) return false;
+        if (!costsRecorded && item.id === "step-record-costs" && !mentionsCostWork(text)) return false;
+        return /^[A-Za-z]/.test(text);
+      });
+      const nextActions = stepRewrite.text;
+
+      const validReviews = Array.isArray(parsed?.reviews) ? parsed.reviews.filter(isCustomerReview).map(cleanReview) : [];
+      const uniqueReviewTexts = new Set(validReviews.map((review) => normalizedReviewText(review.text)));
+      const reviewsValid = validReviews.length >= 10 &&
+        uniqueReviewTexts.size >= 10 &&
+        !validReviews.some((review) => contradictsPhysicalProduct(review.text, isPhysicalPlan)) &&
+        (costsRecorded || !validReviews.some((review) => praisesUnverifiedProfit(review.text)));
       const nextReviews = reviewsValid ? validReviews.slice(0, 10) : reviewsFallback;
 
-      const validSteps = Array.isArray(parsed?.nextSteps) ? parsed.nextSteps.filter((item): item is string => typeof item === "string") : [];
-      const stepsValid = validSteps.length >= 3 && !validSteps.some((step) => contradictsPhysicalProduct(step, isPhysicalPlan));
-      const nextActions = stepsValid ? validSteps.slice(0, 4) : stepsFallback;
-      const providerFallback = result.provider === "template";
-
-      setBusinessRating(ratingFallback);
+      setBusinessRating(ratingResult);
       setFeedbackSummary(nextFeedback);
       setReviews(nextReviews);
       setNextSteps(nextActions);
+      // A per-line wording swap is not a degraded report: the substance is
+      // LaunchPad's either way. Only a provider failure, or a section the model
+      // contributed nothing usable to, counts as running on offline guidance.
+      const feedbackUsed = praiseRewrite.usedCount + improvementRewrite.usedCount;
       setAnalysisStatuses({
         rating: "success",
-        feedback: providerFallback || !feedbackValid ? "fallback" : "success",
+        feedback: providerFallback || feedbackUsed === 0 ? "fallback" : "success",
         reviews: providerFallback || !reviewsValid ? "fallback" : "success",
-        nextSteps: providerFallback || !stepsValid ? "fallback" : "success",
+        nextSteps: providerFallback || stepRewrite.usedCount === 0 ? "fallback" : "success",
       });
       writeCachedResults({
-        contextKey: cacheKeyForContext(context),
-        businessRating: ratingFallback,
+        contextKey: evaluation.fingerprint,
+        businessRating: ratingResult,
         feedbackSummary: nextFeedback,
         reviews: nextReviews,
         nextSteps: nextActions,
         cachedAt: Date.now(),
       });
     } catch {
-      setBusinessRating(ratingFallback);
+      setBusinessRating(ratingResult);
       setFeedbackSummary(feedbackFallback);
       setReviews(reviewsFallback);
       setNextSteps(stepsFallback);
       setAnalysisStatuses({ rating: "success", feedback: "fallback", reviews: "fallback", nextSteps: "fallback" });
     }
-  }, [alreadyHaveList, buildContext, costsRecorded, isPhysicalPlan, metrics, mode, productInfo]);
+  }, [alreadyHaveList, costsRecorded, evaluation, isPhysicalPlan, metrics, mode, productInfo]);
 
   useEffect(() => {
     if (missingPricing || !productInfoComplete || hasRunRef.current) return;
     hasRunRef.current = true;
-    const cached = readCachedResults(cacheKeyForContext(buildContext()));
+    const cached = readCachedResults(evaluation.fingerprint);
     if (cached) {
       setBusinessRating(cached.businessRating);
       setFeedbackSummary(cached.feedbackSummary);
@@ -359,7 +354,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
       return;
     }
     void runAnalysis();
-  }, [buildContext, missingPricing, productInfoComplete, runAnalysis]);
+  }, [evaluation.fingerprint, missingPricing, productInfoComplete, runAnalysis]);
 
   useEffect(() => {
     if (chatOpen) chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -382,37 +377,56 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
     }
     setChatTyping(true);
     try {
+      const missingCostMentorRule = costsRecorded
+        ? ""
+        : " No costs are recorded. Never describe profit or margin as good, healthy, strong, or confirmed. If asked about profit, say it cannot be calculated yet and make recording costs the first action.";
       const result = await generateAI({
         messages: [
-          { role: "system", content: `You are Biz Bot, a friendly business mentor for kids aged 8-14. Use only this business data:\n\n${buildContext()}\n\nAnswer in 2-4 short, clear sentences. Do not invent facts.` },
+          { role: "system", content: `You are Biz Bot, a friendly business mentor for kids aged 8-14. Use only this business data, which LaunchPad has already calculated:\n\n${evaluation.diagnostics}\n\nEvery number above is final. Never recalculate, round, or estimate one, and never invent a fact that is not listed. If the answer is not in the data, say what the user would need to record first. Answer in 2-4 short, clear sentences.${missingCostMentorRule}` },
           ...nextMessages.slice(-10).map((message) => ({ role: message.role, content: message.content })),
         ],
-        template: () => "I could not reach the live mentor, so here is a safe next move: compare this question with your price, full cost per item, and target customer before changing the plan.",
+        template: () => mentorResponseTemplate({
+          productName: productInfo.productName,
+          targetCustomer: productInfo.targetCustomer,
+          sellingPrice: metrics.sellingPrice,
+          costPerUnit: metrics.fullCostPerUnit,
+          profitPerUnit: metrics.profitPerUnit,
+          marginPct: metrics.marginPct,
+          costsRecorded,
+        }, text),
         maxTokens: 220,
         temperature: 0.1,
         seed: 161803,
       });
-      setChatMessages((current) => [...current, { role: "assistant", content: result.text }]);
+      const safeText = !costsRecorded
+        ? praisesUnverifiedProfit(result.text)
+          ? "First, record every material, fee, and other cost. Profit and margin cannot be confirmed until those real costs are added."
+          : `First, record every material, fee, and other cost so LaunchPad can calculate the plan safely. ${result.text}`
+        : result.text;
+      setChatMessages((current) => [...current, { role: "assistant", content: safeText }]);
       setLastFailedChat(result.provider === "template" ? text : null);
     } catch {
-      setChatMessages((current) => [...current, { role: "assistant", content: "I could not reach the live mentor. Compare this question with your price, full cost per item, and target customer before changing the plan." }]);
+      const fallback = costsRecorded
+        ? "I could not reach the live mentor. Compare this question with your price, full cost per item, and target customer before changing the plan."
+        : "First, record every material, fee, and other cost. I could not reach the live mentor, and profit or margin cannot be calculated safely until those costs are added.";
+      setChatMessages((current) => [...current, { role: "assistant", content: fallback }]);
       setLastFailedChat(text);
     } finally {
       setChatTyping(false);
     }
-  }, [buildContext, chatInput, chatMessages, chatTyping]);
+  }, [chatInput, chatMessages, chatTyping, costsRecorded, evaluation.diagnostics, metrics.fullCostPerUnit, metrics.marginPct, metrics.profitPerUnit, metrics.sellingPrice, productInfo.productName, productInfo.targetCustomer]);
 
   const buildSavedResults = useCallback((): SavedProductResults | undefined => {
     if (!businessRating || !feedbackSummary) return undefined;
     return {
-      contextKey: cacheKeyForContext(buildContext()),
+      contextKey: evaluation.fingerprint,
       businessRating,
       feedbackSummary,
       reviews,
       nextSteps,
       cachedAt: Date.now(),
     };
-  }, [buildContext, businessRating, feedbackSummary, nextSteps, reviews]);
+  }, [businessRating, evaluation.fingerprint, feedbackSummary, nextSteps, reviews]);
 
   const persistCurrentProduct = useCallback(async () => {
     setSaveState("saving");
@@ -443,7 +457,7 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
   if (missingPricing || !productInfoComplete) return null;
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F8FAFB] text-ink priceit-fade-in">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F8FAFB] text-ink launchpad-fade-in">
       <PrintBusinessPlan
         mode={mode}
         product={productInfo}
@@ -481,9 +495,9 @@ Expected benefit of the change: ${improvementDraft.expectedBenefit || "Not provi
             onContinue={() => navigate("/setup")}
           />
           {mode === "improve" && (improvementDraft.currentPrice !== "" || improvementDraft.currentCosts !== "") && (
-            <ImprovementComparison draft={improvementDraft} metrics={metrics} />
+            <ImprovementComparison draft={improvementDraft} metrics={metrics} costsRecorded={costsRecorded} />
           )}
-          <FinancialOverview metrics={metrics} variableCosts={variableCosts} costsRecorded={costsRecorded} />
+          <FinancialOverview product={productInfo} metrics={metrics} variableCosts={variableCosts} costsRecorded={costsRecorded} />
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
             <FeedbackSection feedback={feedbackSummary} status={analysisStatuses.feedback} />
             <ActionPlan steps={nextSteps} status={analysisStatuses.nextSteps} onTracker={() => navigate("/tracker")} />

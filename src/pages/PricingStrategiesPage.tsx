@@ -68,7 +68,7 @@ export default function PricingStrategiesPage() {
   ];
 
   return (
-    <div className="min-h-screen priceit-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
+    <div className="min-h-screen launchpad-fade-in" style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}>
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-sky-soft bg-white px-6 py-4">
         <button onClick={() => navigate("/setup/pricing-lab")} className="min-h-11 rounded-xl bg-coral-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-coral">
           Lab
@@ -95,7 +95,7 @@ export default function PricingStrategiesPage() {
                 key={strategy.path}
                 type="button"
                 onClick={() => navigate(`/setup/pricing-lab/${strategy.path}`)}
-                className="priceit-feature-cta flex min-h-[290px] flex-col rounded-3xl bg-white px-4 py-4 text-left transition-all"
+                className="launchpad-feature-cta flex min-h-[290px] flex-col rounded-3xl bg-white px-4 py-4 text-left transition-all"
               >
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border-2 border-sky-soft bg-white shadow-sm" style={{ color: strategy.accent }}>
                   {strategy.icon}
@@ -109,8 +109,8 @@ export default function PricingStrategiesPage() {
                   {strategy.example}
                 </p>
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-                  <span className="priceit-cta-badge">Tap to open</span>
-                  <span className="priceit-cta-arrow">→</span>
+                  <span className="launchpad-cta-badge">Tap to open</span>
+                  <span className="launchpad-cta-arrow">→</span>
                 </div>
               </button>
             ))}

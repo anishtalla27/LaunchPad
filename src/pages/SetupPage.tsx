@@ -4,7 +4,13 @@ import { useAppState } from "@/context/AppStateContext";
 import { Hero1 } from "@/components/ui/hero-1";
 import { ProgressSteps } from "@/components/ui/progress-steps";
 import { MarkdownMessage } from "@/components/ui/markdown-message";
-import { getSetupExamples, getSetupQuickOptions, setupConversationTemplate, categoryFromDescription } from "@/lib/ai-templates";
+import {
+  categoryFromDescription,
+  foodSafetyBoundaryResponse,
+  getSetupExamples,
+  getSetupQuickOptions,
+  setupConversationTemplate,
+} from "@/lib/ai-templates";
 import { generateAI, type AIProgress } from "@/lib/ai-provider";
 import { getAIErrorMessage } from "@/lib/ai-service-error";
 import { extractJsonObject } from "@/lib/safe-json";
@@ -161,13 +167,20 @@ export default function SetupPage() {
       setAssistantHighlight(true);
       window.setTimeout(() => setAssistantHighlight(false), 1000);
     };
-    window.addEventListener("priceit-state-changed", handleStateChange);
-    return () => window.removeEventListener("priceit-state-changed", handleStateChange);
+    window.addEventListener("launchpad-state-changed", handleStateChange);
+    return () => window.removeEventListener("launchpad-state-changed", handleStateChange);
   }, []);
 
   const callAI = useCallback(async (history: Message[]) => {
     setIsTyping(true);
     try {
+      const lastUserInput = [...history].reverse().find((message) => message.role === "user")?.content ?? "";
+      const foodSafetyAnswer = foodSafetyBoundaryResponse(lastUserInput);
+      if (foodSafetyAnswer) {
+        setMessages((prev) => [...prev, { role: "assistant", content: foodSafetyAnswer }]);
+        return;
+      }
+
       const fallbackText = setupConversationTemplate(history, mode);
       const deterministicResponse = history.length === 0 || fallbackText.includes("PRODUCT_COMPLETE");
       const text = deterministicResponse
@@ -283,7 +296,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
   if (mode === "improve" && !hasExistingProductData) {
     return (
       <div
-        className="relative min-h-screen flex flex-col overflow-hidden priceit-fade-in"
+        className="relative min-h-screen flex flex-col overflow-hidden launchpad-fade-in"
         style={{ background: "radial-gradient(1200px 480px at 88% -8%, rgba(244,108,62,0.07), transparent 60%), radial-gradient(1000px 460px at 6% -6%, rgba(90,200,219,0.16), transparent 58%), linear-gradient(180deg, #ffffff 0%, #f4fbfc 52%, #e4f5f6 100%)" }}
       >
         <HomeBackgroundAnimation />
@@ -301,7 +314,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
           <div className="w-16" />
         </header>
 
-        <main id="main-content" className="relative z-10 flex-1 px-4 py-4 sm:py-5">
+        <main id="main-content" className="assistant-clearance relative z-10 flex-1 px-4 py-4 transition-[padding] sm:py-5">
           <div className="mx-auto w-full max-w-4xl">
             <ProgressSteps currentStep={1} mode={mode} />
             <div className="mb-4 text-center">
@@ -358,7 +371,7 @@ When helping create an idea, generate 3-5 specific, safe, age-appropriate ideas 
         </div>
       )}
       {/* Chat messages */}
-      <div className={`flex flex-col gap-3 min-h-[17rem] max-h-[27rem] overflow-y-auto px-2 py-2.5 scroll-smooth rounded-2xl border border-[#CDEEF4] bg-white ${assistantHighlight ? "priceit-agent-highlight p-2" : ""}`}>
+      <div className={`flex flex-col gap-3 min-h-[17rem] max-h-[27rem] overflow-y-auto px-2 py-2.5 scroll-smooth rounded-2xl border border-[#CDEEF4] bg-white ${assistantHighlight ? "launchpad-agent-highlight p-2" : ""}`}>
         {messages.map((msg, i) => (
           <Bubble key={i} msg={msg} />
         ))}

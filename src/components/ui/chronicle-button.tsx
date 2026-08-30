@@ -163,11 +163,12 @@ export const ChronicleButton: React.FC<ChronicleButtonProps> = ({
       style={buttonStyle}
       type="button"
       disabled={disabled}
+      aria-label={text}
     >
-      <span>
+      <span aria-hidden="true">
         <em>{text}</em>
       </span>
-      <span>
+      <span aria-hidden="true">
         <em>{text}</em>
       </span>
     </button>

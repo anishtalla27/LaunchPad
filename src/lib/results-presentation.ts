@@ -1,8 +1,15 @@
 import type { PricingMetrics } from "@/lib/pricing-math";
-import { variableCostPerProduct } from "@/lib/pricing-math";
+import { formatMoney, isFixedCostComplete, isVariableCostComplete, variableCostPerProduct } from "@/lib/pricing-math";
 import type { VariableCostItem } from "@/context/AppStateContext";
+import type { FixedCostItem } from "@/context/AppStateContext";
 
 export const PROFIT_EPSILON = 0.005;
+export const ADD_COSTS_LABEL = "Add costs to calculate";
+
+export function hasRecordedCosts(fixedCosts: FixedCostItem[], variableCosts: VariableCostItem[]): boolean {
+  const anyComplete = fixedCosts.some(isFixedCostComplete) || variableCosts.some(isVariableCostComplete);
+  return anyComplete && fixedCosts.every(isFixedCostComplete) && variableCosts.every(isVariableCostComplete);
+}
 
 export type ProfitabilityKind = "profitable" | "break-even" | "loss" | "missing-costs";
 
@@ -58,9 +65,11 @@ export function profitabilityStatus(profitPerUnit: number, costsRecorded = true)
   };
 }
 
-export function buildMonthlyMoneyFlowData(metrics: PricingMetrics): MoneyFlowDatum[] {
+export function buildMonthlyMoneyFlowData(metrics: PricingMetrics, costsRecorded = true): MoneyFlowDatum[] {
+  const revenue: MoneyFlowDatum = { key: "revenue", label: "Revenue", value: metrics.monthlyRevenue, color: "#17758A" };
+  if (!costsRecorded) return [revenue];
   return [
-    { key: "revenue", label: "Revenue", value: metrics.monthlyRevenue, color: "#17758A" },
+    revenue,
     { key: "variable", label: "Variable costs", value: metrics.monthlyVariableCost, color: "#F46C3E" },
     { key: "fixed", label: "Fixed costs", value: metrics.monthlyFixedCost, color: "#D8A326" },
     {
@@ -119,27 +128,42 @@ export function buildUnitCostSegments(
   return segments;
 }
 
-export function fixedCostAllocationExplanation(metrics: PricingMetrics): string {
+export function fixedCostAllocationExplanation(metrics: PricingMetrics, costsRecorded = true, unit = "product"): string {
+  if (!costsRecorded) {
+    return "Fixed costs have not been recorded yet. Add them before calculating the cost of each sale.";
+  }
   if (metrics.monthlyFixedCost <= 0) {
-    return "You have no monthly fixed costs in this plan, so none are added to each product.";
+    return `You have no monthly fixed costs in this plan, so none are added to each ${unit}.`;
   }
   if (metrics.unitsPerMonth <= 0) {
-    return "Add an expected monthly sales amount so fixed costs can be spread across each product.";
+    return `Add an expected monthly sales amount so fixed costs can be spread across each ${unit}.`;
   }
-  return `Your $${metrics.monthlyFixedCost.toFixed(2)} in monthly fixed costs are spread across ${metrics.unitsPerMonth} expected sales, adding about $${metrics.fixedCostPerUnit.toFixed(2)} to each product.`;
+  return `Your $${formatMoney(metrics.monthlyFixedCost)} in monthly fixed costs are spread across ${metrics.unitsPerMonth} expected sales, adding about $${formatMoney(metrics.fixedCostPerUnit)} to each ${unit}.`;
 }
 
-export function variableCostExplanation(metrics: PricingMetrics): string {
-  if (metrics.variableCostPerUnit <= 0) {
-    return "You have no variable inputs in this plan, so the per-product cost comes only from fixed costs.";
+export function variableCostExplanation(metrics: PricingMetrics, costsRecorded = true, unit = "item"): string {
+  if (!costsRecorded) {
+    return "Variable costs have not been recorded yet. Add materials, fees, or service inputs before calculating profit.";
   }
-  return `Your materials and other per-product inputs cost $${metrics.variableCostPerUnit.toFixed(2)} for each item.`;
+  if (metrics.variableCostPerUnit <= 0) {
+    return `You have no variable inputs in this plan, so the per-${unit} cost comes only from fixed costs.`;
+  }
+  return `Your materials and other per-${unit} inputs cost $${formatMoney(metrics.variableCostPerUnit)} for each ${unit}.`;
 }
 
 export function breakEvenLabel(metrics: PricingMetrics): string {
   if (metrics.breakEvenUnits === null) return "Not reachable at this price";
   if (metrics.breakEvenUnits === 0) return "0 sales (no fixed costs to recover)";
   return `${metrics.breakEvenUnits} ${metrics.breakEvenUnits === 1 ? "sale" : "sales"}`;
+}
+
+export type PricingFeedbackGrade = "Looking good" | "Workable" | "Thin margin" | "Losing money";
+
+export function pricingFeedbackGrade(marginPct: number): PricingFeedbackGrade {
+  if (marginPct <= 0) return "Losing money";
+  if (marginPct >= 30) return "Looking good";
+  if (marginPct >= 15) return "Workable";
+  return "Thin margin";
 }
 
 export type ComparisonDirection = "better" | "worse" | "unchanged";

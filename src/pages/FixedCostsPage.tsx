@@ -200,7 +200,7 @@ function FixedCostEditor({
                 aria-invalid={monthsError}
               />
               <input
-                className="priceit-range mt-3 w-full"
+                className="launchpad-range mt-3 w-full"
                 type="range"
                 min="1"
                 max={MONTHS_OF_USE_MAX}
@@ -266,8 +266,8 @@ export default function FixedCostsPage() {
       setAssistantHighlight(true);
       window.setTimeout(() => setAssistantHighlight(false), 1000);
     };
-    window.addEventListener("priceit-state-changed", handleStateChange);
-    return () => window.removeEventListener("priceit-state-changed", handleStateChange);
+    window.addEventListener("launchpad-state-changed", handleStateChange);
+    return () => window.removeEventListener("launchpad-state-changed", handleStateChange);
   }, []);
 
   const startNew = () => {
@@ -294,7 +294,7 @@ export default function FixedCostsPage() {
               </p>
             </header>
 
-            <div id="fixed-cost-editor" className={assistantHighlight ? "priceit-agent-highlight rounded-3xl" : ""}>
+            <div id="fixed-cost-editor" className={assistantHighlight ? "launchpad-agent-highlight rounded-3xl" : ""}>
               {activeItem ? (
                 <FixedCostEditor
                   key={activeItem.id}
